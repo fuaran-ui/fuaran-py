@@ -8,21 +8,21 @@
   "seed": "20260906",
   "iterations": 250000,
   "inputs": 500000,
-  "corpusSeeds": 450,
+  "corpusSeeds": 678,
   "corpusPresent": true,
-  "accepted": 9426,
+  "accepted": 5169,
   "rejectCodes": {
-    "EMPTY_NODE_ID": 122,
-    "INVALID_JSON": 335146,
-    "LIMIT_EXCEEDED": 11878,
-    "MISSING_FIELD": 72016,
-    "UNKNOWN_DU_CASE": 4124,
-    "WRONG_NODE_KIND": 7051,
-    "WRONG_TYPE": 60237
+    "EMPTY_NODE_ID": 51,
+    "INVALID_JSON": 379860,
+    "LIMIT_EXCEEDED": 16885,
+    "MISSING_FIELD": 47398,
+    "UNKNOWN_DU_CASE": 3239,
+    "WRONG_NODE_KIND": 5119,
+    "WRONG_TYPE": 42279
   },
   "counterexamples": 0,
-  "maxDecodeMs": 502.617,
-  "maxCanonicalAmplification": 1.991,
-  "elapsedSeconds": 368.889,
-  "generatedAt": "2026-09-06T22:52:27Z"
+  "maxDecodeMs": 333.721,
+  "maxCanonicalAmplification": 1.981,
+  "elapsedSeconds": 445.614,
+  "generatedAt": "2026-11-28T22:03:41Z"
 }

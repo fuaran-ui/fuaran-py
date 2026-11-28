@@ -29,7 +29,7 @@ from _corpus import CORPUS_ROOT, corpus_required, fixtures_of
 from fuaran_ui import decode_node, encode_node
 from fuaran_ui.canonical import encode_value
 from fuaran_ui.model import Arr, Node, Obj, Value, from_json
-from fuaran_ui.ops import decode_op, encode_op
+from fuaran_ui.ops import apply, decode_op, encode_op
 from fuaran_ui.result import Ok
 from fuaran_ui.schema import decode as _d
 from fuaran_ui.schema import generated as _g
@@ -281,3 +281,89 @@ def test_the_typed_builders_write_only_declared_members() -> None:
         result = decode_node(encode_node(node))
         assert isinstance(result, Ok), result.error  # type: ignore[union-attr]
         assert _kept_anywhere(result.value) == [], encode_node(node)
+
+
+# ── Apply: a kept member travels with its object and changes nothing else (D45) ──────────────────
+
+
+def _strip_seed(value: Any) -> tuple[Any, int]:
+    """The parsed document without any ``_SEED`` member, and how many it had."""
+    if isinstance(value, dict):
+        count = 1 if _SEED in value else 0
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            if k == _SEED:
+                continue
+            out[k], n = _strip_seed(v)
+            count += n
+        return out, count
+    if isinstance(value, list):
+        items = [_strip_seed(v) for v in value]
+        return [i for i, _ in items], sum(n for _, n in items)
+    return value, 0
+
+
+def _apply_cases() -> list[tuple[str, str, tuple[Step, ...]]]:
+    by_fixture: dict[str, list[tuple[str, str, tuple[Step, ...]]]] = {}
+    for case in _NODE_SEEDS:
+        by_fixture.setdefault(case[0], []).append(case)
+    # The first, a middle and the last position of each fixture: the envelope, an inner object, a leaf object.
+    sample: list[tuple[str, str, tuple[Step, ...]]] = []
+    for cases in by_fixture.values():
+        picks = {0, len(cases) // 2, len(cases) - 1}
+        sample += [cases[i] for i in sorted(picks)]
+    return sample
+
+
+@corpus_required
+def test_an_op_moves_no_kept_member_and_is_blocked_by_none() -> None:
+    """Every op fixture over every sampled seeded tree: the op succeeds exactly when it succeeds on the unseeded
+    tree, the result is the unseeded result once the seed is taken out, and the seed is never copied (it appears
+    at most once). So a kept member is carried by its object, replaced with it, removed with its node, and never
+    read by an op."""
+    ops = []
+    for fx in _OP_FIXTURES:
+        result = decode_op(_read(fx["inputFile"]))
+        assert isinstance(result, Ok)
+        ops.append((fx["id"], result.value))
+    failures: list[str] = []
+    for fixture_id, rel, at in _apply_cases():
+        doc = json.loads(_read(rel))
+        plain = decode_node(json.dumps(doc))
+        seeded = decode_node(json.dumps(_seeded(doc, at, {"a": 1})))
+        assert isinstance(plain, Ok) and isinstance(seeded, Ok)
+        for op_id, op in ops:
+            want = apply(op, plain.value)
+            got = apply(op, seeded.value)
+            if isinstance(want, Ok) != isinstance(got, Ok):
+                failures.append(
+                    f"{fixture_id} {_path(at)} {op_id}: applies {isinstance(want, Ok)} vs {isinstance(got, Ok)}"
+                )
+                continue
+            if not isinstance(want, Ok) or not isinstance(got, Ok):
+                continue
+            stripped, count = _strip_seed(json.loads(encode_node(got.value)))
+            if count > 1 or encode_value(from_json(stripped)) != encode_node(want.value):
+                failures.append(f"{fixture_id} {_path(at)} {op_id}: seed count {count}, or the rest moved")
+    assert failures == [], "\n".join(failures[:60])
+
+
+def test_no_op_names_a_kept_member_at_any_depth() -> None:
+    tree = decode_node(
+        json.dumps(
+            {
+                "id": "g",
+                "kind": {
+                    "$type": "DataGrid",
+                    "columns": [{"kind": {"$type": "Text", "field": "a"}, "label": "A", "zzz": 1}],
+                    "source": {"$type": "Static", "value": []},
+                    "yyy": 2,
+                },
+            }
+        )
+    )
+    assert isinstance(tree, Ok)
+    for path in ("Columns[0].zzz", "Columns[0].Zzz", "yyy", "Yyy"):
+        op = decode_op(json.dumps({"$type": "UpdateProp", "path": path, "target": "g", "value": 3}))
+        assert isinstance(op, Ok)
+        assert not isinstance(apply(op.value, tree.value), Ok), path

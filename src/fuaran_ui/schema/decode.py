@@ -15,11 +15,11 @@ import math
 import re
 from collections.abc import Callable
 from contextvars import ContextVar
-from typing import cast
+from typing import TypeVar, cast
 
-from ..canonical import encode_value
+from ..canonical import encode_value, utf16_order_key
 from ..limits import MAX_EXPR_NODES, MAX_NODE_DEPTH, MAX_NODES, MAX_SKELETON_ROWS
-from ..model import Arr, Node, Obj, Value, from_json
+from ..model import Arr, Node, Obj, Value, from_json, holds_null
 from ..result import (
     EMPTY_NODE_ID,
     LIMIT_EXCEEDED,
@@ -45,6 +45,165 @@ class _Fail(Exception):
 
     def __init__(self, error: DecodeError) -> None:
         self.error = error
+
+
+# ── Kept members (WIRE_FORMAT.md §15.8; the ruling of 2026-11-28, D45; Phase 2884) ──────────────
+#
+# A member an object's shape does not declare is KEPT on the object it was read from: one more entry
+# in that object's structural map (a node's ``extras``, an ``Obj``'s ``fields``), re-encoded
+# canonically by the generic writer, which sorts it among the declared keys. A member whose value is
+# or holds a ``null`` at any depth is DROPPED (§15.8 rule 3): neither kept, refused nor written back.
+# Every object a hand decoder opens passes the members it did not consume to ``_keep_undeclared``;
+# what it consumed is its shape's declared members (``_record_members`` / ``_case_members``, read from
+# the generated tables) plus the lenient aliases and retired names it reads under another spelling.
+
+
+def _keep_undeclared(obj: dict, fields: dict[str, Value], consumed: frozenset[str]) -> dict[str, Value]:
+    """Add every member of ``obj`` that ``consumed`` does not name to ``fields``, as a kept member.
+
+    ``$type`` is never kept (it is the discriminator the decoder read). A member holding a ``null`` is
+    dropped. Returns ``fields`` so a decoder can end ``return Obj(tag, _keep_undeclared(...))``.
+    """
+    for key, raw in obj.items():
+        if key != "$type" and key not in consumed and not holds_null(raw):
+            fields[key] = from_json(raw)
+    return fields
+
+
+def _names(fields: tuple[_g.F, ...]) -> frozenset[str]:
+    return frozenset(f.name for f in fields)
+
+
+_RECORD_MEMBERS: dict[str, frozenset[str]] = {name: _names(fs) for name, fs in _g.RECORD_FIELDS.items()}
+_CASE_MEMBERS: dict[str, dict[str, frozenset[str]]] = {
+    union: {tag: _names(fs) for tag, fs in cases.items()} for union, cases in _g.UNION_CASE_FIELDS.items()
+}
+
+
+def _record_members(name: str, *extra: str) -> frozenset[str]:
+    """The declared members of a record (hostOnly rows included), plus ``extra`` lenient spellings."""
+    return _RECORD_MEMBERS[name] | frozenset(extra)
+
+
+def _case_members(union: str, tag: str, *extra: str) -> frozenset[str]:
+    """The declared members of one union case (hostOnly rows included), plus ``extra`` lenient spellings."""
+    return _CASE_MEMBERS[union].get(tag, frozenset()) | frozenset(extra)
+
+
+#: A decoder of one object shape, ``(value, path) -> decoded``, whose signature a ``_keeping_*`` decorator keeps.
+_D = TypeVar("_D", bound=Callable[..., object])
+
+
+def _keeping_case(union: str, *extra: str) -> Callable[[_D], _D]:
+    """Decorate a decoder of one ``union``'s cases so the decoded case keeps what it did not read.
+
+    What it read is the declared members of the raw case and of the case it decoded to (a lenient
+    spelling may land on another case: a column-less ``Grid`` is ``Auto``), plus ``extra`` lenient
+    names. A decoder that answers with something other than an object (a bare value, ``_DROP``)
+    is passed through.
+    """
+
+    def wrap(decode: _D) -> _D:
+        def run(value: object, path: str) -> object:
+            decoded = decode(value, path)
+            if not isinstance(value, dict) or not isinstance(decoded, Obj) or decoded.tag is None:
+                return decoded
+            raw_tag = value.get("$type")
+            consumed = _case_members(union, decoded.tag, *extra)
+            if isinstance(raw_tag, str):
+                consumed |= _case_members(union, raw_tag)
+            return Obj(decoded.tag, _keep_undeclared(value, dict(decoded.fields), consumed))
+
+        return cast(_D, run)
+
+    return wrap
+
+
+def _keeping_record(record: str, *extra: str) -> Callable[[_D], _D]:
+    """Decorate a decoder of one ``record`` so the decoded record keeps what it did not read."""
+    consumed = _record_members(record, *extra)
+
+    def wrap(decode: _D) -> _D:
+        def run(value: object, path: str) -> object:
+            decoded = decode(value, path)
+            if not isinstance(value, dict) or not isinstance(decoded, Obj) or decoded.tag is not None:
+                return decoded
+            return Obj(None, _keep_undeclared(value, dict(decoded.fields), consumed))
+
+        return cast(_D, run)
+
+    return wrap
+
+
+def _structural(value: object, t: _g.T, path: str | None = None) -> Value:
+    """A value carried structurally at a position of IDL type ``t`` (§15.8, D45).
+
+    Where ``t`` names an object shape (a record, a union case by ``$type``, a kind, an op), a
+    declared member is converted at its own type, and an undeclared one is kept unless its value
+    holds a ``null`` at any depth, when it is dropped. A list converts its items at the item type
+    and a map its entries at the entry type. A value the table does not describe as an object (a
+    payload carried whole) converts as it always has.
+
+    With no ``path`` a declared member valued ``null`` is absent (§5). Given the position's
+    ``path`` the conversion is rule-12 STRICT for what the shape declares: a ``null`` in a declared
+    position is refused at its own path (``_from_json_strict``), as the action payloads are, while
+    an undeclared member holding one is still dropped rather than refused.
+    """
+    if t.kind == "hosted" and t.wire_type is not None:
+        t = t.wire_type
+
+    def at(suffix: str) -> str | None:
+        return None if path is None else path + suffix
+
+    if isinstance(value, list):
+        if t.kind == "list" and t.of is not None:
+            return Arr([_structural(item, t.of, at(f"[{i}]")) for i, item in enumerate(value)])
+        return from_json(value) if path is None else _from_json_strict(value, path)
+    if not isinstance(value, dict):
+        return from_json(value) if path is None else _from_json_strict(value, path)
+    if t.kind == "map" and t.of is not None:
+        return Obj(
+            None,
+            {k: _structural(v, t.of, at(f".{k}")) for k, v in value.items() if v is not None or path is not None},
+        )
+    tag = value.get("$type")
+    table = _table_for(t, tag)
+    if table is None:
+        return from_json(value) if path is None else _from_json_strict(value, path)
+    fields: dict[str, Value] = {}
+    for key, raw in value.items():
+        if key == "$type":
+            continue
+        member_type = table.get(key)
+        if member_type is None:
+            if not holds_null(raw):
+                fields[key] = from_json(raw)
+        elif raw is not None or path is not None:
+            fields[key] = _structural(raw, member_type, at(f".{key}"))
+    return Obj(tag if isinstance(tag, str) else None, fields)
+
+
+def _action_members(obj: dict, tag: str, path: str, handled: tuple[str, ...]) -> dict[str, Value]:
+    """The members of an ``Action`` case its arm did not decode itself: each declared one carried
+    structurally and rule-12 strict at its type, each undeclared one kept (§15.8)."""
+    table = _CASE_TYPES["Action"].get(tag, {})
+    rest: dict[str, Value] = {}
+    for key, raw in obj.items():
+        if key == "$type" or key in handled:
+            continue
+        member_type = table.get(key)
+        if member_type is not None:
+            rest[key] = _structural(raw, member_type, f"{path}.{key}")
+        elif not holds_null(raw):
+            rest[key] = from_json(raw)
+    return rest
+
+
+_BINDING = _g.T("union", "Binding")
+_STATIC_MEMBERS = _case_members("Binding", "Static")
+#: ``TransformParam``'s members, and ``value``, the decode-only alias of ``from``.
+_PARAM_MEMBERS = _record_members("TransformParam", "value")
+_FRAGMENT_ARG = _g.T("union", "FragmentArg")
 
 
 def _fail(code: str, path: str, message: str, expected: str | None = None) -> None:
@@ -386,20 +545,21 @@ def _decode_text_source(value: object, path: str) -> Value:
         # (`reject-2296-i18n-missing-key`).
         _require(obj, "key", path)
         fields: dict[str, Value] = {}
+        declared = _case_members("TextSource", "I18n")
         for member, raw in obj.items():
-            if member == "$type":
+            if member == "$type" or member not in declared:
                 continue
             member_path = f"{path}.{member}"
             fields[member] = (
                 _decode_i18n_args(raw, member_path) if member == "args" else _from_json_strict(raw, member_path)
             )
-        return Obj("I18n", fields)
+        return Obj("I18n", _keep_undeclared(obj, fields, declared))
     # Bound — decode the wrapped binding so it picks up the same normalisation
     # (accessor sentinels dropped, aliases folded) as any bare-Binding slot.
     # NOT null-strict — a Bound binding may carry a Static whose obj-erased
     # value is null (the deliberate §5 opaque-seam exception).
     binding = _decode_binding(_require(obj, "binding", path), f"{path}.binding")
-    return Obj("Bound", {"binding": binding})
+    return Obj("Bound", _keep_undeclared(obj, {"binding": binding}, _case_members("TextSource", "Bound")))
 
 
 def _decode_i18n_args(value: object, path: str) -> Value:
@@ -469,9 +629,8 @@ def _decode_binding_case(value: object, path: str) -> Value:
         # carries none, and the legacy `"value": null` spelling normalises to the
         # same thing (§16 shorthand). Neither emits a key on re-encode.
         raw = obj.get("value")
-        if "value" not in obj or raw is None:
-            return Obj("Static", {})
-        return Obj("Static", {"value": from_json(raw)})
+        static: dict[str, Value] = {} if "value" not in obj or raw is None else {"value": from_json(raw)}
+        return Obj("Static", _keep_undeclared(obj, static, _STATIC_MEMBERS))
     if tag == "Bound":
         # Phase 633 — the `TextSource.Bound` wrapper convention transferred to a
         # bare-Binding slot unwraps one-to-one: decode the inner binding in place.
@@ -538,7 +697,8 @@ def _typed_static_binding(
             normalised = on_opaque
         else:
             normalised = on_typed(raw, f"{path}.value")
-        return Obj("Static", {} if normalised is None else {"value": normalised})
+        static: dict[str, Value] = {} if normalised is None else {"value": normalised}
+        return Obj("Static", _keep_undeclared(obj, static, _STATIC_MEMBERS))
     if tag == "Bound":
         return _typed_static_binding(
             _require(obj, "binding", path),
@@ -584,7 +744,7 @@ def _decode_binding_scalar(value: object, path: str, expect: Callable[[object, s
         raw = obj.get("value")
         if "value" not in obj or raw is None:
             _fail(WRONG_TYPE, f"{path}.value", f"expected {what} at {path}.value")
-        return Obj("Static", {"value": expect(raw, f"{path}.value")})
+        return Obj("Static", _keep_undeclared(obj, {"value": expect(raw, f"{path}.value")}, _STATIC_MEMBERS))
     if tag == "Bound":
         return _decode_binding_scalar(_require(obj, "binding", path), f"{path}.binding", expect, what)
     return _normalise_binding_obj(obj, path)
@@ -655,15 +815,11 @@ def _decode_select_option_groups(value: object, path: str) -> Value:
         obj = _expect_object(item, gp)
         label = _expect_string(_require(obj, "label", gp), f"{gp}.label")
         values = _expect_array(_require(obj, "values", gp), f"{gp}.values")
-        groups.append(
-            Obj(
-                None,
-                {
-                    "label": label,
-                    "values": Arr([_expect_string(v, f"{gp}.values[{j}]") for j, v in enumerate(values)]),
-                },
-            )
-        )
+        group: dict[str, Value] = {
+            "label": label,
+            "values": Arr([_expect_string(v, f"{gp}.values[{j}]") for j, v in enumerate(values)]),
+        }
+        groups.append(Obj(None, _keep_undeclared(obj, group, _record_members("SelectOptionGroup"))))
     return Arr(groups) if groups else _DROP  # type: ignore[return-value]
 
 
@@ -754,6 +910,7 @@ def _decode_binding_marker_seq(value: object, path: str) -> Value:
     return _typed_static_binding(value, path, _decode_marker_array, Arr([]), Arr([]))
 
 
+@_keeping_case("CellFormat")
 def _decode_cell_format(value: object, path: str) -> Value:
     obj = _expect_object(value, path)
     tag = _dispatch(obj, path, CELL_FORMAT_CASES)
@@ -773,12 +930,13 @@ def _decode_cell_format(value: object, path: str) -> Value:
         # a §16 lenient alias, decoded to the same value and re-encoded canonical.
         fmt = _expect_string(_require(obj, "format", path), f"{path}.format")
         return Obj("DateTime", {"format": fmt})
-    return from_json(value)
+    return _structural(value, _g.T("union", "CellFormat"))
 
 
 GUEST_CHANNEL_DIRECTION = _g.ENUM_SETS["ChannelDirection"]
 
 
+@_keeping_record("GuestChannel")
 def _decode_guest_channel(value: object, path: str) -> Value:
     """Mount's guest channel: ``direction`` is a closed DU (OutOnly | TwoWay);
     ``messageShape`` is an optional string riding on TwoWay."""
@@ -920,14 +1078,14 @@ def _decode_json_list(value: object, path: str) -> Value:
     """A list member carried structurally (``FragmentDecl.holes``): the array is checked, its items
     preserved. Its omission at the empty list is the IDL default, applied by the schema."""
     _expect_array(value, path)
-    return from_json(value)
+    return _structural(value, _g.T("list", of=_g.T("union", "HoleDecl")))
 
 
 def _decode_json_object(value: object, path: str) -> Value:
     """A record member carried structurally (``FragmentDecl.effect``): the object is checked, its
     members preserved. Its omission at pure-deterministic is the IDL default, applied by the schema."""
     _expect_object(value, path)
-    return from_json(value)
+    return _structural(value, _g.T("record", "EffectClass"))
 
 
 def _decode_emphasis_enum(value: object, path: str) -> str:
@@ -973,12 +1131,13 @@ def _omit_default_width(value: object, path: str) -> object:
         _fail(MISSING_FIELD, f"{path}.$type", "missing $type discriminator")
     if obj.get("$type") == "Auto":
         return _DROP
-    return from_json(value)
+    return _structural(value, _g.T("union", "ColumnWidth"))
 
 
 # ── Image srcSet + MediaKind (WIRE_FORMAT §3.6.4 / §3.6.6) ─────────────────
 
 
+@_keeping_record("SrcSetEntry")
 def _decode_srcset_entry(value: object, path: str) -> Value:
     """One ``SrcSetEntry`` — ``{"src":<Binding<string>>,"width":<positive int>}``.
 
@@ -1025,6 +1184,7 @@ def _decode_srcset(value: object, path: str) -> object:
     return Arr([_decode_srcset_entry(entry, f"{path}[{i}]") for i, entry in enumerate(items)])
 
 
+@_keeping_record("TrackEntry")
 def _decode_track_entry(value: object, path: str) -> Value:
     """One ``TrackEntry`` — the STRICTEST record on the wire (fuaran#1110).
 
@@ -1141,6 +1301,7 @@ def _decode_tracks(value: object, path: str) -> object:
     return Arr([_decode_track_entry(entry, f"{path}[{i}]") for i, entry in enumerate(items)])
 
 
+@_keeping_record("MetricComparison")
 def _decode_metric_comparison(value: object, path: str) -> Value:
     """One ``MetricComparison`` (fuaran#2472) — a further comparison on a Metric.
 
@@ -1180,6 +1341,7 @@ def _decode_citation_name(value: object, path: str) -> str:
     return name
 
 
+@_keeping_record("MarkdownCitation")
 def _decode_markdown_citation(value: object, path: str) -> Obj:
     """One ``MarkdownCitation`` (Phase 2591). ``reference`` is opaque, as on ``Fact``."""
     obj = _expect_object(value, path)
@@ -1359,10 +1521,7 @@ def _decode_tree_item(value: object, path: str) -> Value:
         fields["icon"] = _expect_string(obj["icon"], f"{path}.icon")
     fields["id"] = _expect_string(_require(obj, "id", path), f"{path}.id")
     fields["label"] = _decode_text_source(_require(obj, "label", path), f"{path}.label")
-    known = frozenset({"children", "icon", "id", "label"})
-    for key, raw in obj.items():
-        if key not in known:
-            fields[key] = from_json(raw)
+    _keep_undeclared(obj, fields, frozenset({"children", "icon", "id", "label"}))
     return Obj(None, fields)
 
 
@@ -1375,6 +1534,7 @@ def _decode_tree_items(value: object, path: str) -> Value:
     return Arr([_decode_tree_item(item, f"{path}[{i}]") for i, item in enumerate(items)])
 
 
+@_keeping_case("MediaKind")
 def _decode_media_kind(value: object, path: str) -> Value:
     """``MediaSpec.kind`` — which playback surface this is.
 
@@ -1386,9 +1546,9 @@ def _decode_media_kind(value: object, path: str) -> Value:
     can switch on, and there is no document this format wants to be able to state
     in which a page begins making sound unbidden. A carried
     ``{"$type":"Audio","autoplay":true}`` therefore decodes to an audio surface
-    that does not autoplay, because the value has nowhere to land — it is dropped
-    rather than preserved structurally, since carrying it forward would re-mint
-    on the wire exactly the pathway the case exists not to have.
+    that does not autoplay. The member is one the case does not declare, so it is
+    KEPT on re-encode like any other (§15.8, the ruling of 2026-11-28) and never
+    read: nothing on this host acts on it.
     """
     obj = _expect_object(value, path)
     tag = _dispatch(obj, path, MEDIA_KIND_CASES)
@@ -1475,7 +1635,7 @@ def _decode_local_binding(obj: dict, path: str) -> Value:
                 " different places depending on who read it",
             )
         _expect_string(obj["commitTo"], f"{path}.commitTo")
-    return from_json(obj)
+    return _structural(obj, _BINDING)
 
 
 def _normalise_binding_obj(
@@ -1507,7 +1667,7 @@ def _normalise_binding_obj(
         # Structural pass-through, except the `format` case tag: Phase 1811 made
         # `DateTime` canonical there and kept `Date` (the pre-rename spelling) as a
         # §16 lenient alias, so the alias normalises here and re-encodes canonical.
-        format_fields: dict[str, Value] = {k: from_json(v) for k, v in obj.items() if k != "$type"}
+        format_fields = cast(Obj, _structural(obj, _BINDING)).fields
         fmt = format_fields.get("format")
         if isinstance(fmt, Obj) and fmt.tag == "Date":
             format_fields["format"] = Obj("DateTime", fmt.fields)
@@ -1521,7 +1681,7 @@ def _normalise_binding_obj(
             if arr:
                 fields["dependsOn"] = Arr([_expect_string(d, f"{path}.dependsOn[{i}]") for i, d in enumerate(arr)])
         fields["name"] = name
-        return Obj("Query", fields)
+        return Obj("Query", _keep_undeclared(obj, fields, _case_members("Binding", "Query", "deps", "dependencies")))
     if tag == "Selection":
         node_id = _expect_string(_require(obj, "nodeId", path), f"{path}.nodeId")
         fields = {}
@@ -1530,7 +1690,7 @@ def _normalise_binding_obj(
         if "field" in obj:
             fields["field"] = _expect_string(obj["field"], f"{path}.field")
         fields["nodeId"] = node_id
-        return Obj("Selection", fields)
+        return Obj("Selection", _keep_undeclared(obj, fields, _case_members("Binding", "Selection", "accessor")))
     if tag == "State":
         key = _expect_string(_require(obj, "key", path), f"{path}.key")
         fields = {}
@@ -1539,7 +1699,7 @@ def _normalise_binding_obj(
         if default_present and default_raw is not None:
             fields["defaultValue"] = decode_default(default_raw, f"{path}.defaultValue")
         fields["key"] = key
-        return Obj("State", fields)
+        return Obj("State", _keep_undeclared(obj, fields, _case_members("Binding", "State", "initialValue", "default")))
     if tag == "Now":
         # The host-furnished current INSTANT is never on the wire: the clock
         # lives in the HOST, resolved once per render pass. Phase 1533 — the
@@ -1549,17 +1709,17 @@ def _normalise_binding_obj(
         # silent fallback to the default: a document that names a grain the host
         # cannot honour must not be rendered at a neighbouring resolution in
         # silence.
+        now: dict[str, Value] = {}
         if "grain" in obj:
-            grain = _enum(obj["grain"], f"{path}.grain", TIME_GRAIN, "TimeGrain")
-            return Obj("Now", {"grain": grain})
-        return Obj("Now", {})
+            now["grain"] = _enum(obj["grain"], f"{path}.grain", TIME_GRAIN, "TimeGrain")
+        return Obj("Now", _keep_undeclared(obj, now, _case_members("Binding", "Now")))
     if tag == "Local":
         return _decode_local_binding(obj, path)
     if tag == "Transform":
         return _decode_transform_binding(obj, path)
     if tag == "Expr":
         return _decode_expr_binding(obj, path)
-    return from_json(obj)
+    return _structural(obj, _BINDING)
 
 
 def _expr_walk(expr: object, seen: list[str], counter: list[int]) -> bool:
@@ -1724,7 +1884,7 @@ def _decode_expr_binding(obj: dict[str, object], path: str) -> Value:
             "params entry naming each, or drop the reference",
             '{"$type":"Expr","expr":{...},"params":[{"name":"<name>","from":<Binding>}]}',
         )
-    return Obj("Expr", fields)
+    return Obj("Expr", _keep_undeclared(obj, fields, _case_members("Binding", "Expr")))
 
 
 def _decode_expr_params(raw_params: object, path: str) -> list[Value]:
@@ -1750,7 +1910,7 @@ def _decode_expr_params(raw_params: object, path: str) -> list[Value]:
         # The entry's own index, never its name (WIRE_FORMAT 29.3): the canonical list is an
         # array, so a defect inside the binding is located at `params[i].from`.
         binding = _decode_binding(from_raw, f"{path}.params[{i}].from")
-        entries.append(Obj(None, {"from": binding, "name": name}))
+        entries.append(Obj(None, _keep_undeclared(el_obj, {"from": binding, "name": name}, _PARAM_MEMBERS)))
     return entries
 
 
@@ -1880,7 +2040,7 @@ def _decode_transform_binding(obj: dict, path: str) -> Value:
             fields["params"] = Arr(entries)
     fields["pipeline"] = pipeline
     fields["source"] = source
-    return Obj("Transform", fields)
+    return Obj("Transform", _keep_undeclared(obj, fields, _case_members("Binding", "Transform")))
 
 
 def _normalise_transform_payload(source_raw: object, pipeline_raw: object, path: str) -> tuple[Value, Value]:
@@ -1938,6 +2098,7 @@ def _decode_string_list(value: object, path: str) -> Value:
     return Arr([_expect_string(item, f"{path}[{i}]") for i, item in enumerate(arr)])
 
 
+@_keeping_record("TabHeader")
 def _decode_tab_header(value: object, path: str) -> Value:
     """One ``TabHeader`` — ``label`` required (``TextSource``), ``icon`` / ``disabled`` optional.
 
@@ -1962,6 +2123,7 @@ def _decode_tab_headers(value: object, path: str) -> Value:
     return Arr([_decode_tab_header(item, f"{path}[{i}]") for i, item in enumerate(arr)])
 
 
+@_keeping_record("SwitchCase")
 def _decode_switch_case(value: object, path: str) -> Value:
     # One Switch case (Phase 392): ``{"child":<Node>,"match":<string>}``.
     #
@@ -2033,11 +2195,11 @@ def _decode_fragment_args(value: object, path: str) -> Value:
             for key, inner in raw.items():
                 if key == "tree":
                     arg["tree"] = _decode_node_value(inner, f"{path}.{name}.tree")
-                elif key != "$type":
+                elif key != "$type" and not holds_null(inner):
                     arg[key] = from_json(inner)
             fields[name] = Obj("SlotArg", arg)
         else:
-            fields[name] = from_json(raw)
+            fields[name] = _structural(raw, _FRAGMENT_ARG)
     return Obj(None, fields)
 
 
@@ -2116,8 +2278,7 @@ def _decode_action_case(value: object, path: str) -> Value:
             target = _enum_aliased(obj["target"], f"{path}.target", NAVIGATE_TARGET, {}, "NavigateTarget")
             if target != "Self":
                 decoded["target"] = target
-        rest = {k: _from_json_strict(v, f"{path}.{k}") for k, v in obj.items() if k not in ("$type", "route", "target")}
-        return Obj("Navigate", {**rest, **decoded})
+        return Obj("Navigate", {**_action_members(obj, tag, path, ("route", "target")), **decoded})
     elif tag == "Confirm":
         # fuaran#1537 — ask, then act. `prompt` is a `TextSource` (so the
         # question can name what the reader selected), `onConfirm` is required
@@ -2174,11 +2335,7 @@ def _decode_action_case(value: object, path: str) -> Value:
             on_cancel = _decode_action(obj["onCancel"], f"{path}.onCancel")
             _refuse_nested(f"{path}.onCancel", on_cancel)
             decoded_confirm["onCancel"] = on_cancel
-        rest = {
-            k: _from_json_strict(v, f"{path}.{k}")
-            for k, v in obj.items()
-            if k not in ("$type", "prompt", "onConfirm", "onCancel")
-        }
+        rest = _action_members(obj, tag, path, ("prompt", "onConfirm", "onCancel"))
         return Obj("Confirm", {**rest, **decoded_confirm})
     elif tag == "Choose":
         # fuaran#2107 — the bounded core's SELECTION (WIRE_FORMAT §3.6.34).
@@ -2194,17 +2351,12 @@ def _decode_action_case(value: object, path: str) -> Value:
             decoded_choose["whenFalse"] = _decode_action(obj["whenFalse"], f"{path}.whenFalse")
         if "exit" in obj:
             decoded_choose["exit"] = _decode_binding(obj["exit"], f"{path}.exit")
-        rest = {
-            k: _from_json_strict(v, f"{path}.{k}")
-            for k, v in obj.items()
-            if k not in ("$type", "condition", "whenTrue", "whenFalse", "exit")
-        }
+        rest = _action_members(obj, tag, path, ("condition", "whenTrue", "whenFalse", "exit"))
         return Obj("Choose", {**rest, **decoded_choose})
     elif tag == "Require":
         # fuaran#2107 — the bounded core's halting GUARD: one Binding, never defaulted.
         condition = _decode_binding(_require(obj, "condition", path), f"{path}.condition")
-        rest = {k: _from_json_strict(v, f"{path}.{k}") for k, v in obj.items() if k not in ("$type", "condition")}
-        return Obj("Require", {**rest, "condition": condition})
+        return Obj("Require", {**_action_members(obj, tag, path, ("condition",)), "condition": condition})
     elif tag == "WriteToClipboard":
         # fuaran#1126 — the payload is a `TextSource`, not a bare string. The
         # bare JSON string IS `Literal`'s canonical form, so every document
@@ -2216,8 +2368,7 @@ def _decode_action_case(value: object, path: str) -> Value:
         # reader's clipboard, and a clipboard is a channel the reader later
         # pastes somewhere with authority.
         text = _decode_text_source(_require(obj, "text", path), f"{path}.text")
-        rest = {k: _from_json_strict(v, f"{path}.{k}") for k, v in obj.items() if k not in ("$type", "text")}
-        return Obj("WriteToClipboard", {**rest, "text": text})
+        return Obj("WriteToClipboard", {**_action_members(obj, tag, path, ("text",)), "text": text})
     elif tag == "Dispatch" and "msg" in obj:
         # 0.2.0 — the `msg` closure sentinel is off the wire (no decoder ever
         # read it); a pre-0.2.0 input normalises to the bare `{"$type":"Dispatch"}`.
@@ -2226,8 +2377,7 @@ def _decode_action_case(value: object, path: str) -> Value:
         # Recurse so nested actions pick up the same normalisation.
         ops_arr = _expect_array(_require(obj, "ops", path), f"{path}.ops")
         decoded_ops = Arr([_decode_action(o, f"{path}.ops[{i}]") for i, o in enumerate(ops_arr)])
-        rest = {k: _from_json_strict(v, f"{path}.{k}") for k, v in obj.items() if k not in ("$type", "ops")}
-        return Obj("Chain", {"ops": decoded_ops, **rest})
+        return Obj("Chain", {"ops": decoded_ops, **_action_members(obj, tag, path, ("ops",))})
     elif tag == "SetState":
         # fuaran#818 — `value` (a literal JSON value, written verbatim) XOR
         # `valueFrom` (a Binding evaluated at dispatch time inside the existing
@@ -2254,14 +2404,13 @@ def _decode_action_case(value: object, path: str) -> Value:
             )
         if has_from:
             value_from = _decode_binding(obj["valueFrom"], f"{path}.valueFrom")
-            rest = {k: _from_json_strict(v, f"{path}.{k}") for k, v in obj.items() if k not in ("$type", "valueFrom")}
-            return Obj("SetState", {**rest, "valueFrom": value_from})
-    # Structural (validated discriminator) but NULL-STRICT: the action payload
-    # positions (SetState.value / Notify.payload / AiTool.args) are structured
-    # JVal positions per rule 12, and no action case carries a §5 opaque seam —
-    # so a null anywhere in an action rejects at its exact path, matching the
-    # F# reference and the corpus reject-null-action-* fixtures.
-    return _from_json_strict(obj, path)
+            return Obj("SetState", {**_action_members(obj, tag, path, ("valueFrom",)), "valueFrom": value_from})
+    # Structural (validated discriminator) but NULL-STRICT for what the case declares: the action
+    # payload positions (SetState.value / Notify.payload / AiTool.args) are structured JVal positions
+    # per rule 12, and no action case carries a §5 opaque seam — so a null anywhere in a declared
+    # member rejects at its exact path, matching the F# reference and the corpus
+    # reject-null-action-* fixtures. An undeclared member is kept, or dropped if it holds a null.
+    return Obj(tag, _action_members(obj, tag, path, ()))
 
 
 #: The three §5/§7 quoted sentinels for a non-finite number, mapped to the value
@@ -2340,6 +2489,7 @@ DRAW_SHAPE_CASES = frozenset(_g.UNION_CASES["Shape"])
 CURVE_COMMAND_CASES = frozenset(_g.UNION_CASES["CurveCommand"])
 
 
+@_keeping_record("ViewBox")
 def _decode_view_box(value: object, path: str) -> Value:
     obj = _expect_object(value, path)
     return Obj(
@@ -2353,6 +2503,7 @@ def _decode_view_box(value: object, path: str) -> Value:
     )
 
 
+@_keeping_record("DrawPoint")
 def _decode_draw_point(value: object, path: str) -> Value:
     obj = _expect_object(value, path)
     return Obj(
@@ -2364,6 +2515,7 @@ def _decode_draw_point(value: object, path: str) -> Value:
     )
 
 
+@_keeping_record("DrawStyle")
 def _decode_draw_style(value: object, path: str) -> Value:
     obj = _expect_object(value, path)
     fields: dict[str, Value] = {}
@@ -2408,6 +2560,7 @@ def _decode_draw_point_array(value: object, path: str) -> Value:
     return Arr([_decode_draw_point(item, f"{path}[{i}]") for i, item in enumerate(arr)])
 
 
+@_keeping_case("CurveCommand")
 def _decode_curve_command(value: object, path: str) -> Value:
     obj = _expect_object(value, path)
     tag = _dispatch(obj, path, CURVE_COMMAND_CASES)
@@ -2438,6 +2591,7 @@ def _decode_curve_command_array(value: object, path: str) -> Value:
     return Arr([_decode_curve_command(item, f"{path}[{i}]") for i, item in enumerate(arr)])
 
 
+@_keeping_case("Shape")
 def _decode_shape(value: object, path: str) -> Value:
     obj = _expect_object(value, path)
     tag = _dispatch(obj, path, DRAW_SHAPE_CASES)
@@ -2568,7 +2722,7 @@ _RECORD_DECODERS: dict[str, FieldDecoder] = {
     "ViewBox": _decode_view_box,
     "DrawStyle": _decode_draw_style,
     "GuestChannel": _decode_guest_channel,
-    "ContentHash": _decode_json_value,
+    "ContentHash": lambda value, path: _structural(value, _g.T("record", "ContentHash"), path),
     "Affordance": _decode_affordance_set,
 }
 _UNION_DECODERS: dict[str, FieldDecoder] = {
@@ -2952,6 +3106,7 @@ KIND_SCHEMAS: dict[str, list[SchemaEntry]] = {
 # tag never re-encodes to its old form — it round-trips as Box).
 
 
+@_keeping_case("BoxLayout", "columns")
 def _decode_box_layout(value: object, path: str) -> Obj:
     obj = _expect_object(value, path)
     tag = _dispatch(obj, path, BOX_LAYOUT_CASES)
@@ -3074,10 +3229,7 @@ def _decode_switch(obj: dict, path: str) -> Obj:
                 "JSON number (positive integer milliseconds)",
             )
         fields["autoAdvanceMs"] = raw_ms
-    known = frozenset({"$type", *(f.name for f in _g.KIND_FIELDS["Switch"])})
-    for key, raw in obj.items():
-        if key not in known:
-            fields[key] = from_json(raw)
+    _keep_undeclared(obj, fields, _names(_g.KIND_FIELDS["Switch"]))
     return Obj("Switch", fields)
 
 
@@ -3132,11 +3284,7 @@ def _decode_kind(value: object, path: str) -> Obj:
     # and tolerant of fields a later spec version adds (decoder tolerance, §2 rule 2).
     # Retired vocabulary (0.2.0 clean break) is NEVER preserved — the reference
     # decoder does not read it, so carrying it forward would mint a second dialect.
-    retired = _RETIRED_FIELDS.get(tag, frozenset())
-    for key, raw in obj.items():
-        if key != "$type" and key not in known and key not in retired:
-            fields[key] = from_json(raw)
-    return Obj(tag, fields)
+    return Obj(tag, _keep_undeclared(obj, fields, frozenset(known) | _RETIRED_FIELDS.get(tag, frozenset())))
 
 
 def _select_multiple(obj: dict) -> bool | None:
@@ -3203,6 +3351,7 @@ def _decode_tone_map(value: object, path: str) -> Obj:
     return Obj(None, fields)
 
 
+@_keeping_case("CellKindErased", *_TONE_MAP_KEYS)
 def _decode_toned_pill(obj: dict, path: str) -> Obj:
     """The shared body of the canonical ``TonedPill`` case and the ``Pill``-tagged §16
     shorthand below — one reader, so the two spellings cannot drift apart in what they
@@ -3253,7 +3402,7 @@ def _decode_cell_kind(value: object, path: str) -> Value:
     # and can never carry one.
     if tag == "Pill" and any(k in obj for k in ("map", *_TONE_MAP_KEYS)):
         return _decode_toned_pill(obj, path)
-    return from_json(value)
+    return _structural(value, _g.T("union", "CellKindErased"))
 
 
 def _decode_row_cell(value: object, path: str) -> Value:
@@ -3398,10 +3547,7 @@ def _decode_column(value: object, path: str) -> Value:
         wv = _omit_default_width(obj["width"], f"{path}.width")
         if wv is not _DROP:
             fields["width"] = cast(Value, wv)
-    _column_known = frozenset({"kind", "type", "label", "header", "title", "format", "width"})
-    for key, raw in obj.items():
-        if key not in _column_known:
-            fields[key] = from_json(raw)
+    _keep_undeclared(obj, fields, frozenset({"kind", "type", "label", "header", "title", "format", "width"}))
     return Obj(None, fields)
 
 
@@ -3502,14 +3648,14 @@ def _decode_grid_columns(value: object, path: str) -> Value:
 def _decode_static_rows(value: object, path: str) -> Value:
     """``DataGrid.staticRows`` — carried structurally, with the Phase 801 sort-intent slots validated."""
     _validate_static_rows(value, path)
-    return from_json(value)
+    return _structural(value, _g.T("record", "StaticRows"))
 
 
 def _decode_grid_default_sort(value: object, path: str) -> Value:
     """fuaran#861 — the bound path's declared initial order, checked by the SAME function the
     ``staticRows`` spelling uses, and carried structurally."""
     _validate_default_sort(value, path)
-    return from_json(value)
+    return _structural(value, _g.T("record", "DefaultSort"))
 
 
 def _decode_page_size(value: object, path: str) -> Value:
@@ -3700,7 +3846,7 @@ def _decode_chart_annotations(value: object, path: str) -> Value:
     """
     for i, item in enumerate(_expect_array(value, path)):
         _check_chart_annotation(item, f"{path}[{i}]")
-    return from_json(value)
+    return _structural(value, _g.T("list", of=_g.T("union", "ChartAnnotation")))
 
 
 def _decode_chart_scale(value: object, path: str) -> Value:
@@ -3716,7 +3862,7 @@ def _decode_chart_scale(value: object, path: str) -> Value:
     for key in ("midpoint", "min", "max"):
         if key in o:
             _decode_number(o[key], f"{path}.{key}")
-    return from_json(value)
+    return _structural(value, _g.T("union", "ChartScale"))
 
 
 def _decode_chart_interval(value: object, path: str) -> Value:
@@ -3725,7 +3871,7 @@ def _decode_chart_interval(value: object, path: str) -> Value:
     o = _expect_object(value, path)
     for key in ("low", "high"):
         _expect_string(_require(o, key, path), f"{path}.{key}")
-    return from_json(value)
+    return _structural(value, _g.T("record", "ChartInterval"))
 
 
 def _decode_chart_sort(value: object, path: str) -> Value:
@@ -3733,14 +3879,14 @@ def _decode_chart_sort(value: object, path: str) -> Value:
     o = _expect_object(value, path)
     _expect_string(_require(o, "field", path), f"{path}.field")
     _enum(_require(o, "direction", path), f"{path}.direction", _SORT_DIRECTIONS, "SortDirection")
-    return from_json(value)
+    return _structural(value, _g.T("record", "ChartSort"))
 
 
 def _decode_format_structural(value: object, path: str) -> Value:
     """A ``Format`` member (``Chart.valueFormat``): discriminator checked, payload preserved."""
     obj = _expect_object(value, path)
     _dispatch(obj, path, frozenset(_g.UNION_CASES["Format"]))
-    return _from_json_strict(value, path)
+    return _structural(value, _g.T("union", "Format"), path)
 
 
 # DataGrid (GridSpec, WIRE_FORMAT §3.6): `source` ← `data` / `rows` (the rows are opaque-erased),
@@ -4124,26 +4270,25 @@ def _decode_form_field_kind(value: object, path: str, auto: tuple[str, str] | No
         bound("max", _decode_number)
         bound("step", _decode_number)
 
-    known = {
-        "$type",
-        "value",
-        "options",
-        "orientation",
-        "rows",
-        "variant",
-        "min",
-        "max",
-        "step",
-        # fuaran#1113 / #1121 / #1130 — the members the four new controls add.
-        "allowFreeText",
-        "suggestions",
-        "allowHalf",
-        "onChange",
-    }
-    for key, raw in obj.items():
-        if key not in known:
-            fields[key] = from_json(raw)
-    return Obj(tag, fields)
+    known = frozenset(
+        {
+            "$type",
+            "value",
+            "options",
+            "orientation",
+            "rows",
+            "variant",
+            "min",
+            "max",
+            "step",
+            # fuaran#1113 / #1121 / #1130 — the members the four new controls add.
+            "allowFreeText",
+            "suggestions",
+            "allowHalf",
+            "onChange",
+        }
+    )
+    return Obj(tag, _keep_undeclared(obj, fields, known))
 
 
 TEXT_FORMATS = _g.ENUM_SETS["TextFormat"]
@@ -4209,6 +4354,7 @@ A11Y_NEAR_MISSES: tuple[tuple[str, str], ...] = (
 A11Y_NEAR_MISS_CONSEQUENCE = ", and the intent would reach assistive technology as nothing at all"
 
 
+@_keeping_record("CompareRule")
 def _decode_compare_rule(value: object, path: str) -> Value:
     """The cross-field operand. ``against`` is a ``Binding``, and that IS the
     cross-field mechanism rather than an accident of typing: any read slot may take a
@@ -4225,6 +4371,7 @@ def _decode_compare_rule(value: object, path: str) -> Value:
     )
 
 
+@_keeping_record("FieldRule")
 def _decode_field_rule(value: object, path: str) -> Value:
     """A field's declared constraint — ``FormFieldKind`` names the CONTROL, this names
     the ACCEPTED SET. Every slot is optional structurally, and two shapes are refused
@@ -4315,9 +4462,9 @@ def _decode_form_fields(value: object, path: str) -> Value:
         # Phase 2517 — a field is a SET: its patterns name the slot (WIRE_FORMAT §31.2).
         if "affordance" in fobj:
             ffields["affordance"] = _decode_affordance_set(fobj["affordance"], f"{fpath}.affordance")
-        for key, raw in fobj.items():
-            if key not in ("id", "name", "kind", "label", "required", "help", "rule", "affordance"):
-                ffields[key] = from_json(raw)
+        _keep_undeclared(
+            fobj, ffields, frozenset({"id", "name", "kind", "label", "required", "help", "rule", "affordance"})
+        )
         norm.append(Obj(None, ffields))
     return Arr(norm)
 
@@ -4337,9 +4484,7 @@ def _decode_filter_items(value: object, path: str) -> Value:
             "label": _decode_text_source(_require(iobj, "label", ipath), f"{ipath}.label"),
             "name": name,
         }
-        for key, raw in iobj.items():
-            if key not in ("kind", "label", "name"):
-                ifields[key] = from_json(raw)
+        _keep_undeclared(iobj, ifields, frozenset({"kind", "label", "name"}))
         items.append(Obj(None, ifields))
     return Arr(items)
 
@@ -4399,7 +4544,8 @@ def _decode_style(value: object, path: str) -> Obj:
     # decodes to an EMPTY object (which the caller omits entirely).
     obj = _expect_object(value, path)
     members = _decode_style_members(obj, path)
-    return Obj(None, {k: v for k, v in members.items() if v != _STYLE_DEFAULTS[k]})
+    fields = {k: v for k, v in members.items() if v != _STYLE_DEFAULTS[k]}
+    return Obj(None, _keep_undeclared(obj, fields, _record_members("SemanticStyle")))
 
 
 def _decode_style_delta(value: object, path: str) -> Obj:
@@ -4419,7 +4565,7 @@ def _decode_style_delta(value: object, path: str) -> Obj:
             "a StyleDelta must set at least one style field — an empty patch is not an edit",
             "one or more of: " + ", ".join(sorted(_STYLE_DEFAULTS)),
         )
-    return Obj(None, members)
+    return Obj(None, _keep_undeclared(obj, members, _record_members("StyleDelta")))
 
 
 def _decode_accessibility(value: object, path: str) -> Obj:
@@ -4456,7 +4602,7 @@ def _decode_accessibility(value: object, path: str) -> Obj:
     # visual renderer and never a source for `aria-label`.
     if "speak" in obj:
         fields["speak"] = _decode_text_source(obj["speak"], f"{path}.speak")
-    return Obj(None, fields)
+    return Obj(None, _keep_undeclared(obj, fields, _record_members("Accessibility")))
 
 
 def _decode_state(value: object, path: str) -> Obj:
@@ -4468,7 +4614,7 @@ def _decode_state(value: object, path: str) -> Obj:
         fields["onEmpty"] = _decode_node_value(obj["onEmpty"], f"{path}.onEmpty")
     if "onError" in obj:
         fields["onError"] = from_json(obj["onError"])  # closure sentinel
-    return Obj(None, fields)
+    return Obj(None, _keep_undeclared(obj, fields, _record_members("StateBehaviour")))
 
 
 # ── §21 walk bounds for the structural decoder ───────────────────────
@@ -4522,6 +4668,8 @@ _ENVELOPE_DECODERS: dict[str, FieldDecoder] = {
     "visible": _decode_binding,
 }
 _ENVELOPE_MEMBERS = tuple(f.name for f in _g.NODE_FIELDS if f.on_wire)
+#: Every member the node envelope declares, on the wire or host-only: none of them is ever kept.
+_ENVELOPE_DECLARED = frozenset({"id", "kind"}) | _names(_g.NODE_FIELDS)
 if set(_ENVELOPE_MEMBERS) != set(_ENVELOPE_DECODERS):
     raise RuntimeError(
         "node envelope: idl.json declares the wire members "
@@ -4580,10 +4728,11 @@ def _decode_node_value_inner(value: object, path: str) -> Node:
         _fail(MISSING_FIELD, f"{path}.kind", "missing required field 'kind'")
     kind = _decode_kind(obj["kind"], f"{path}.kind")
 
-    # The optional envelope members are the GENERATED node fields that are on the wire (`motion` and
-    # `extraAttributes` are `hostOnly` — a host-side animation record and consumer hatch — and are
-    # tolerated and dropped, as the reference host drops them). Each is read by its decoder in
-    # `_ENVELOPE_DECODERS`, in IDL order.
+    # The optional envelope members are the GENERATED node fields that are on the wire (`motion`,
+    # `extraAttributes` and `keptMembers` are `hostOnly` — a host-side animation record, a consumer
+    # hatch and the typed hosts' kept-member slot — and are tolerated and dropped, as the reference
+    # host drops them). Each is read by its decoder in `_ENVELOPE_DECODERS`, in IDL order. A member
+    # the envelope does not declare is kept beside them (§15.8).
     extras: dict[str, Value] = {}
     for member in _ENVELOPE_MEMBERS:
         if member in obj:
@@ -4591,7 +4740,7 @@ def _decode_node_value_inner(value: object, path: str) -> Node:
             if decoded is not _DROP:
                 extras[member] = cast(Value, decoded)
 
-    return Node(raw_id, kind, extras)  # type: ignore[arg-type]
+    return Node(raw_id, kind, _keep_undeclared(obj, extras, _ENVELOPE_DECLARED))  # type: ignore[arg-type]
 
 
 # Every generated kind decodes through its generated schema. A kind the IDL gains with no entry above
@@ -4618,3 +4767,90 @@ def decode_node(text: str) -> DecodeResult[Node]:
         return Ok(_decode_node_value(parsed, "$"))
     except _Fail as fail:
         return Err(fail.error)
+
+
+# ── Finding the kept members of a decoded tree (§15.8, D45; Phase 2884) ─────────────────────────────
+#
+# The declared-member table, read from the generated field tables: for each object shape (the node
+# envelope, a kind, a record, a union case, an op) the type of each declared member. A decoded member
+# its object's shape does not name is a kept member. The walk follows declared members only; it stops
+# at a child node (whose members are its own), at a value its shape does not describe as an object
+# (a scalar, an enum token, a payload carried whole, a lenient spelling) and at a case this table does
+# not list. The validator (FUARAN175) and the diff's floors read it.
+
+_LEAF = _g.T("str")
+
+
+def _types(fields: tuple[_g.F, ...]) -> dict[str, _g.T]:
+    return {f.name: f.type for f in fields}
+
+
+_ENVELOPE_TYPES: dict[str, _g.T] = {"id": _LEAF, "kind": _g.T("kind"), **_types(_g.NODE_FIELDS)}
+_KIND_TYPES: dict[str, dict[str, _g.T]] = {tag: _types(fs) for tag, fs in _g.KIND_FIELDS.items()}
+_OP_TYPES: dict[str, dict[str, _g.T]] = {tag: _types(fs) for tag, fs in _g.OP_FIELDS.items()}
+_RECORD_TYPES: dict[str, dict[str, _g.T]] = {name: _types(fs) for name, fs in _g.RECORD_FIELDS.items()}
+_CASE_TYPES: dict[str, dict[str, dict[str, _g.T]]] = {
+    union: {tag: _types(fs) for tag, fs in cases.items()} for union, cases in _g.UNION_CASE_FIELDS.items()
+}
+
+
+def _kept_fields(fields: dict[str, Value], table: dict[str, _g.T], path: str, out: list[str]) -> None:
+    for key in sorted(fields, key=utf16_order_key):
+        member_type = table.get(key)
+        if member_type is None:
+            out.append(f"{path}.{key}")
+        else:
+            _kept_in(fields[key], member_type, f"{path}.{key}", out)
+
+
+def _table_for(t: _g.T, tag: object) -> dict[str, _g.T] | None:
+    """The declared members, by type, of the object shape ``t`` names (its case chosen by ``tag``)."""
+    if t.kind == "kind" and isinstance(tag, str):
+        return _KIND_TYPES.get(tag)
+    if t.kind == "op" and isinstance(tag, str):
+        return _OP_TYPES.get(tag)
+    if t.kind == "record" and tag is None and t.name is not None:
+        return _RECORD_TYPES.get(t.name)
+    if t.kind == "union" and isinstance(tag, str) and t.name is not None:
+        return _CASE_TYPES.get(t.name, {}).get(tag)
+    return None
+
+
+def _kept_in(value: Value, t: _g.T, path: str, out: list[str]) -> None:
+    if t.kind == "hosted" and t.wire_type is not None:
+        t = t.wire_type
+    if isinstance(value, Arr):
+        if t.kind == "list" and t.of is not None:
+            for i, item in enumerate(value.items):
+                _kept_in(item, t.of, f"{path}[{i}]", out)
+        return
+    if not isinstance(value, Obj):
+        return
+    if t.kind == "map":
+        if value.tag is None and t.of is not None:
+            for key in sorted(value.fields, key=utf16_order_key):
+                _kept_in(value.fields[key], t.of, f"{path}.{key}", out)
+        return
+    table = _table_for(t, value.tag)
+    if table is not None:
+        _kept_fields(value.fields, table, path, out)
+
+
+def kept_member_paths(node: Node) -> list[str]:
+    """The ``$``-rooted paths, inside ``node``, of the members its objects keep (§15.8), in document order.
+
+    A child node's kept members are its own and are not listed here; walk the child for them.
+    """
+    out: list[str] = []
+    _kept_fields({"id": node.id, "kind": node.kind, **node.extras}, _ENVELOPE_TYPES, "$", out)
+    return out
+
+
+def op_kept_member_paths(op: Obj) -> list[str]:
+    """The ``$``-rooted paths of the members a decoded ``TreeOp``'s own objects keep (§15.8).
+
+    The nodes an op carries hold their own (:func:`kept_member_paths`).
+    """
+    out: list[str] = []
+    _kept_in(op, _g.T("op"), "$", out)
+    return out

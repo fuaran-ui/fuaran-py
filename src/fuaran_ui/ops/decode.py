@@ -39,10 +39,12 @@ from ..schema.decode import (
     _Fail,
     _fail,
     _from_json_strict,
+    _keep_undeclared,
 )
 from ..schema.decode import (
     _reset_walk as _reset_node_walk,
 )
+from ..schema.generated import OP_FIELDS
 from ..shapeguard import check_shape, load_bounded
 
 OP_CASES = frozenset(
@@ -141,6 +143,9 @@ def _op_list(value: object, path: str) -> Value:
 
 
 OpFieldDecoder = Callable[[object, str], Value]
+
+#: Each op's declared members (the generated op table): what the decoder reads, never kept.
+_OP_MEMBERS: dict[str, frozenset[str]] = {tag: frozenset(f.name for f in fs) for tag, fs in OP_FIELDS.items()}
 
 OP_SCHEMAS: dict[str, list[tuple[str, bool, OpFieldDecoder]]] = {
     "EditNode": [("newKind", True, _op_kind), ("target", True, _op_target)],
@@ -241,7 +246,10 @@ def _decode_op_value_inner(value: object, path: str) -> Obj:
             fields[name] = dec(obj[name], f"{path}.{name}")
         elif required:
             _fail(MISSING_FIELD, f"{path}.{name}", f"missing required field '{name}'")
-    return Obj(tag, fields)
+    # A member the op does not declare is kept in the decoded op and re-encoded with it, so a
+    # replicated op reproduces its producer's bytes (§15.8, D45); one holding a null is dropped.
+    # No op's apply reads it: the op table names every member apply acts on.
+    return Obj(tag, _keep_undeclared(obj, fields, _OP_MEMBERS[tag]))
 
 
 def decode_op(text: str) -> DecodeResult[Obj]:

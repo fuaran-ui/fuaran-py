@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from ..charts import _string_of, _try_parse_day
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import Position, Slot, slots
-from ..schema.decode import KNOWN_KINDS
+from ..schema.decode import KNOWN_KINDS, kept_member_paths
 
 # ``_string_of`` / ``_try_parse_day`` are the LOWERING's own projections, imported
 # rather than re-derived: the annotation grounding below decides which category
@@ -53,6 +53,21 @@ def _walk(node: Node, path: str, findings: list[Finding], seen_ids: set[str]) ->
 
     if node.kind.tag not in KNOWN_KINDS:
         findings.append(Finding("UNKNOWN_NODE_KIND", f"{path}.kind.$type", f"unrecognised node kind '{node.kind.tag}'"))
+
+    # FUARAN175 (Warning; §15.8, D45) — one per member this node's objects keep. A kept member is
+    # never read, so validation judges declared content only and reports the member, never refuses
+    # it: the finding is advisory like every other here. Its `path` is the member's document path;
+    # the message names the node and the member's `$`-rooted path inside it (the vocabulary shape).
+    for member in kept_member_paths(node):
+        findings.append(
+            Finding(
+                "FUARAN175",
+                path + member[1:],
+                f"node '{node.id}' carries '{member}', a member its shape does not declare — it is kept on "
+                "re-encode and never read here (WIRE_FORMAT 15.8); drop it, or check the spelling against the "
+                "declared members (Phase 2880)",
+            )
+        )
 
     if node.kind.tag == "Switch":
         _check_switch(node.kind, f"{path}.kind", findings)

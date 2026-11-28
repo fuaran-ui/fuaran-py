@@ -311,14 +311,17 @@ def test_media_without_autoplay_is_never_muted() -> None:
 
 
 def test_audio_has_no_autoplay_pathway_at_all() -> None:
-    """§3.6.6 — stronger than a default of `false`. The value has nowhere to land
-    on the wire, and nothing for this arm to branch on in the emission."""
+    """§3.6.6 — stronger than a default of `false`: `Audio` declares no autoplay
+    slot, so there is nothing for this arm to branch on in the emission. A carried
+    `autoplay` is a member the case does not declare, so it is KEPT on re-encode
+    (§15.8, the ruling of 2026-11-28) and never read: the renderer still begins no
+    sound."""
     result = decode_node(
         '{"id":"m","kind":{"$type":"Media","kind":{"$type":"Audio","autoplay":true},"label":"Commentary",'
         '"src":{"$type":"Static","value":"/c.mp3"}}}'
     )
     assert result.ok, getattr(result, "error", result)
-    assert "autoplay" not in result.value.kind.fields["kind"].fields
+    assert result.value.kind.fields["kind"].fields == {"autoplay": True}
     html = render_html(result.value)
     assert "autoplay" not in html
     assert "muted" not in html

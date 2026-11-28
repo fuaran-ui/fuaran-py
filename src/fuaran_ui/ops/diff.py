@@ -49,7 +49,7 @@ from __future__ import annotations
 from ..canonical import encode_value
 from ..model import Arr, Node, Obj, Value
 from ..result import Ok
-from ..schema.decode import _STYLE_DEFAULTS
+from ..schema.decode import _ENVELOPE_DECLARED, _STYLE_DEFAULTS
 from .apply import _FIELDS, _NOT_SUPPORTED, apply
 from .enumeration import STRUCTURAL, children, with_ordered_children
 
@@ -98,6 +98,18 @@ def _style_record(node: Node) -> dict[str, Value]:
     style = node.extras.get("style")
     present = style.fields if isinstance(style, Obj) else {}
     return {member: present.get(member, default) for member, default in _STYLE_DEFAULTS.items()}
+
+
+def _envelope_kept(node: Node) -> str:
+    """Canonical bytes of the members the node's envelope keeps (§15.8): no op names one."""
+    return encode_value(Obj(None, {k: v for k, v in node.extras.items() if k not in _ENVELOPE_DECLARED}))
+
+
+def _style_kept(node: Node) -> str:
+    """Canonical bytes of the members the node's style record keeps beside its six tokens."""
+    style = node.extras.get("style")
+    fields = style.fields if isinstance(style, Obj) else {}
+    return encode_value(Obj(None, {k: v for k, v in fields.items() if k not in _STYLE_DEFAULTS}))
 
 
 def _state_of(node: Node) -> Value | None:
@@ -218,6 +230,11 @@ def _style_ops(a: Node, b: Node) -> list[Obj]:
     omission); and the whole-record ``UpdateStyle`` only when every member moved."""
     before = _style_record(a)
     after = _style_record(b)
+    if _style_kept(a) != _style_kept(b):
+        # A change to the record's kept members (§15.8): no op names one, and the delta carries named
+        # members only, so the whole record is written, bringing ``b``'s kept members with it.
+        style = b.extras.get("style")
+        return [Obj("UpdateStyle", {"style": style if isinstance(style, Obj) else Obj(None, {}), "target": b.id})]
     moved = {member: value for member, value in after.items() if _canon(before[member]) != _canon(value)}
     if not moved:
         return []
@@ -262,11 +279,15 @@ def _children_diff(a: Node, b: Node) -> list[Obj]:
     b_kids = _children(b)
     a_ids = [c.id for c in a_kids]
     b_ids = [c.id for c in b_kids]
-    a_set, b_set = set(a_ids), set(b_ids)
     a_map = {c.id: c for c in a_kids}
+    # A child on both sides whose envelope's kept members changed is the envelope floor (§15.8, D45):
+    # no op rewrites a node's envelope, so it is removed and re-inserted at its seat, carrying them.
+    reseated = {c.id for c in b_kids if c.id in a_map and _envelope_kept(a_map[c.id]) != _envelope_kept(c)}
+    a_set = set(a_ids) - reseated
+    b_set = set(b_ids) - reseated
     ops: list[Obj] = []
 
-    # removes — before-order, ids absent from after
+    # removes — before-order, ids absent from after (or re-seated)
     for cid in a_ids:
         if cid not in b_set:
             ops.append(Obj("RemoveNode", {"target": cid}))
@@ -286,7 +307,7 @@ def _children_diff(a: Node, b: Node) -> list[Obj]:
 
     # recurse into children present on both sides
     for child in b_kids:
-        if child.id in a_map:
+        if child.id in a_map and child.id not in reseated:
             ops.extend(_diff_node(a_map[child.id], child))
     return ops
 
@@ -316,8 +337,9 @@ def diff(before: Node, after: Node) -> list[Obj]:
     round-trip law ``fold(apply, before, diff(before, after)) == after`` under
     canonical-JSON equality.
     """
-    # A changed root id is expressible only by ReplaceRoot (the one op that may swap it).
-    if before.id != after.id:
+    # A changed root id is expressible only by ReplaceRoot (the one op that may swap it), and so is a
+    # change to the root envelope's kept members (§15.8, D45): no op rewrites an envelope.
+    if before.id != after.id or _envelope_kept(before) != _envelope_kept(after):
         return [Obj("ReplaceRoot", {"node": after})]
 
     ops: list[Obj] = []

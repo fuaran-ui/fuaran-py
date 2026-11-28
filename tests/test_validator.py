@@ -233,7 +233,9 @@ def test_filter_binding_is_writable_only_without_a_default() -> None:
     assert validate_node(writable) == []
 
     defaulted = Node("s1", Obj("Select", {"label": "L", "value": Obj("Filter", {"name": "region", "default": "uk"})}))
-    assert [f.code for f in validate_node(defaulted)] == ["FUARAN069"]
+    # `default` is not a member `Filter` declares (its default is `defaultValue`), so the model also carries a kept
+    # member, reported under FUARAN175 (WIRE_FORMAT 15.8); this test is about the write-back reading alone.
+    assert [f.code for f in validate_node(defaulted) if f.code != "FUARAN175"] == ["FUARAN069"]
 
 
 def test_form_field_reports_its_own_id() -> None:

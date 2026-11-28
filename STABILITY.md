@@ -15,6 +15,33 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (wire readers, diff and validator callers) — an undeclared member is kept on re-encode (Phase 2884)
+
+- A member an object's shape does not declare (WIRE_FORMAT §15.8, the ruling of 2026-11-28) is kept on the object
+  it was read from and re-encoded canonically among its declared keys, at every position: the node envelope,
+  every kind, record and union case (accessibility, bindings, actions, layouts, drawing shapes and the rest) and a
+  decoded `TreeOp`'s own members. Until now this host kept one on kinds and form fields and dropped it on the
+  envelope, in accessibility, on binding cases and on ops. A document with no undeclared member encodes the same
+  bytes as before. No class or function changes shape: a kept member is one more entry in the existing `extras`
+  / `fields` map, so a caller iterating those maps can now meet one.
+- A member holding a `null` at any depth is dropped there, never written back: a kept `null` on a kind or form
+  field was written as `null`, and an undeclared `null` member on an action case was refused `WRONG_TYPE`. A
+  `null` in a DECLARED action member is still refused at its own path. The canonical writer omits an object
+  member valued `None` (§2 rule 4: the wire has no `null`). `fuaran_ui.model.holds_null` is new.
+- `decode_policy`: this host offers no §23 kind admission policy, so every decode is admit-all and a kept
+  member holding a `$type` object is kept, never refused; the corpus vectors under a narrower policy are
+  answered by a named assertion that goes red the day a policy lands here.
+- `diff`: a change confined to a kind's kept members takes the `EditNode` floor; a change to a node envelope's
+  kept members is `RemoveNode` then `InsertChild` at the node's seat (a `ReorderChildren` after it when the seat
+  is not the last), or `ReplaceRoot` at the root; a change to a style record's kept members is `UpdateStyle`
+  with the whole record. No op names a kept member: `UpdateProp` at one is `FieldNotFound`, as before.
+- `validate_node` reports each kept member once under `FUARAN175`, at the member's document path, its message
+  naming the node and the member's path inside it. It is advisory like every finding here (this host's
+  `Finding` carries no severity); `validator-coverage.json` now implements it.
+- `fuaran_ui.schema.decode.kept_member_paths(node)` and `op_kept_member_paths(op)` list what a decoded node or
+  op keeps. A carried `{"$type":"Audio","autoplay":true}` keeps its `autoplay` and still never autoplays.
+- Certified by the corpus `kept-member` family and `diff/keptMember`, both declared covered.
+
 ### behavioural (server-rendered HTML) — a lowered chart offers its data table (Phase 2804)
 
 - `render_html` draws every chart this host lowers with a "View as table" disclosure after the drawing: a

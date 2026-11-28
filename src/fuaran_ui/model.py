@@ -87,3 +87,14 @@ def from_json(value: object) -> Value:
             return Obj(tag, {k: from_json(v) for k, v in value.items() if k != "$type"})
         return Obj(None, {k: from_json(v) for k, v in value.items()})
     raise TypeError(f"value is not a JSON-shaped object: {type(value)!r}")
+
+
+def holds_null(value: object) -> bool:
+    """A parsed JSON value that is, or holds at any depth, a ``null``."""
+    if value is None:
+        return True
+    if isinstance(value, list):
+        return any(holds_null(item) for item in value)
+    if isinstance(value, dict):
+        return any(holds_null(item) for item in value.values())
+    return False

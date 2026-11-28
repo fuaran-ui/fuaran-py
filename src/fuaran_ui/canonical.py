@@ -200,6 +200,8 @@ def _write_object(fields: dict[str, Value], out: list[str]) -> None:
     out.append("{")
     first = True
     for key in sorted(fields, key=utf16_order_key):  # §2 rule 2 — UTF-16 code-unit order
+        if fields[key] is None:  # §2 rule 4: a member valued `null` is an absent member
+            continue
         if not first:
             out.append(",")
         first = False

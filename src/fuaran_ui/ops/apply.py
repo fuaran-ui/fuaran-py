@@ -106,12 +106,6 @@ def _fail(code: str, message: str, batch_index: int | None = None) -> ApplyErr:
 # ── Structural node helpers (over the flat generic model) ────────────────────
 
 
-def _set_kind_field(node: Node, key: str, value: Value) -> Node:
-    fields = dict(node.kind.fields)
-    fields[key] = value
-    return Node(node.id, Obj(node.kind.tag, fields), node.extras)
-
-
 def _set_extra(node: Node, key: str, value: Value) -> Node:
     extras = dict(node.extras)
     extras[key] = value
@@ -1021,11 +1015,6 @@ def _apply_one(op: Obj, root: Node) -> ApplyResult:
 
 def _as_str(v: Value) -> str:
     assert isinstance(v, str)
-    return v
-
-
-def _as_int(v: Value) -> int:
-    assert isinstance(v, int) and not isinstance(v, bool)
     return v
 
 

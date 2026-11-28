@@ -33,7 +33,6 @@ from ..schema.decode import (
     _decode_text_source,
     _dispatch,
     _expect_array,
-    _expect_int,
     _expect_object,
     _expect_string,
     _Fail,
@@ -73,10 +72,6 @@ def _op_target(value: object, path: str) -> Value:
 
 def _op_string(value: object, path: str) -> Value:
     return _expect_string(value, path)
-
-
-def _op_int(value: object, path: str) -> Value:
-    return _expect_int(value, path)
 
 
 def _op_json_value(value: object, path: str) -> Value:

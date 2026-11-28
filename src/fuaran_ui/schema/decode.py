@@ -955,13 +955,6 @@ def _decode_guest_channel(value: object, path: str) -> Value:
     return Obj(None, result)
 
 
-def _decode_json_passthrough(value: object, path: str) -> Value:
-    # Structural pass-through WITHOUT null-strictness — for positions that can
-    # legitimately carry a §5 obj-erased opaque seam (Mount inputs embed whole
-    # node trees, whose Binding.Static values may be null).
-    return from_json(value)
-
-
 def _from_json_strict(value: object, path: str) -> Value:
     """``from_json`` for structured JVal positions (rule 12: the wire model has
     no null). A JSON null at ANY depth rejects as ``WRONG_TYPE`` at the null's

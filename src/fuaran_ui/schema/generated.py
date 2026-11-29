@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "845dd130d6ae7cbcbea4126d4db697ebba4864f4467ab18feaa303a2362fd7a3"
+IDL_SHA256 = "b71362a5005ced13aa365d0e390016fc243963b6d903f9d0faca7ca1945045f9"
 IDL_VERSION = 1
 
 
@@ -579,6 +579,7 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("pageStateKey", "optional", T_str),
         F("defaultSort", "optional", T_record_DefaultSort),
         F("editStateKey", "optional", T_str),
+        F("editOpKey", "optional", T_str),
         F("reorderable", "omitDefault", T_bool, default=False),
         F("transferInKey", "optional", T_str),
         F("transferOutKey", "optional", T_str),

@@ -2117,6 +2117,18 @@
         },
         {
           "annotations": {
+            "doc": "The State key to which each committed cell edit is written as its `GridEdit` payload, beside the whole-rows write. Written only where the edit destination is the grid's own `State` source. Omitted when absent."
+          },
+          "name": "editOpKey",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
             "doc": "Let the reader reorder rows by dragging; the reordered rows commit to `editStateKey`. Omitted on the wire at `false`."
           },
           "name": "reorderable",

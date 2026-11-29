@@ -2571,6 +2571,19 @@
       ],
       "omissions": []
     },
+    "grid-edit-record": {
+      "text": "Table\n",
+      "ssml": "<speak>\n<s>Table</s><break strength=\"medium\"/>\n</speak>\n",
+      "utterances": [
+        {
+          "nodeId": "grid-edit-record",
+          "source": "announced",
+          "emphasis": false,
+          "pause": "short"
+        }
+      ],
+      "omissions": []
+    },
     "grid-editable-state": {
       "text": "Table\n",
       "ssml": "<speak>\n<s>Table</s><break strength=\"medium\"/>\n</speak>\n",

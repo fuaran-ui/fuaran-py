@@ -15,6 +15,36 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (wire readers and validator callers) — a `Static` row and a range value keep an undeclared member (Phase 2910)
+
+Section 15.8 (ruled 2026-11-29) makes the objects this host's own codec reads against a closed table kept positions
+though `idl.json` types them `hosted`. Until now this host dropped an undeclared member on four of them; it now keeps
+it, re-encoded at its ordinal place:
+
+- a `Static` option, source or suggestion row (`SelectOption`) of `Choice`, `SegmentedChoice`, `Combobox`, `Tokens`
+  and `Select`, in a form, a filter bar or a fragment body;
+- a `Static` source row of `Map` (`MapMarker`);
+- a `Range` value and a `DateTimeRange` value, the bare pair (`{"max":…,"min":…}`, `{"from":…,"to":…}`), also when it
+  is written in the lenient `Static` envelope. A bound value (a `State`, `Selection` or `Filter` carrying a default
+  pair) already kept its pair's members; an undeclared member of that pair holding a `null` is now dropped rather than
+  written back.
+
+A member holding a `null` at any depth is dropped at each of these, as everywhere. A document with no undeclared member
+re-encodes to the bytes it did before (every corpus node fixture, and every fixture with one object reduced to its
+minimal form). `validate_node` reports a member kept at these positions under `FUARAN175`, and
+`kept_member_paths` lists it: the walk reads a `Binding<T>` case's `T` members at the slot's argument. No class or
+function changes shape. What still drops is the hosted slot section 15.8 leaves to the column codec (a `Transform`
+binding whole, an `Expr` binding's `expr`); `tests/test_kept_member_every_position.py` probes every other object of
+the corpus's node fixtures and names that exception, the `Print` arm's refusal and the open map, and no other.
+
+### behavioural (wire readers) — `exportable`'s near misses are refused (Phase 2902)
+
+The decoder refuses `export`, `exportable_csv` and `downloadable` on a `DataGrid` by name, as `WRONG_TYPE` at
+`$.kind.<name>` naming `exportable`, the way it already refuses `currentPage` or `behaviour` (WIRE_FORMAT §3.1's
+near-miss table, which now lists them). Until now this host decoded a grid carrying one of them and dropped the member,
+while the reference host refused the same bytes. A grid carrying none of the three decodes exactly as before. No class
+or function changes shape. The bundled corpus snapshot is re-synced with the three `reject-nearmiss-grid-*` vectors.
+
 ### behavioural (op appliers) — `PatchStyle` moves no undeclared member of its payload onto the node (Phase 2893)
 
 Applying `PatchStyle` (WIRE_FORMAT §15.8, "What an op does to one", ruled 2026-11-29) sets the declared style members

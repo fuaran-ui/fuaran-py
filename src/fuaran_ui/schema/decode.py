@@ -780,6 +780,7 @@ def _decode_binding_int(value: object, path: str) -> Value:
     return _decode_binding_scalar(value, path, _decode_integer, "an integer")
 
 
+@_keeping_record("SelectOption")
 def _decode_select_option(value: object, path: str) -> Value:
     """A single SelectOption record: ``{"label":<TextSource>,"value":"<str>"}``.
 
@@ -892,6 +893,7 @@ def _decode_binding_float_seq(value: object, path: str) -> Value:
     return _typed_static_binding(value, path, _decode_float_array, Arr([]), Arr([]))
 
 
+@_keeping_record("MapMarker")
 def _decode_map_marker(value: object, path: str) -> Value:
     obj = _expect_object(value, path)
     label = _decode_text_source(_require(obj, "label", path), f"{path}.label")
@@ -3515,6 +3517,15 @@ _GRID_NEAR_MISSES: tuple[tuple[str, str], ...] = (
         "sibling fields on the grid (sortStateKey / pageStateKey / pageSize / editStateKey / "
         "defaultSort) — grid behaviour is not a nested record",
     ),
+    # Phase 1125 / 2902 — the export affordance's near misses (WIRE_FORMAT §3.1 table). A
+    # silently ignored ``export: true`` is the fake-affordance shape arriving through the
+    # decoder; ``exportable_csv`` names a format the specification leaves to the renderer.
+    ("export", "exportable — the grid's export affordance is a boolean named exportable"),
+    (
+        "exportable_csv",
+        "exportable — the format is the renderer's, not the document's; the flag names the affordance only",
+    ),
+    ("downloadable", "exportable — the grid's export affordance is a boolean named exportable"),
 )
 
 
@@ -3966,6 +3977,29 @@ def _is_auto_value(decoded: Value, auto: tuple[str, str] | None, placeholders: t
     return any(decoded.fields["defaultValue"] == p for p in placeholders)
 
 
+_RANGE_PAIR_MEMBERS = _record_members("RangePair")
+_DATE_TIME_RANGE_PAIR_MEMBERS = _record_members("DateTimeRangePair")
+
+
+def _bound_pair(value: object, declared: frozenset[str]) -> object:
+    """A bound ``Range`` / ``DateTimeRange`` value, with an undeclared member of its default pair that holds a
+    ``null`` dropped (§15.8 rule 3; ruled 2026-11-29: the value is a kept position bare or bound).
+
+    The default pair is otherwise carried structurally, as every binding's ``defaultValue`` is, so its other
+    undeclared members are kept as they are. A pair whose declared members are absent passes through as it is.
+    """
+    if not isinstance(value, dict):
+        return value
+    if value.get("$type") == "Bound":
+        return {**value, "binding": _bound_pair(value.get("binding"), declared)}
+    out = dict(value)
+    for key in ("defaultValue", "initialValue", "default"):
+        pair = value.get(key)
+        if isinstance(pair, dict) and "$type" not in pair:
+            out[key] = {k: v for k, v in pair.items() if k in declared or not holds_null(v)}
+    return out
+
+
 def _decode_range_pair_value(value: object, path: str) -> Value:
     """A `FormFieldKind.Range` value: the canonical Static pair rides as the
     BARE `{"max":…,"min":…}` object (no envelope); a `[min,max]` two-element
@@ -3981,14 +4015,12 @@ def _decode_range_pair_value(value: object, path: str) -> Value:
         hi = _decode_number(raw[1], f"{path}[1]")
         return Obj(None, {"max": hi, "min": lo})
     if isinstance(raw, dict) and "$type" not in raw and "min" in raw and "max" in raw:
-        return Obj(
-            None,
-            {
-                "max": _decode_number(raw["max"], f"{path}.max"),
-                "min": _decode_number(raw["min"], f"{path}.min"),
-            },
-        )
-    return _decode_binding(value, path)
+        pair: dict[str, Value] = {
+            "max": _decode_number(raw["max"], f"{path}.max"),
+            "min": _decode_number(raw["min"], f"{path}.min"),
+        }
+        return Obj(None, _keep_undeclared(raw, pair, _RANGE_PAIR_MEMBERS))
+    return _decode_binding(_bound_pair(value, _RANGE_PAIR_MEMBERS), path)
 
 
 def _ordered_date_pair(lo: str, hi: str, path: str) -> Value:
@@ -4028,12 +4060,13 @@ def _decode_date_range_pair_value(value: object, path: str) -> Value:
             path,
         )
     if isinstance(raw, dict) and "$type" not in raw and "from" in raw and "to" in raw:
-        return _ordered_date_pair(
+        pair = _ordered_date_pair(
             _expect_string(raw["from"], f"{path}.from"),
             _expect_string(raw["to"], f"{path}.to"),
             path,
         )
-    return _decode_binding(value, path)
+        return Obj(None, _keep_undeclared(raw, dict(cast(Obj, pair).fields), _DATE_TIME_RANGE_PAIR_MEMBERS))
+    return _decode_binding(_bound_pair(value, _DATE_TIME_RANGE_PAIR_MEMBERS), path)
 
 
 #: Phase 1811 — the §16 lenient `$type` aliases of the two temporal form-field kinds.
@@ -4809,6 +4842,31 @@ def _table_for(t: _g.T, tag: object) -> dict[str, _g.T] | None:
     return None
 
 
+#: The two members ``idl.json`` types ``hosted``, with no wire type, that this host's codec decodes against a closed
+#: table (§15.8, ruled 2026-11-29): a ``Range`` / ``DateTimeRange`` value, the bare pair or a binding carrying one.
+_PAIR_VALUE_TYPES: dict[str, _g.T] = {
+    "Range": _g.T("union", "Binding", args=(_g.T("record", "RangePair"),)),
+    "DateTimeRange": _g.T("union", "Binding", args=(_g.T("record", "DateTimeRangePair"),)),
+}
+
+
+def _walk_table(t: _g.T, tag: object) -> dict[str, _g.T] | None:
+    """:func:`_table_for`, read at the slot: a ``Binding<T>`` case's ``T`` members (``Static.value``, a
+    ``defaultValue``) at the slot's argument, so a ``Static`` row is walked as its record; a range value at its pair
+    type; and the bare pair a range value's canonical ``Static`` is, as that record."""
+    table = _table_for(t, tag)
+    if table is None:
+        arg = t.args[0] if t.kind == "union" and t.name == "Binding" and len(t.args) == 1 else None
+        if tag is None and arg is not None and arg.kind == "record" and arg.name is not None:
+            return _RECORD_TYPES.get(arg.name)
+        return None
+    if t.kind == "union" and t.name == "FormFieldKind" and isinstance(tag, str) and tag in _PAIR_VALUE_TYPES:
+        table = {**table, "value": _PAIR_VALUE_TYPES[tag]}
+    if len(t.args) == 1:
+        table = {key: t.args[0] if member.kind == "var" else member for key, member in table.items()}
+    return table
+
+
 def _kept_in(value: Value, t: _g.T, path: str, out: list[str]) -> None:
     if t.kind == "hosted" and t.wire_type is not None:
         t = t.wire_type
@@ -4824,7 +4882,7 @@ def _kept_in(value: Value, t: _g.T, path: str, out: list[str]) -> None:
             for key in sorted(value.fields, key=utf16_order_key):
                 _kept_in(value.fields[key], t.of, f"{path}.{key}", out)
         return
-    table = _table_for(t, value.tag)
+    table = _walk_table(t, value.tag)
     if table is not None:
         _kept_fields(value.fields, table, path, out)
 

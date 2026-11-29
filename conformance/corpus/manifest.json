@@ -6249,6 +6249,36 @@
       "description": "grid 'currentPage' — the sharpest near miss: a LITERAL page number is not expressible, the position lives in State so a pager can move it (Phase 863)"
     },
     {
+      "id": "reject-nearmiss-grid-downloadable",
+      "kind": "reject",
+      "since": "0.110.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-nearmiss-grid-downloadable.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.downloadable",
+      "description": "grid 'downloadable' — a synonym reached for in place of exportable; refused rather than aliased, so one declaration has one spelling (Phase 1125 / 2902)"
+    },
+    {
+      "id": "reject-nearmiss-grid-export",
+      "kind": "reject",
+      "since": "0.110.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-nearmiss-grid-export.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.export",
+      "description": "grid 'export' — the spelling an emitter reaches for; the affordance is the boolean exportable, and a silently ignored export:true is the fake-affordance shape (Phase 1125 / 2902)"
+    },
+    {
+      "id": "reject-nearmiss-grid-exportable-csv",
+      "kind": "reject",
+      "since": "0.110.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-nearmiss-grid-exportable-csv.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.exportable_csv",
+      "description": "grid 'exportable_csv' — names a file format, which the specification deliberately leaves to the renderer; the flag names the affordance only (Phase 1125 / 2902)"
+    },
+    {
       "id": "reject-nearmiss-grid-sortable",
       "kind": "reject",
       "since": "0.26.0",

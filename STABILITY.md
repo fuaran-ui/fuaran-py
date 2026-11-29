@@ -37,6 +37,14 @@ function changes shape. What still drops is the hosted slot section 15.8 leaves 
 binding whole, an `Expr` binding's `expr`); `tests/test_kept_member_every_position.py` probes every other object of
 the corpus's node fixtures and names that exception, the `Print` arm's refusal and the open map, and no other.
 
+### behavioural (wire readers) — `exportable`'s near misses are refused (Phase 2902)
+
+The decoder refuses `export`, `exportable_csv` and `downloadable` on a `DataGrid` by name, as `WRONG_TYPE` at
+`$.kind.<name>` naming `exportable`, the way it already refuses `currentPage` or `behaviour` (WIRE_FORMAT §3.1's
+near-miss table, which now lists them). Until now this host decoded a grid carrying one of them and dropped the member,
+while the reference host refused the same bytes. A grid carrying none of the three decodes exactly as before. No class
+or function changes shape. The bundled corpus snapshot is re-synced with the three `reject-nearmiss-grid-*` vectors.
+
 ### behavioural (op appliers) — `PatchStyle` moves no undeclared member of its payload onto the node (Phase 2893)
 
 Applying `PatchStyle` (WIRE_FORMAT §15.8, "What an op does to one", ruled 2026-11-29) sets the declared style members

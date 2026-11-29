@@ -9001,6 +9001,27 @@
               "behavior"
             ]
           }
+        },
+        {
+          "not": {
+            "required": [
+              "export"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "exportable_csv"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "downloadable"
+            ]
+          }
         }
       ]
     },

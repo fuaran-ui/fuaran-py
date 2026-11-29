@@ -170,6 +170,20 @@ def test_patch_styles_of_different_fields_commute() -> None:
     _assert_tree(emphasis_then_tone, expected)
 
 
+def test_patch_style_moves_no_undeclared_payload_member_onto_the_node() -> None:
+    # Phase 2893 (WIRE_FORMAT 15.8, ruled 2026-11-29): an undeclared member of the payload
+    # stays on the op; the node's own kept style member stays on the node.
+    tree = '{"id":"a","kind":{"$type":"Heading","level":2,"text":"Hi"},"style":{"tone":"Critical","zzz":1}}'
+    op = '{"$type":"PatchStyle","style":{"tone":"Success","yyy":2},"target":"a"}'
+    decoded_tree, decoded_op = decode_node(tree), decode_op(op)
+    assert isinstance(decoded_tree, Ok) and isinstance(decoded_op, Ok)
+    result = apply(decoded_op.value, decoded_tree.value)
+    assert isinstance(result, Ok), result
+    assert encode_node(result.value) == (
+        '{"id":"a","kind":{"$type":"Heading","level":2,"text":"Hi"},"style":{"tone":"Success","zzz":1}}'
+    )
+
+
 def test_patch_style_unknown_target_is_node_not_found() -> None:
     base = fuaran.markdown("a", "x")
     assert _err(_apply_op(_patch("ghost", tone="Brand"), base)) == "NodeNotFound"

@@ -15,6 +15,15 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (op appliers) — `PatchStyle` moves no undeclared member of its payload onto the node (Phase 2893)
+
+Applying `PatchStyle` (WIRE_FORMAT §15.8, "What an op does to one", ruled 2026-11-29) sets the declared style members
+its payload names and carries every other member of the node's style through, the node's kept members included. A
+member the payload carries undeclared stays on the op, where a re-encode of the op still writes it; until now this host
+also copied it onto the node's style, which the other hosts did not. `UpdateStyle` is unchanged: its value replaces the
+style whole, kept members with it. No class or function changes shape. The bundled corpus snapshot is re-synced with
+the `kept-member` vectors that pin both ops.
+
 ### additive (wire readers and authors) — `DataGrid.editOpKey`, the edit record key (Phase 2750)
 
 `DataGrid` gains the optional member `editOpKey`: the State key to which a renderer writes each committed cell edit as

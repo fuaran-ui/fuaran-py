@@ -133,10 +133,14 @@ def _store_style(node: Node, members: dict[str, Value]) -> Node:
 
 
 def _patch_style(node: Node, delta: Value) -> Node:
+    """Apply a StyleDelta over the node's current style: each declared member the delta
+    names replaces the node's, and every other member is carried through, the node's kept
+    style members included. A member the delta carries undeclared stays on the op and is
+    moved onto no node (WIRE_FORMAT 15.8, ruled 2026-11-29)."""
     current = node.extras.get("style")
     merged = dict(current.fields) if isinstance(current, Obj) else {}
     if isinstance(delta, Obj):
-        merged.update(delta.fields)
+        merged.update({k: v for k, v in delta.fields.items() if k in _STYLE_DEFAULTS})
     return _store_style(node, merged)
 
 

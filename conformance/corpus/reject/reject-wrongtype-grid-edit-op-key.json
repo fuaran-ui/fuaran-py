@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"DataGrid","columns":[{"field":"qty","format":{"$type":"None"},"kind":{"$type":"Numeric"},"label":"Qty","width":{"$type":"Auto"}}],"editOpKey":true,"editable":true,"rowKeyField":"id","source":{"$type":"State","key":"orders"}}}

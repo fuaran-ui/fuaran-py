@@ -4046,6 +4046,10 @@ class DataGrid:
     #: what `editable` needs to mean anything after a round trip, and per-column
     #: `Column.editable` narrows it.
     edit_state_key: str | None = None
+    #: Phase 2750 — the edit RECORD: the State key to which a renderer writes each
+    #: committed cell edit as its `GridEdit` payload, beside the whole-rows write.
+    #: Omitted when absent; this host's static floor edits nothing, so it writes none.
+    edit_op_key: str | None = None
     #: fuaran#1123 — the reader may re-order rows by dragging them. Omitted at its
     #: `False` identity, like the behaviour flags above it.
     reorderable: bool = False
@@ -4069,6 +4073,7 @@ class DataGrid:
             {
                 "columns": list(self.columns),
                 "defaultSort": self.default_sort,
+                "editOpKey": self.edit_op_key,
                 "editStateKey": self.edit_state_key,
                 "editable": True if self.editable else None,
                 "exportable": True if self.exportable else None,

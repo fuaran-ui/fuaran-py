@@ -8840,6 +8840,9 @@
         "editStateKey": {
           "type": "string"
         },
+        "editOpKey": {
+          "type": "string"
+        },
         "reorderable": {
           "type": "boolean"
         },

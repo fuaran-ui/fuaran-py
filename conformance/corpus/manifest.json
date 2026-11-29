@@ -3106,6 +3106,15 @@
       "description": "Visualisation/Grid (Phase 863 — declared edit destination + per-column read-only narrowing)"
     },
     {
+      "id": "grid-edit-record",
+      "kind": "node-round-trip",
+      "since": "0.110.0",
+      "decoder": "node",
+      "inputFile": "nodes/grid-edit-record.json",
+      "expectedFile": "nodes/grid-edit-record.json",
+      "description": "Visualisation/Grid (Phase 2750 — declared edit record: editOpKey beside the grid's own State source)"
+    },
+    {
       "id": "grid-editable-state",
       "kind": "node-round-trip",
       "since": "0.12.0",
@@ -7208,6 +7217,16 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.defaultSort.column",
       "description": "bound-grid defaultSort column -1 — the same non-negative bound the staticRows spelling carries, same record, same message (Phase 861)"
+    },
+    {
+      "id": "reject-wrongtype-grid-edit-op-key",
+      "kind": "reject",
+      "since": "0.110.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-wrongtype-grid-edit-op-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.editOpKey",
+      "description": "DataGrid editOpKey is a boolean — the slot names the State key each committed cell edit is written to as its GridEdit record, so it is a key name and never a flag; a flag would name nowhere for the record to go (Phase 2750)"
     },
     {
       "id": "reject-wrongtype-grid-exportable",

@@ -15,6 +15,16 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### additive (wire readers and authors) — `DataGrid.editOpKey`, the edit record key (Phase 2750)
+
+`DataGrid` gains the optional member `editOpKey`: the State key to which a renderer writes each committed cell edit as
+its `GridEdit` payload, beside the whole-rows write (WIRE_FORMAT, the Editing and "Edits as column ops" sections). The
+codec decodes and re-encodes it through the regenerated structural layer, and the authoring model carries it as
+`DataGrid.edit_op_key` (`None` omits it, so a grid authored without it encodes byte-for-byte as before). This host's
+rendering tier is the static floor, which edits nothing, so it writes no record. The bundled corpus snapshot is
+re-synced; the re-sync also carries the corpus's earlier law-vector restamp (`kitVersion` 0.46.0 to 0.47.0), which the
+snapshot had not yet taken.
+
 ### behavioural (chart lowering) — a chart naming no series reads them off its rows (Phase 2872)
 
 - An empty `yFields` lowers as the reference host's (WIRE_FORMAT §3.6.29): the series are every column but `xField`

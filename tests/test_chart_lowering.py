@@ -26,6 +26,7 @@ from _corpus import CORPUS_ROOT, corpus_available
 # are asserted directly rather than inferred from pixel positions — which means
 # reaching for the module-private helpers that implement it.
 from fuaran_ui.charts import (
+    MAX_SERIES,
     TABLE_ROW_LIMIT,
     ChartSpec,
     ChartTable,
@@ -41,6 +42,7 @@ from fuaran_ui.charts import (
     _TemporalStep,
     _trunc_div,
     _try_parse_day,
+    derived_series_fields,
     lower,
     lower_node,
     table_model,
@@ -962,6 +964,85 @@ def test_drawing_root_announces_its_description() -> None:
     assert "<script>" not in hostile
 
 
+# ── Phase 2568 — series read from the rows (`chart-lowering/derived-series/`, WIRE_FORMAT §3.6.29) ──
+#
+# A subfamily, so the top-level enumeration above does not reach it: an empty
+# ``yFields`` plots every numeric column but ``xField``, Ordinal-ordered and named
+# by column, and a table over the series cap is the refusal drawing.
+
+_DERIVED_DIR = _CHART_LOWERING_DIR / "derived-series"
+
+
+def _derived_cases() -> list[str]:
+    if not corpus_available() or not _DERIVED_DIR.is_dir():
+        return []
+    return sorted(p.name[: -len(".input.json")] for p in _DERIVED_DIR.glob("*.input.json"))
+
+
+def _derived_input(name: str) -> tuple[ChartSpec, list[dict]]:
+    return _spec_and_rows(json.loads((_DERIVED_DIR / f"{name}.input.json").read_text(encoding="utf-8")))
+
+
+_derived_available = pytest.mark.skipif(
+    not _derived_cases(),
+    reason=f"chart-lowering/derived-series fixtures not found at {_DERIVED_DIR}",
+)
+
+
+@_derived_available
+def test_derived_series_subfamily_is_whole() -> None:
+    names = _derived_cases()
+    assert sorted(p.name[: -len(".expected.json")] for p in _DERIVED_DIR.glob("*.expected.json")) == names
+    assert {"derived-no-numeric", "derived-one-numeric", "derived-over-series-cap"} <= set(names)
+
+
+@_derived_available
+@pytest.mark.parametrize("name", _derived_cases())
+def test_derived_series_lower_byte_identical_to_golden(name: str) -> None:
+    expected = (_DERIVED_DIR / f"{name}.expected.json").read_text(encoding="utf-8")
+    spec, rows = _derived_input(name)
+    assert spec.y_fields == ()
+    assert encode_node(lower_node(f"chart-{name}", spec, rows)) == expected, f"{name}: drifted from golden"
+
+
+@_derived_available
+@pytest.mark.parametrize("name", _derived_cases())
+def test_derived_series_ignore_the_column_order_the_document_writes(name: str) -> None:
+    spec, rows = _derived_input(name)
+    reversed_rows = [dict(reversed(list(r.items()))) for r in rows]
+    assert encode_node(lower_node("c", spec, reversed_rows)) == encode_node(lower_node("c", spec, rows))
+
+
+@_derived_available
+@pytest.mark.parametrize("name", [n for n in _derived_cases() if n != "derived-over-series-cap"])
+def test_derived_series_lower_to_the_bytes_of_the_chart_naming_the_same_columns(name: str) -> None:
+    spec, rows = _derived_input(name)
+    named = replace(spec, y_fields=tuple(derived_series_fields(spec.x_field, rows)))
+    assert encode_node(lower_node("c", spec, rows)) == encode_node(lower_node("c", named, rows))
+
+
+@_derived_available
+def test_over_the_series_cap_is_the_refusal_never_a_truncation() -> None:
+    spec, rows = _derived_input("derived-over-series-cap")
+    assert len(derived_series_fields(spec.x_field, rows)) == MAX_SERIES + 1
+    got = encode_node(lower_node("c", spec, rows))
+    assert f"33 series exceeds the limit of {MAX_SERIES}" in got
+    assert table_model(spec, rows) is None
+
+
+def test_derived_series_read_numeric_columns_only_ordinal_ignoring_empty_cells() -> None:
+    import datetime
+
+    e_acute, astral, fullwidth_tilde = chr(0xE9), chr(0x1F600), chr(0xFF5E)
+    rows = [
+        {"x": "a", "b": 1, "a": 2.5, "t": "text", "f": True, "n": None, "d": datetime.date(2026, 1, 1), "o": [1]},
+        {"x": "b", "b": None, "a": 3, "t": "more", "f": False, "n": 4, e_acute: 1, astral: 2, fullwidth_tilde: 3},
+    ]
+    # Ordinal is UTF-16 code units: the astral character's lead surrogate sorts
+    # before U+FF5E, where a code-point sort would put it after.
+    assert derived_series_fields("x", rows) == ["a", "b", "n", e_acute, astral, fullwidth_tilde]
+
+
 # ── Phase 2655 — the Heatmap arm (`chart-lowering/heatmap/`, WIRE_FORMAT §3.6.35) ──
 #
 # A subfamily, so the top-level enumeration above does not reach it: a cell grid
@@ -1179,12 +1260,6 @@ def test_a_withheld_row_reaches_no_channel_readout() -> None:
 _TABLE_MODEL_DIR = _CHART_LOWERING_DIR / "table-model"
 _CHART_TABLE_FIXTURES = pathlib.Path(__file__).parent / "fixtures" / "chart_table"
 
-#: The cases this host cannot certify, and why: it does not read a chart's series
-#: off its rows (the reference's Phase 2568, ``chart-lowering/derived-series/``,
-#: which this suite does not run either), so a chart naming no series plots nothing
-#: here and offers no table.
-_TABLE_MODEL_NOT_CERTIFIED = {"derived-mixed-columns", "derived-over-series-cap"}
-
 
 def _table_model_cases() -> list[str]:
     if not corpus_available() or not _TABLE_MODEL_DIR.is_dir():
@@ -1218,11 +1293,12 @@ def test_table_model_subfamily_is_whole() -> None:
     # A subfamily that lost its cases would make the sweep below vacuous, and an
     # exclusion naming a case that is gone would outlive its reason.
     assert len(names) >= 25
-    assert set(names) >= _TABLE_MODEL_NOT_CERTIFIED
+    # The two charts that name no series: certified below with the rest (Phase 2872).
+    assert set(names) >= {"derived-mixed-columns", "derived-over-series-cap"}
 
 
 @_table_model_available
-@pytest.mark.parametrize("name", [n for n in _table_model_cases() if n not in _TABLE_MODEL_NOT_CERTIFIED])
+@pytest.mark.parametrize("name", _table_model_cases())
 def test_table_model_byte_identical_to_golden(name: str) -> None:
     inp = json.loads((_TABLE_MODEL_DIR / f"{name}.input.json").read_text(encoding="utf-8"))
     expected = (_TABLE_MODEL_DIR / f"{name}.table.json").read_text(encoding="utf-8")

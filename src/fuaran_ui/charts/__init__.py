@@ -25,6 +25,8 @@ spec wire field; series (categorical data) colours stay hex. See
 
 from __future__ import annotations
 
+import dataclasses
+import datetime
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -1351,6 +1353,45 @@ def _is_withheld_row(withheld_field: str | None, row: Mapping[str, object]) -> b
     return withheld_field is not None and _row_get(row, withheld_field) is True
 
 
+# ── Series read from the rows (Phase 2568, WIRE_FORMAT §3.6.29) ──────────────
+#
+# An EMPTY ``y_fields`` means the chart's series are its rows' numeric columns:
+# every column other than ``x_field`` that at least one row carries as a number
+# and no row carries as anything else, one series per column, named by the
+# column. An empty cell (``None``, or a key the row does not hold) says nothing
+# either way, so a ragged feed's sparse column still plots; so does a value of no
+# recognised type, as in the reference host's cell projection. A string, a
+# boolean or a date disqualifies the column: a boolean is a flag and a date is an
+# axis. ORDER IS ORDINAL BY COLUMN NAME (UTF-16 code units, the canonical
+# writer's member order), the one order every host derives alike. A non-empty
+# ``y_fields`` is returned as authored, so every authored chart lowers to the
+# bytes it lowered to before.
+
+#: The reference host's series cap (``ChartLimits.defaults.MaxSeries``): more
+#: derived series than this is the refusal drawing, never a truncation.
+MAX_SERIES = 32
+
+
+def _utf16_key(s: str) -> bytes:
+    return s.encode("utf-16-be", "surrogatepass")
+
+
+def derived_series_fields(x_field: str, rows: Sequence[Mapping[str, object]]) -> list[str]:
+    """The numeric columns of ``rows`` other than ``x_field``, Ordinal-ordered —
+    the series an empty ``y_fields`` derives (Phase 2568)."""
+    numeric: set[str] = set()
+    disqualified: set[str] = set()
+    for row in rows:
+        for column, v in row.items():
+            if column == x_field:
+                continue
+            if isinstance(v, (bool, str, datetime.date)):
+                disqualified.add(column)
+            elif isinstance(v, (int, float)):
+                numeric.add(column)
+    return sorted(numeric - disqualified, key=_utf16_key)
+
+
 def _present_runs(n: int, present: Callable[[int], bool]) -> list[tuple[int, int]]:
     """Phase 2809 — the maximal runs of consecutive indices ``0 .. n-1`` for which
     ``present`` holds, as ``(first, last)`` pairs in order. A Line or an Area draws
@@ -1659,7 +1700,9 @@ def _heatmap_scale(
     return ramp, seq_bin, lo, hi, None
 
 
-def _heatmap_refusal(spec: ChartSpec, at_least: int) -> Obj:
+def _refusal(spec: ChartSpec, description: str) -> Obj:
+    """The drawing a refused lowering produces: the canvas, no shapes, and the
+    refusal as the accessible description — the reference host's refusal drawing."""
     kind_fields: dict[str, Value] = {
         "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": _W, "height": _H}),
         "shapes": Arr([]),
@@ -1667,10 +1710,15 @@ def _heatmap_refusal(spec: ChartSpec, at_least: int) -> Obj:
     }
     if spec.title is not None:
         kind_fields["title"] = spec.title
-    kind_fields["description"] = _literal(
-        f"Chart not rendered: at least {at_least} data points exceeds the limit of {MAX_HEATMAP_CELLS} per series."
-    )
+    kind_fields["description"] = _literal(description)
     return Obj("Drawing", kind_fields)
+
+
+def _heatmap_refusal(spec: ChartSpec, at_least: int) -> Obj:
+    return _refusal(
+        spec,
+        f"Chart not rendered: at least {at_least} data points exceeds the limit of {MAX_HEATMAP_CELLS} per series.",
+    )
 
 
 def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> Obj:  # noqa: C901, PLR0912, PLR0914, PLR0915
@@ -1970,6 +2018,14 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     rows = list(rows)
     if spec.kind == "Heatmap":
         return _lower_heatmap(spec, rows)
+    # Phase 2568 — an empty ``y_fields`` reads the series off the rows, and then
+    # lowers exactly as the chart naming those columns would; more derived series
+    # than ``MAX_SERIES`` is the refusal drawing, never a truncation.
+    if not spec.y_fields:
+        derived = derived_series_fields(spec.x_field, rows)
+        if len(derived) > MAX_SERIES:
+            return _refusal(spec, f"Chart not rendered: {len(derived)} series exceeds the limit of {MAX_SERIES}.")
+        spec = dataclasses.replace(spec, y_fields=tuple(derived))
     # Phase 2654 (D39) — a declared order is applied BEFORE layout.
     rows = _sorted_rows(spec, rows)
     categories = [_string_of(r, spec.x_field) for r in rows]
@@ -4284,8 +4340,8 @@ def try_lower_sparkline_node(node_id: str, series: Sequence[float] | None) -> No
 #: tables a reader meets are cut at the same place.
 TABLE_ROW_LIMIT = 1000
 
-#: The reference host's cost caps (``ChartLimits.defaults``).
-_MAX_SERIES = 32
+#: The reference host's point cap (``ChartLimits.defaults``); its series cap is
+#: ``MAX_SERIES``.
 _MAX_POINTS = 10_000
 
 
@@ -4392,16 +4448,15 @@ def _heatmap_table(spec: ChartSpec, rows: list[Mapping[str, object]]) -> ChartTa
 def table_model(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> ChartTable | None:
     """The data-table alternative of a chart: the values its marks are drawn from,
     or ``None`` when there are none to read, because the reference host's cost caps
-    refuse the chart (it is drawn as the refusal) or it has no rows.
-
-    A chart naming no series offers none either: this host does not read a chart's
-    series off its rows (the reference's Phase 2568), so such a chart plots nothing.
+    refuse the chart (it is drawn as the refusal) or it has no rows. A chart naming
+    no series tabulates the series it reads off its rows (Phase 2568).
     """
     rows = list(rows)
     if not rows or len(rows) > _MAX_POINTS:
         return None
     if spec.kind == "Heatmap":
         return _heatmap_table(spec, rows)
-    if not spec.y_fields or len(spec.y_fields) > _MAX_SERIES:
+    fields = spec.y_fields or tuple(derived_series_fields(spec.x_field, rows))
+    if len(fields) > MAX_SERIES:
         return None
-    return _series_table(spec, rows)
+    return _series_table(dataclasses.replace(spec, y_fields=fields), rows)

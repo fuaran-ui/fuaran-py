@@ -15,6 +15,15 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (chart lowering) — a chart naming no series reads them off its rows (Phase 2872)
+
+- An empty `yFields` lowers as the reference host's (WIRE_FORMAT §3.6.29): the series are every column but `xField`
+  that a row carries as a number and no row carries as a string, a boolean or a date, Ordinal-ordered (UTF-16 code
+  units) and named by column; more than 32 is the refusal drawing. Such a chart drew no series and offered no data
+  table; it now draws and tabulates them, byte-identical on every `chart-lowering/derived-series/` golden and the two
+  derived `table-model/` cases. A chart that names its series lowers to the same bytes as before. New public names in
+  `fuaran_ui.charts`: `derived_series_fields` and `MAX_SERIES`.
+
 ### behavioural (validator callers) — a control bound to any `Filter` is not inert (FUARAN069)
 
 - `validate_node` treats every `Filter` binding as a write-back target, as the specification and the reference

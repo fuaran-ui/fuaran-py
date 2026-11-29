@@ -715,25 +715,21 @@ def _check_field_rules(node: Node, kind: Obj, path: str, findings: list[Finding]
 
 # ── FUARAN069 — the inert-control rule (Phase 426 write-back doctrine) ───────
 
-_WRITABLE_BINDING_TAGS = frozenset({"State", "Local"})
+_WRITABLE_BINDING_TAGS = frozenset({"State", "Local", "Filter"})
 
 
 def _is_write_back_target(value: Value) -> bool:
     """Is this binding a slot the write-back default can write *to*?
 
-    `State` and `Local` always are. `Filter` is writable only WITHOUT a default:
-    a defaulted filter is a read of a computed value, not a slot. Everything else
+    `State`, `Local` and `Filter` are. A `Filter` is writable whether or not it
+    carries a `defaultValue`: the renderer writes the change to the filter store
+    for any `Filter` binding (WIRE_FORMAT, Phase 426; Phase 1801). Everything else
     — `Static`, `Query`, `Computed`, `Transform`, `Selection` — is a read.
 
     Mirrors the reference host's `isWriteBackTarget`; the wire shape is the same
-    discriminated union, so the same three cases decide it.
+    discriminated union, so the same cases decide it.
     """
-    if not isinstance(value, Obj):
-        return False
-    tag = value.tag
-    if tag in _WRITABLE_BINDING_TAGS:
-        return True
-    return tag == "Filter" and "default" not in value.fields
+    return isinstance(value, Obj) and value.tag in _WRITABLE_BINDING_TAGS
 
 
 def _inert(kind: Obj, handler: str, slot: str) -> bool:

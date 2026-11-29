@@ -15,6 +15,15 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (validator callers) — a control bound to any `Filter` is not inert (FUARAN069)
+
+- `validate_node` treats every `Filter` binding as a write-back target, as the specification and the reference
+  host do (Phase 1801): the renderer writes a handler-free control's change to the filter store whatever the
+  binding's `defaultValue`. The validator used to call a Filter carrying a member named `default` unwritable and
+  report a false `FUARAN069` on its control; that finding is gone. A Filter with `defaultValue` was already
+  treated as writable, so no wire-shaped document changes its findings except that one. A stray `default` member
+  is still reported under `FUARAN175` as a kept member.
+
 ### behavioural (wire readers, diff and validator callers) — an undeclared member is kept on re-encode (Phase 2884)
 
 - A member an object's shape does not declare (WIRE_FORMAT §15.8, the ruling of 2026-11-28) is kept on the object

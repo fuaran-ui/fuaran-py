@@ -227,15 +227,20 @@ def test_tabs_tag_overlay_counts_as_live() -> None:
     assert validate_node(via_tag) == []
 
 
-def test_filter_binding_is_writable_only_without_a_default() -> None:
-    """A defaulted filter is a read of a computed value, not a slot."""
-    writable = Node("s1", Obj("Select", {"label": "L", "value": Obj("Filter", {"name": "region"})}))
-    assert validate_node(writable) == []
+def test_filter_binding_is_writable_with_or_without_a_default() -> None:
+    """A Filter is always a write-back target: the renderer writes `Filter(name, _)` whatever its default."""
+    plain = Node("s1", Obj("Select", {"label": "L", "value": Obj("Filter", {"name": "region"})}))
+    assert validate_node(plain) == []
 
-    defaulted = Node("s1", Obj("Select", {"label": "L", "value": Obj("Filter", {"name": "region", "default": "uk"})}))
-    # `default` is not a member `Filter` declares (its default is `defaultValue`), so the model also carries a kept
-    # member, reported under FUARAN175 (WIRE_FORMAT 15.8); this test is about the write-back reading alone.
-    assert [f.code for f in validate_node(defaulted) if f.code != "FUARAN175"] == ["FUARAN069"]
+    defaulted = Node(
+        "s1", Obj("Select", {"label": "L", "value": Obj("Filter", {"name": "region", "defaultValue": "uk"})})
+    )
+    assert validate_node(defaulted) == []
+
+    stray = Node("s1", Obj("Select", {"label": "L", "value": Obj("Filter", {"name": "region", "default": "uk"})}))
+    # `default` is not a member `Filter` declares, so it is a kept member (FUARAN175, WIRE_FORMAT 15.8); it does not
+    # make the binding any less writable.
+    assert [f.code for f in validate_node(stray)] == ["FUARAN175"]
 
 
 def test_form_field_reports_its_own_id() -> None:

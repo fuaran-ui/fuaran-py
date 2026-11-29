@@ -758,6 +758,45 @@
           "path": "$.kind.children[10]"
         }
       ]
+    },
+    {
+      "id": "validate-duplicate-id-between-the-document-and-a-slot-argument",
+      "description": "One id held by a child of the root and by the tree a FragmentRef passes as its slot argument `content` (FUARAN-DUP-ID). A slot argument is part of the document that carries it, so its ids share the document's one id space (section 8.1): the one finding is at the argument's tree, $.kind.children[2].kind.args.content.tree. A host that does not walk a fragment reference's arguments reports none.",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"decl\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"card-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"holes\":[{\"$type\":\"Slot\",\"name\":\"content\"}],\"name\":\"card\"}},{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},{\"id\":\"ref\",\"kind\":{\"$type\":\"FragmentRef\",\"args\":{\"content\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}},\"name\":\"card\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "expected": [
+        {
+          "code": "FUARAN-DUP-ID",
+          "severity": "Error",
+          "node": "X",
+          "path": "$.kind.children[2].kind.args.content.tree"
+        }
+      ]
+    },
+    {
+      "id": "validate-duplicate-id-between-two-slot-arguments",
+      "description": "One id held by the trees a FragmentRef passes as two slot arguments, `a` and `b` (FUARAN-DUP-ID). Both are part of the referring document (section 8.1), and its arguments are members of an object, so document order is their member order: the one finding is at $.kind.children[1].kind.args.b.tree.",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"decl\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"pair-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"holes\":[{\"$type\":\"Slot\",\"name\":\"a\"},{\"$type\":\"Slot\",\"name\":\"b\"}],\"name\":\"pair\"}},{\"id\":\"ref\",\"kind\":{\"$type\":\"FragmentRef\",\"args\":{\"a\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}},\"b\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}},\"name\":\"pair\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "expected": [
+        {
+          "code": "FUARAN-DUP-ID",
+          "severity": "Error",
+          "node": "X",
+          "path": "$.kind.children[1].kind.args.b.tree"
+        }
+      ]
+    },
+    {
+      "id": "validate-switch-empty-statekey-in-a-slot-argument",
+      "description": "A Switch with an empty stateKey (FUARAN083) passed as a FragmentRef's slot argument `content`. Every pre-emit rule applies inside a slot argument, as anywhere else in the document (section 8.1), so the finding is at $.kind.children[1].kind.args.content.tree.",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"decl\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"card-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"holes\":[{\"$type\":\"Slot\",\"name\":\"content\"}],\"name\":\"card\"}},{\"id\":\"ref\",\"kind\":{\"$type\":\"FragmentRef\",\"args\":{\"content\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sw-a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"A\"}},\"match\":\"a\"}],\"default\":{\"id\":\"sw-d\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"D\"}},\"stateKey\":\"\"}}}},\"name\":\"card\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "expected": [
+        {
+          "code": "FUARAN083",
+          "severity": "Warning",
+          "node": "sw",
+          "path": "$.kind.children[1].kind.args.content.tree"
+        }
+      ]
     }
   ]
 }

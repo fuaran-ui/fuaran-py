@@ -181,3 +181,95 @@ def test_the_runner_reads_every_section_of_the_family() -> None:
         pytest.skip("the kept-member family is not in the corpus")
     sections = {k for k, v in _VECTORS.items() if isinstance(v, list)}
     assert sections == {"decode", "ops", "apply", "policy", "reject", "validate"}
+
+
+# ── The positions ruled 2026-11-29: the Static rows and the range values (§15.8; Phase 2910) ──────────
+#
+# One named case per position: a corpus node fixture with one undeclared member placed on the object, which
+# re-encodes to exactly those bytes. Until the corpus carries vectors for them (Phase 2913) these are the host's
+# own pins. Each was red before Phase 2910 except the two marked bound, which this host already kept (a bound
+# value's `defaultValue` is carried structurally).
+
+_NODES = CORPUS_ROOT / "nodes"
+_PROBE = "zzProbe"
+
+#: (case id, node fixture, path to the object the member is placed on).
+_RULED_POSITIONS: list[tuple[str, str, tuple[str | int, ...]]] = [
+    ("choice-option-row-in-a-form", "form-1.json", ("kind", "fields", 3, "kind", "options", "value", 0)),
+    ("choice-option-row-in-a-filter", "filters-1.json", ("kind", "items", 1, "kind", "options", "value", 0)),
+    (
+        "segmented-choice-option-row-in-a-filter",
+        "filters-segmented.json",
+        ("kind", "items", 0, "kind", "options", "value", 0),
+    ),
+    ("combobox-option-row", "form-combobox-freetext.json", ("kind", "fields", 0, "kind", "options", "value", 0)),
+    (
+        "tokens-suggestion-row-in-a-form",
+        "form-tokens-suggested.json",
+        ("kind", "fields", 0, "kind", "suggestions", "value", 0),
+    ),
+    (
+        "tokens-suggestion-row-in-a-filter",
+        "filters-tokens.json",
+        ("kind", "items", 0, "kind", "suggestions", "value", 0),
+    ),
+    ("select-source-row", "multiselect-1.json", ("kind", "source", "value", 0)),
+    ("map-marker-row", "map-1.json", ("kind", "source", "value", 0)),
+    ("range-value-bare", "filters-declarative.json", ("kind", "items", 2, "kind", "value")),
+    ("date-time-range-value-bare", "form-date-range.json", ("kind", "fields", 0, "kind", "value")),
+    ("date-time-range-value-bound", "form-date-range.json", ("kind", "fields", 1, "kind", "value", "defaultValue")),
+]
+
+
+def _fixture(name: str) -> Any:
+    return json.loads((_NODES / name).read_text(encoding="utf-8"))
+
+
+def _placing(doc: Any, path: tuple[str | int, ...], member: Any) -> Any:
+    """``doc`` with ``{"zzProbe": member}`` placed on the object at ``path``."""
+    if not path:
+        return {**doc, _PROBE: member}
+    copy: Any = dict(doc) if isinstance(doc, dict) else list(doc)
+    copy[path[0]] = _placing(doc[path[0]], path[1:], member)
+    return copy
+
+
+def _canonical(doc: Any) -> str:
+    # Every key of these fixtures is ASCII, so code-point order is §2 rule 2's UTF-16 order.
+    return json.dumps(doc, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
+ruled_positions_required = pytest.mark.skipif(not _NODES.is_dir(), reason=f"no node fixtures under {_NODES}")
+
+
+@ruled_positions_required
+@pytest.mark.parametrize(("fixture", "path"), [c[1:] for c in _RULED_POSITIONS], ids=[c[0] for c in _RULED_POSITIONS])
+def test_a_ruled_position_keeps_its_member(fixture: str, path: tuple[str | int, ...]) -> None:
+    text = _canonical(_placing(_fixture(fixture), path, {"b": [1, 2.5], "a": "x"}))
+    assert encode_node(_node(text, fixture)) == text
+
+
+@ruled_positions_required
+@pytest.mark.parametrize(("fixture", "path"), [c[1:] for c in _RULED_POSITIONS], ids=[c[0] for c in _RULED_POSITIONS])
+def test_a_ruled_position_drops_a_member_holding_a_null(fixture: str, path: tuple[str | int, ...]) -> None:
+    doc = _fixture(fixture)
+    text = _canonical(_placing(doc, path, {"a": [1, None]}))
+    assert encode_node(_node(text, fixture)) == _canonical(doc)
+
+
+@ruled_positions_required
+def test_a_range_value_in_the_lenient_static_envelope_keeps_the_pairs_member() -> None:
+    """The enveloped ``Static`` spelling (§3.6) normalises to the bare pair; the pair is the object that keeps."""
+    bare = _placing(_fixture("filters-declarative.json"), ("kind", "items", 2, "kind", "value"), 1)
+    enveloped = json.loads(_canonical(bare))
+    range_kind = enveloped["kind"]["items"][2]["kind"]
+    range_kind["value"] = {"$type": "Static", "value": range_kind["value"]}
+    assert encode_node(_node(json.dumps(enveloped), "enveloped")) == _canonical(bare)
+
+
+@ruled_positions_required
+@pytest.mark.parametrize(("fixture", "path"), [c[1:] for c in _RULED_POSITIONS], ids=[c[0] for c in _RULED_POSITIONS])
+def test_the_validator_warns_a_ruled_positions_member(fixture: str, path: tuple[str | int, ...]) -> None:
+    node = _node(_canonical(_placing(_fixture(fixture), path, 1)), fixture)
+    member = "$" + "".join(f"[{s}]" if isinstance(s, int) else f".{s}" for s in path) + f".{_PROBE}"
+    assert [(n, p) for n, p, _ in _kept_findings(node)] == [(node.id, member)]

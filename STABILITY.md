@@ -23,6 +23,8 @@ corpus, not by this file.
   table; it now draws and tabulates them, byte-identical on every `chart-lowering/derived-series/` golden and the two
   derived `table-model/` cases. A chart that names its series lowers to the same bytes as before. New public names in
   `fuaran_ui.charts`: `derived_series_fields` and `MAX_SERIES`.
+- `render_markdown` with `charts="table"` tabulates the same derived series for such a chart (it showed the x column
+  alone); over the 32-series cap it offers no table, as the drawing refuses and the chart offers no data table.
 
 ### behavioural (validator callers) — a control bound to any `Filter` is not inert (FUARAN069)
 

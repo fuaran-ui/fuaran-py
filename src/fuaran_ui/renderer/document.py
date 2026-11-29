@@ -718,7 +718,14 @@ class _MarkdownRenderer:
         ``None`` when the source does not resolve to rows, which is the same condition under
         which the HTML renderer declines to lower: there is nothing to draw and nothing to
         tabulate, and both projections say so rather than printing an empty frame.
+
+        A chart naming no series tabulates the series the lowering reads off its rows
+        (Phase 2872), through the lowering's own rule. More than ``MAX_SERIES`` of them is
+        the refusal drawing and no data table, so it is ``None`` here too: never a table
+        silently cut to the cap.
         """
+        from ..charts import MAX_SERIES, derived_series_fields
+
         resolved = resolve_source(fields.get("source"), self.sources)
         if not isinstance(resolved, Arr) or not resolved.items:
             return None
@@ -726,13 +733,14 @@ class _MarkdownRenderer:
         y_fields_raw = fields.get("yFields")
         if not isinstance(x_field, str) or not isinstance(y_fields_raw, Arr):
             return None
+        objects = [row for row in resolved.items if isinstance(row, Obj)]
         y_fields = [y for y in y_fields_raw.items if isinstance(y, str)]
+        if not y_fields:
+            y_fields = derived_series_fields(x_field, [row.fields for row in objects])
+            if len(y_fields) > MAX_SERIES:
+                return None
         names = [x_field, *y_fields]
-        rows = [
-            [escape_cell(_cell_text(row.fields.get(name))) for name in names]
-            for row in resolved.items
-            if isinstance(row, Obj)
-        ]
+        rows = [[escape_cell(_cell_text(row.fields.get(name))) for name in names] for row in objects]
         table = self._gfm_table([escape_cell(n) for n in names], rows)
         title = fields.get("title")
         caption = self._text(title) if title is not None else ""

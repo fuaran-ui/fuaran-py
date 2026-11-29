@@ -333,6 +333,53 @@ def test_a_chart_carries_its_data_under_table_mode() -> None:
     assert "| EMEA | 8300 |" in md
 
 
+def _series_chart(rows: list[dict], y_fields: list[str]) -> Node:
+    return _decoded(
+        node.bare(
+            F.chart("c", source=binding.static(rows), x_field="region", y_fields=y_fields, kind="Bar", title="Mix")
+        )
+    )
+
+
+# Mixed columns: `units` and `cost` are numeric everywhere; `note` is text; `flag` is a
+# boolean; `zeta` is numeric in one row and text in another, so it is disqualified.
+_MIXED_ROWS = [
+    {"region": "EMEA", "units": 3, "note": "a", "cost": 1.5, "flag": True, "zeta": 1},
+    {"region": "APAC", "units": 4, "note": "b", "cost": 2.5, "flag": False, "zeta": "x"},
+]
+
+
+def test_a_chart_naming_no_series_tabulates_the_derived_series() -> None:
+    """Phase 2872: an empty ``yFields`` draws every numeric column, so the table mode shows
+    the same columns the drawing and its data table read, in the reference (Ordinal) order."""
+    md = render_markdown(_series_chart(_MIXED_ROWS, []), options=MarkdownOptions(charts="table"))
+    assert "| region | cost | units |" in md
+    assert "| EMEA | 1.5 | 3 |" in md
+    assert "| APAC | 2.5 | 4 |" in md
+    for excluded in ("note", "flag", "zeta"):
+        assert excluded not in md
+
+
+def test_a_chart_naming_its_series_tabulates_them_as_authored() -> None:
+    md = render_markdown(_series_chart(_MIXED_ROWS, ["units", "note"]), options=MarkdownOptions(charts="table"))
+    assert "| region | units | note |" in md
+    assert "| EMEA | 3 | a |" in md
+
+
+def test_a_chart_deriving_more_series_than_the_cap_offers_no_table() -> None:
+    """Over ``MAX_SERIES`` the drawing is the refusal and the chart offers no data table, so
+    the table mode tabulates nothing either — never a silently truncated table."""
+    from fuaran_ui.charts import MAX_SERIES
+
+    wide = [{"region": r, **{f"s{i:02d}": i for i in range(MAX_SERIES + 1)}} for r in ("EMEA", "APAC")]
+    md = render_markdown(_series_chart(wide, []), options=MarkdownOptions(charts="table"))
+    assert "|" not in md
+    assert "Mix — available in the live view" in md
+    at_cap = [{"region": r, **{f"s{i:02d}": i for i in range(MAX_SERIES)}} for r in ("EMEA", "APAC")]
+    md = render_markdown(_series_chart(at_cap, []), options=MarkdownOptions(charts="table"))
+    assert f"| s{MAX_SERIES - 1:02d} |" in md
+
+
 def test_table_mode_output_survives_the_section_14_renderer() -> None:
     """The reason ``table`` exists: §14 escapes raw HTML by construction, so an SVG-carrying
     document prints tag soup through it while the table-carrying one renders."""

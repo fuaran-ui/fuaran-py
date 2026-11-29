@@ -69,6 +69,7 @@ _CERTIFIED_APPLY_FAMILIES = (
     _FAMILY_ID,
     "duplicateIdsApply",  # tests/test_duplicate_ids_apply.py
     "styleNormaliseApply",  # tests/test_style_normalise_apply.py
+    "updatePropApply",  # tests/test_update_prop_apply.py
 )
 
 

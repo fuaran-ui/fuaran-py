@@ -18,6 +18,7 @@ import pytest
 
 from _corpus import AUTHORITY_ROOT
 from fuaran_ui import decode_node, encode_node
+from fuaran_ui.conformance.harness import path_matches
 
 _VECTORS = AUTHORITY_ROOT / "operability" / "operability-vectors.json"
 
@@ -49,4 +50,17 @@ def test_reject_refuses_with_the_recorded_code_and_path(vector: dict) -> None:
     decoded = decode_node(vector["input"])
     assert not decoded.ok
     assert decoded.error.code == vector["expectedErrorCode"]
-    assert decoded.error.path.startswith(vector["expectedPath"])
+    _assert_path(decoded.error.path, vector["expectedPath"])
+
+
+def _assert_path(path: str, expected: str) -> None:
+    why = path_matches(path, expected)
+    assert why is None, why
+
+
+def test_the_path_check_is_segment_bounded() -> None:
+    _assert_path("$.kind.label", "$.kind.label")
+    _assert_path("$.kind.label.kind", "$.kind.label")
+    _assert_path("$.kind.items[1]", "$.kind.items")
+    with pytest.raises(AssertionError):
+        _assert_path("$.kind.labels", "$.kind.label")

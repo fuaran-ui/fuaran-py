@@ -1433,6 +1433,15 @@
       "description": "Image — an explicit `expandable: false` decodes and canonicalises away to the omitted form (Phase 1079). `false` is the identity: not declaring an expansion and declaring that there is none are the same document"
     },
     {
+      "id": "lenient-linked-views-compact",
+      "kind": "lenient-accept",
+      "since": "0.111.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-linked-views-compact.json",
+      "expectedFile": "lenient/lenient-linked-views-compact.expected.json",
+      "description": "Phase 1886 — linked views, the compact authoring form: a bar chart of order value by channel and a grid of the orders, the grid's Transform param reading a Selection on the CHART's node id with `field`, so a bar click filters the grid and an unbound param leaves every row. All-valid columns as bare arrays and the inferable schema omitted (the Phase 719 form); the canonical envelope stays the encoder's output."
+    },
+    {
       "id": "lenient-master-detail-preselected-compact",
       "kind": "lenient-accept",
       "since": "0.10.0",

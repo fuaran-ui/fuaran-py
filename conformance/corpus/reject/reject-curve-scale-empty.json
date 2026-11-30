@@ -1,0 +1,1 @@
+{"id":"f","kind":{"$type":"Form","fields":[{"id":"c","kind":{"$type":"Curve","x":{"max":1,"min":1},"y":{"max":2,"min":0}},"label":"Curve","required":false}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Save"}}

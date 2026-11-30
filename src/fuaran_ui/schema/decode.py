@@ -34,6 +34,7 @@ from ..result import (
 )
 from ..shapeguard import check_shape, load_bounded
 from . import generated as _g
+from .knots import check_knots, is_curve_scale, read_knots
 
 # ── Reserved unobservable-slot sentinels (WIRE_FORMAT.md §4 / §5) ───────────
 OPAQUE = "<opaque>"
@@ -449,6 +450,8 @@ _HEX_COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
 SCROLL_ORIENTATION = _g.ENUM_SETS["ScrollOrientation"]
 # Phase 1811 — ``DateTimeVariant`` (was ``DateVariant``); the cases did not move.
 DATE_TIME_VARIANT = _g.ENUM_SETS["DateTimeVariant"]
+# fuaran#2755 — a `Curve` field's method: `Interpolate`'s own `kind` tags.
+CURVE_METHOD = _g.ENUM_SETS["CurveMethod"]
 MATH_DISPLAY = _g.ENUM_SETS["MathDisplay"]
 BOX_ROLE = _g.ENUM_SETS["BoxRole"]  # Phase 390
 BOX_LAYOUT_CASES = frozenset(_g.UNION_CASES["BoxLayout"])  # Phase 390; Masonry §3.6.7
@@ -881,6 +884,30 @@ def _decode_string_array(value: object, path: str) -> Value:
 def _decode_binding_string_list(value: object, path: str) -> Value:
     # `<opaque>` → a one-element placeholder list; `null` → the empty typed array.
     return _typed_static_binding(value, path, _decode_string_array, Arr([OPAQUE]), Arr([]))
+
+
+def _decode_knot_list(value: object, path: str) -> Value:
+    """fuaran#2755 — a `Curve` field's `Static` knot list, held to the compute layer's knot rule.
+
+    Every refusal is reported at the value slot with the rule's own sentence: a member that is not a
+    pair of numbers is the same mistake as two knots out of order (a value no `Interpolate` reads), so
+    it is one refusal at one path rather than a type error at an element.
+    """
+    read = read_knots(value)
+    why = read if isinstance(read, str) else check_knots(read)
+    if why is not None:
+        _fail(
+            WRONG_TYPE,
+            path,
+            f"a Curve value must be a knot list an Interpolate accepts: {why} (WIRE_FORMAT §3.6.39)",
+            "a knot list: at least two [x, y] number pairs, x strictly increasing",
+        )
+    assert isinstance(value, list)
+    return Arr([Arr([_decode_number(c, path) for c in item]) for item in value])
+
+
+def _decode_binding_knots(value: object, path: str) -> Value:
+    return _typed_static_binding(value, path, _decode_knot_list, Arr([]), Arr([]))
 
 
 def _decode_float_array(value: object, path: str) -> Value:
@@ -4228,6 +4255,34 @@ def _decode_form_field_kind(value: object, path: str, auto: tuple[str, str] | No
                 "a suggestion source alongside allowFreeText:false",
             )
         value_slot(_decode_binding_string_list, _AUTO_TOKENS)
+    elif tag == "Curve":
+        # fuaran#2755 — the curve input (WIRE_FORMAT §3.6.39). `x` and `y` are REQUIRED and each must be a
+        # scale (finite ends, `min` below `max`), REFUSED rather than widened: a control with no extent has
+        # nothing to draw its knots between — the `Rating.max < 1` line. A `Static` value is held to the
+        # compute layer's own knot rule by `_decode_binding_knots`. A knot OUTSIDE the declared scales is a
+        # property of the value, left to the authoring validator and the server-side re-check.
+        if "method" in obj:
+            method = _enum(obj["method"], f"{path}.method", CURVE_METHOD, "method")
+            if method != "linear":
+                fields["method"] = method
+        scales: dict[str, tuple[Value, Value]] = {}
+        for axis in ("x", "y"):
+            scale_path = f"{path}.{axis}"
+            raw_scale = _expect_object(_require(obj, axis, path), scale_path)
+            lo = _decode_number(_require(raw_scale, "min", scale_path), f"{scale_path}.min")
+            hi = _decode_number(_require(raw_scale, "max", scale_path), f"{scale_path}.max")
+            if not is_curve_scale(float(cast(float, lo)), float(cast(float, hi))):
+                _fail(
+                    WRONG_TYPE,
+                    scale_path,
+                    f"Curve '{axis}' must be a scale with finite ends and min below max — a curve needs an "
+                    "extent to draw its knots in (WIRE_FORMAT §3.6.39)",
+                    "a scale {max, min} with finite ends and min below max",
+                )
+            scales[axis] = (lo, hi)
+            fields[axis] = Obj(None, {"max": hi, "min": lo})
+        (x_lo, x_hi), (y_lo, y_hi) = scales["x"], scales["y"]
+        value_slot(_decode_binding_knots, (Arr([Arr([x_lo, y_lo]), Arr([x_hi, y_hi])]),))
     elif tag == "Rating":
         # fuaran#1130 — `max` is the case's only REQUIRED member: it is the
         # scale, it is what the control announces as `aria-valuemax`, and a

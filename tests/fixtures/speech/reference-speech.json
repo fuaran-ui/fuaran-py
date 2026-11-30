@@ -1334,6 +1334,19 @@
       ],
       "omissions": []
     },
+    "filters-curve": {
+      "text": "Filters, 1 field\n",
+      "ssml": "<speak>\n<s>Filters, 1 field</s><break strength=\"medium\"/>\n</speak>\n",
+      "utterances": [
+        {
+          "nodeId": "filters-curve",
+          "source": "announced",
+          "emphasis": false,
+          "pause": "short"
+        }
+      ],
+      "omissions": []
+    },
     "filters-date-range": {
       "text": "Filters, 1 field\n",
       "ssml": "<speak>\n<s>Filters, 1 field</s><break strength=\"medium\"/>\n</speak>\n",
@@ -1545,6 +1558,45 @@
       "utterances": [
         {
           "nodeId": "form-combobox-static",
+          "source": "announced",
+          "emphasis": false,
+          "pause": "short"
+        }
+      ],
+      "omissions": []
+    },
+    "form-curve-state": {
+      "text": "Form, 1 field\n",
+      "ssml": "<speak>\n<s>Form, 1 field</s><break strength=\"medium\"/>\n</speak>\n",
+      "utterances": [
+        {
+          "nodeId": "form-curve-state",
+          "source": "announced",
+          "emphasis": false,
+          "pause": "short"
+        }
+      ],
+      "omissions": []
+    },
+    "form-curve-static": {
+      "text": "Form, 1 field\n",
+      "ssml": "<speak>\n<s>Form, 1 field</s><break strength=\"medium\"/>\n</speak>\n",
+      "utterances": [
+        {
+          "nodeId": "form-curve-static",
+          "source": "announced",
+          "emphasis": false,
+          "pause": "short"
+        }
+      ],
+      "omissions": []
+    },
+    "form-curve": {
+      "text": "Form, 1 field\n",
+      "ssml": "<speak>\n<s>Form, 1 field</s><break strength=\"medium\"/>\n</speak>\n",
+      "utterances": [
+        {
+          "nodeId": "form-curve",
           "source": "announced",
           "emphasis": false,
           "pause": "short"

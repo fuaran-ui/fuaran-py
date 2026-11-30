@@ -3634,6 +3634,39 @@ class ColorField:
         return _obj("Color", {"onChange": CLOSURE if self.on_change else None, "value": self.value})
 
 
+@dataclass(frozen=True)
+class CurveField:
+    """fuaran#2755 — a response curve the reader SHAPES by moving its knots, whose value is the knot
+    list an `Interpolate` expression reads through a named list parameter (WIRE_FORMAT §3.6.39).
+
+    The line an emitter has to hold: a curve the reader shapes is a `Curve`; a curve the reader only
+    reads is a `Chart`; one quantity the reader drags is a `RangedNumber`.
+
+    `x` and `y` are the declared domain and range, each `(min, max)` with `min` below `max`, and both
+    are REQUIRED: a control that draws needs its two scales. The value is `[[x, y], ...]` in the
+    document's own order — at least two knots, every coordinate finite, `x` strictly increasing.
+    `method` omits at `linear`; its tokens are `Interpolate`'s own `kind` tags.
+    """
+
+    x: tuple[float, float]
+    y: tuple[float, float]
+    value: Binding | None = None
+    method: str = "linear"
+    on_change: bool = True
+
+    def to_wire(self) -> Value:
+        return _obj(
+            "Curve",
+            {
+                "method": None if self.method == "linear" else self.method,
+                "onChange": CLOSURE if self.on_change else None,
+                "value": self.value,
+                "x": Obj(None, {"max": self.x[1], "min": self.x[0]}),
+                "y": Obj(None, {"max": self.y[1], "min": self.y[0]}),
+            },
+        )
+
+
 FormFieldKind = (
     TextField
     | NumberField
@@ -3650,6 +3683,7 @@ FormFieldKind = (
     | TokensField
     | RatingField
     | ColorField
+    | CurveField
 )
 
 

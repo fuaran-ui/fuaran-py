@@ -264,6 +264,33 @@
     },
     {
       "annotations": {
+        "doc": "The interpolation a `Curve` form field draws with; the tokens are the `Interpolate` expression's own `kind` tags."
+      },
+      "caseAnnotations": {
+        "linear": {
+          "doc": "Straight segments between neighbouring knots."
+        },
+        "monotoneCubic": {
+          "doc": "A smooth curve that never overshoots its knots."
+        },
+        "step": {
+          "doc": "A flat step from each knot to the next."
+        }
+      },
+      "cases": [
+        "linear",
+        "step",
+        "monotoneCubic"
+      ],
+      "hostCases": [
+        "Linear",
+        "Step",
+        "MonotoneCubic"
+      ],
+      "name": "CurveMethod"
+    },
+    {
+      "annotations": {
         "doc": "How much of a date the platform formatter writes, from short numeric to the full spelled-out form."
       },
       "caseAnnotations": {
@@ -11762,6 +11789,107 @@
             }
           ],
           "tag": "Tokens"
+        },
+        {
+          "annotations": {
+            "doc": "A response curve the reader shapes by moving its knots, whose value is the knot list an `Interpolate` expression reads."
+          },
+          "fields": [
+            {
+              "annotations": {
+                "doc": "The interpolation the control draws between knots, spelled as `Interpolate`'s own `kind`. Defaults to `linear`, which is omitted on the wire."
+              },
+              "name": "method",
+              "optionality": {
+                "$type": "omitDefault",
+                "default": {
+                  "$type": "enum",
+                  "case": "linear"
+                }
+              },
+              "type": {
+                "$type": "enum",
+                "name": "CurveMethod"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "Called with the new knot list. Omitted means the change is written back to the `value` binding when it is writable."
+              },
+              "name": "onChange",
+              "optionality": {
+                "$type": "optional"
+              },
+              "type": {
+                "$type": "fn",
+                "hostSurface": {
+                  "fsharp": "JVal -> Action<'Msg>",
+                  "placeholder": "(fun (_: JVal) -> Action.Chain [])",
+                  "typescript": "(v: [number, number][]) => Action"
+                },
+                "wire": "<closure>"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The knots as a `Binding` to a list of `[x, y]` pairs: at least two, every coordinate finite, `x` strictly increasing. A static value that breaks the rule is refused by the decoder. Omitted means the field auto-binds its own state or filter slot."
+              },
+              "name": "value",
+              "optionality": {
+                "$type": "optional"
+              },
+              "type": {
+                "$type": "hosted",
+                "hostSurface": {
+                  "decode": "(fun (j: JVal) -> decBinding (fun __p -> (dList (dList dFloat)) __p |> Result.map (fun __l -> JArr(List.map (fun __p -> JArr(List.map encFloat __p)) __l))) j |> Result.mapError DecodeError.describe)",
+                  "encode": "(encBinding id)",
+                  "fsharp": "Binding<JVal>"
+                },
+                "wire": {
+                  "$type": "union",
+                  "args": [
+                    {
+                      "$type": "list",
+                      "of": {
+                        "$type": "list",
+                        "of": {
+                          "$type": "float"
+                        }
+                      }
+                    }
+                  ],
+                  "name": "Binding"
+                }
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The domain the knots' `x` coordinates are drawn and held in, as `{max, min}` with `min` below `max`."
+              },
+              "name": "x",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "record",
+                "name": "RangePair"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The range the knots' `y` coordinates are drawn and held in, as `{max, min}` with `min` below `max`."
+              },
+              "name": "y",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "record",
+                "name": "RangePair"
+              }
+            }
+          ],
+          "tag": "Curve"
         }
       ],
       "name": "FormFieldKind",

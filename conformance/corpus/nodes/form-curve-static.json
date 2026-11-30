@@ -1,0 +1,1 @@
+{"id":"form-curve-static","kind":{"$type":"Form","fields":[{"id":"saturation","kind":{"$type":"Curve","method":"monotoneCubic","onChange":"<closure>","value":{"$type":"Static","value":[[-10,0],[0,0.25],[12.5,0.8],[50,1]]},"x":{"max":50,"min":-10},"y":{"max":1,"min":0}},"label":"Saturation curve","required":true}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Apply"}}

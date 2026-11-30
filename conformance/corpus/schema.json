@@ -142,6 +142,14 @@
         "DateTime"
       ]
     },
+    "CurveMethod": {
+      "type": "string",
+      "enum": [
+        "linear",
+        "step",
+        "monotoneCubic"
+      ]
+    },
     "TextFormat": {
       "type": "string",
       "enum": [
@@ -2896,6 +2904,398 @@
             },
             "initialFrom": {
               "$ref": "#/$defs/Binding_list_float"
+            },
+            "onCommit": {
+              "const": "<closure>"
+            },
+            "parse": {
+              "const": "<closure>"
+            }
+          },
+          "required": [
+            "$type",
+            "flushOn",
+            "format",
+            "initialFrom",
+            "parse"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Format"
+            },
+            "format": {
+              "$ref": "#/$defs/Format"
+            },
+            "locale": {
+              "$ref": "#/$defs/LocaleSource"
+            },
+            "source": {
+              "$ref": "#/$defs/Binding_float"
+            }
+          },
+          "required": [
+            "$type",
+            "format",
+            "locale",
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Transform"
+            },
+            "params": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "$ref": "#/$defs/Binding_json"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "name"
+                ]
+              }
+            },
+            "pipeline": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TransformStep"
+              }
+            },
+            "source": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "$type",
+            "pipeline",
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Expr"
+            },
+            "expr": {
+              "type": "object"
+            },
+            "params": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "$ref": "#/$defs/Binding_json"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "name"
+                ]
+              }
+            }
+          },
+          "required": [
+            "$type",
+            "expr"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Invoke"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "addr": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "addr",
+                  "value"
+                ]
+              }
+            },
+            "capabilityId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "args",
+            "capabilityId"
+          ]
+        }
+      ]
+    },
+    "Binding_list_list_float": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Static"
+            },
+            "value": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "NaN",
+                        "Infinity",
+                        "-Infinity"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Query"
+            },
+            "dependsOn": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Filter"
+            },
+            "defaultValue": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "NaN",
+                        "Infinity",
+                        "-Infinity"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Selection"
+            },
+            "defaultValue": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "NaN",
+                        "Infinity",
+                        "-Infinity"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "field": {
+              "type": "string"
+            },
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "nodeId"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "State"
+            },
+            "defaultValue": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "NaN",
+                        "Infinity",
+                        "-Infinity"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Computed"
+            },
+            "fn": {
+              "const": "<closure>"
+            }
+          },
+          "required": [
+            "$type",
+            "fn"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Now"
+            },
+            "grain": {
+              "$ref": "#/$defs/TimeGrain"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "I18n"
+            },
+            "args": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/Binding_json"
+              }
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Local"
+            },
+            "codec": {
+              "$ref": "#/$defs/Format"
+            },
+            "commitTo": {
+              "type": "string"
+            },
+            "flushOn": {
+              "$ref": "#/$defs/LocalFlushTrigger"
+            },
+            "format": {
+              "const": "<closure>"
+            },
+            "initialFrom": {
+              "$ref": "#/$defs/Binding_list_list_float"
             },
             "onCommit": {
               "const": "<closure>"
@@ -6311,6 +6711,102 @@
           },
           "required": [
             "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Curve"
+            },
+            "method": {
+              "$ref": "#/$defs/CurveMethod"
+            },
+            "onChange": {
+              "const": "<closure>"
+            },
+            "value": {
+              "$ref": "#/$defs/Binding_list_list_float"
+            },
+            "x": {
+              "type": "object",
+              "properties": {
+                "max": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "NaN",
+                        "Infinity",
+                        "-Infinity"
+                      ]
+                    }
+                  ]
+                },
+                "min": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "NaN",
+                        "Infinity",
+                        "-Infinity"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "max",
+                "min"
+              ]
+            },
+            "y": {
+              "type": "object",
+              "properties": {
+                "max": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "NaN",
+                        "Infinity",
+                        "-Infinity"
+                      ]
+                    }
+                  ]
+                },
+                "min": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "NaN",
+                        "Infinity",
+                        "-Infinity"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "max",
+                "min"
+              ]
+            }
+          },
+          "required": [
+            "$type",
+            "x",
+            "y"
           ]
         }
       ]

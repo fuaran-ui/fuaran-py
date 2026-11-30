@@ -1,0 +1,1 @@
+{"id":"filters-curve","kind":{"$type":"Filters","items":[{"kind":{"$type":"Curve","x":{"max":1,"min":0},"y":{"max":2,"min":0}},"label":"Weighting","name":"weighting"}]}}

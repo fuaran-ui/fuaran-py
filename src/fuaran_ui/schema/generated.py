@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "b71362a5005ced13aa365d0e390016fc243963b6d903f9d0faca7ca1945045f9"
+IDL_SHA256 = "85f110c35a5f4085ce7fcf602e704e6179c21a4e7302e43332229e0a379d1548"
 IDL_VERSION = 1
 
 
@@ -208,6 +208,11 @@ T_hosted_as_union_Binding_float = T("hosted", wire_type=T_union_Binding_float)
 T_hosted_as_union_Binding_bool = T("hosted", wire_type=T_union_Binding_bool)
 T_enum_DateTimeVariant = T("enum", "DateTimeVariant")
 T_hosted_as_union_Binding_list_str = T("hosted", wire_type=T_union_Binding_list_str)
+T_enum_CurveMethod = T("enum", "CurveMethod")
+T_list_list_float = T("list", of=T_list_float)
+T_union_Binding_list_list_float = T("union", "Binding", args=(T_list_list_float,))
+T_hosted_as_union_Binding_list_list_float = T("hosted", wire_type=T_union_Binding_list_list_float)
+T_record_RangePair = T("record", "RangePair")
 T_enum_DateStyle = T("enum", "DateStyle")
 T_enum_TimeStyle = T("enum", "TimeStyle")
 T_union_HoleValueSpace = T("union", "HoleValueSpace")
@@ -234,6 +239,7 @@ ChartKind = Literal["Line", "Bar", "Area", "Pie", "Scatter", "Heatmap"]
 ChartLegendPosition = Literal["Top", "Right", "Bottom", "None"]
 ChartXScale = Literal["Category", "Temporal"]
 CompareOp = Literal["eq", "neq", "lt", "lte", "gt", "gte"]
+CurveMethod = Literal["linear", "step", "monotoneCubic"]
 DateStyle = Literal["Short", "Medium", "Long", "Full"]
 DateTimeVariant = Literal["Date", "Time", "DateTime"]
 DeterminismSource = Literal["Deterministic", "Clock", "Random", "Network"]
@@ -295,6 +301,7 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
     "ChartLegendPosition": ("Top", "Right", "Bottom", "None"),
     "ChartXScale": ("Category", "Temporal"),
     "CompareOp": ("eq", "neq", "lt", "lte", "gt", "gte"),
+    "CurveMethod": ("linear", "step", "monotoneCubic"),
     "DateStyle": ("Short", "Medium", "Long", "Full"),
     "DateTimeVariant": ("Date", "Time", "DateTime"),
     "DeterminismSource": ("Deterministic", "Clock", "Random", "Network"),
@@ -348,6 +355,7 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
 #: The host-language spellings of the enums whose wire tokens are not PascalCase.
 ENUM_HOST_CASES: dict[str, tuple[str, ...]] = {
     "CompareOp": ("Eq", "Neq", "Lt", "Lte", "Gt", "Gte"),
+    "CurveMethod": ("Linear", "Step", "MonotoneCubic"),
     "LinkProtection": ("Email",),
     "LiveRegionKind": ("Polite", "Assertive", "Off"),
     "SortDirection": ("Asc", "Desc"),
@@ -1146,6 +1154,7 @@ UNION_CASES: dict[str, tuple[str, ...]] = {
         "Rating",
         "Color",
         "Tokens",
+        "Curve",
     ),
     "Format": ("Number", "Currency", "Percent", "DateTime", "RelativeTime", "Duration", "Since"),
     "FragmentArg": ("Int", "Float", "Bool", "Str", "SlotArg"),
@@ -1500,6 +1509,13 @@ UNION_CASE_FIELDS: dict[str, dict[str, tuple[F, ...]]] = {
             F("onChange", "optional", T_fn),
             F("suggestions", "optional", T_union_Binding_list_record_SelectOption),
             F("value", "optional", T_hosted_as_union_Binding_list_str),
+        ),
+        "Curve": (
+            F("method", "omitDefault", T_enum_CurveMethod, default="linear"),
+            F("onChange", "optional", T_fn),
+            F("value", "optional", T_hosted_as_union_Binding_list_list_float),
+            F("x", "required", T_record_RangePair),
+            F("y", "required", T_record_RangePair),
         ),
     },
     "Format": {

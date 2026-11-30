@@ -1,0 +1,1 @@
+{"id":"form-curve-state","kind":{"$type":"Form","fields":[{"id":"tiers","kind":{"$type":"Curve","method":"step","value":{"$type":"State","key":"tiers"},"x":{"max":1000,"min":0},"y":{"max":20,"min":0}},"label":"Price tiers"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Save"}}

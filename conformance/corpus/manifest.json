@@ -57,6 +57,7 @@
     "Choice",
     "Color",
     "Combobox",
+    "Curve",
     "DateTime",
     "DateTimeRange",
     "Number",
@@ -2449,6 +2450,15 @@
       "description": "Input/Filters (text + choice)"
     },
     {
+      "id": "filters-curve",
+      "kind": "node-round-trip",
+      "since": "0.111.0",
+      "decoder": "node",
+      "inputFile": "nodes/filters-curve.json",
+      "expectedFile": "nodes/filters-curve.json",
+      "description": "Input/Filters (Phase 2755 — Curve chip, linear, auto-bound)"
+    },
+    {
       "id": "filters-date-range",
       "kind": "node-round-trip",
       "since": "0.10.0",
@@ -2573,6 +2583,33 @@
       "inputFile": "nodes/form-combobox-static.json",
       "expectedFile": "nodes/form-combobox-static.json",
       "description": "Input/Form (Phase 1113 — Combobox: static options, allowFreeText omitted)"
+    },
+    {
+      "id": "form-curve",
+      "kind": "node-round-trip",
+      "since": "0.111.0",
+      "decoder": "node",
+      "inputFile": "nodes/form-curve.json",
+      "expectedFile": "nodes/form-curve.json",
+      "description": "Input/Form (Phase 2755 — Curve: the shortest spelling, method omitted (linear), value auto-bound)"
+    },
+    {
+      "id": "form-curve-state",
+      "kind": "node-round-trip",
+      "since": "0.111.0",
+      "decoder": "node",
+      "inputFile": "nodes/form-curve-state.json",
+      "expectedFile": "nodes/form-curve-state.json",
+      "description": "Input/Form (Phase 2755 — Curve: step over a State-bound knot list, declarative)"
+    },
+    {
+      "id": "form-curve-static",
+      "kind": "node-round-trip",
+      "since": "0.111.0",
+      "decoder": "node",
+      "inputFile": "nodes/form-curve-static.json",
+      "expectedFile": "nodes/form-curve-static.json",
+      "description": "Input/Form (Phase 2755 — Curve: monotoneCubic over a static knot list, with a handler)"
     },
     {
       "id": "form-date",
@@ -5263,6 +5300,56 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.onClick.onConfirm.whenTrue",
       "description": "A Confirm inside a Choose arm inside a Confirm's continuation — the depth-one bound walks a selection's arms as it walks a Chain (Phase 2107)"
+    },
+    {
+      "id": "reject-curve-knot-not-pair",
+      "kind": "reject",
+      "since": "0.111.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-curve-knot-not-pair.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.fields[0].kind.value",
+      "description": "a Curve `value` whose knot 1 is a one-element array — refused at the VALUE slot, not at the element: a member that is not an [x, y] pair of numbers is the same mistake as two knots out of order (a value no Interpolate reads), so every host reports it as one refusal at one path (Phase 2755)"
+    },
+    {
+      "id": "reject-curve-missing-y",
+      "kind": "reject",
+      "since": "0.111.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-curve-missing-y.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.fields[0].kind.y",
+      "description": "a Curve with no range `y` — refused, never inferred from the knots: a scale read off the value would move under the reader's drag, so both scales are required members (Phase 2755)"
+    },
+    {
+      "id": "reject-curve-one-knot",
+      "kind": "reject",
+      "since": "0.111.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-curve-one-knot.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.fields[0].kind.value",
+      "description": "a Curve `value` holding ONE knot — refused: a curve needs at least two knots, the Interpolate rule's first clause, and a host that drew a single point would show a curve the pipeline refuses (Phase 2755)"
+    },
+    {
+      "id": "reject-curve-scale-empty",
+      "kind": "reject",
+      "since": "0.111.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-curve-scale-empty.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.fields[0].kind.x",
+      "description": "a Curve whose domain `x` runs from 1 to 1 — refused rather than widened. A scale with no extent has nothing to draw the knots between, so the document names a control that cannot exist: the line `Rating`'s `max` of zero is refused on (Phase 2755)"
+    },
+    {
+      "id": "reject-curve-x-not-increasing",
+      "kind": "reject",
+      "since": "0.111.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-curve-x-not-increasing.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.fields[0].kind.value",
+      "description": "a Curve `value` whose knot 2 repeats knot 1's x — refused rather than sorted or de-duplicated. A curve value is the knot list an Interpolate expression reads, and that expression refuses an x that does not strictly increase (InvalidKnots), so a literal that breaks the rule is a value no pipeline reading it can use. Only the STATIC case is judged; a bound value is re-checked by the pre-emit validator and the submission floor (Phase 2755)"
     },
     {
       "id": "reject-daterange-unordered",

@@ -2,7 +2,7 @@
   "$manifest": "fuaran.host-capability/1",
   "host": "fuaran-py",
   "hostVersion": "0.12.0",
-  "corpusAuthority": "ec7f4072654a987941cdbd4a514054630338b226",
+  "corpusAuthority": "2e093d59338de0eb9e7fee1114ed1a6622334741",
   "generator": "fuaran_ui.conformance.host_capability",
   "families": {
     "kinds": {
@@ -206,6 +206,7 @@
     "FormFieldKind.Choice",
     "FormFieldKind.Color",
     "FormFieldKind.Combobox",
+    "FormFieldKind.Curve",
     "FormFieldKind.DateTime",
     "FormFieldKind.DateTimeRange",
     "FormFieldKind.Number",

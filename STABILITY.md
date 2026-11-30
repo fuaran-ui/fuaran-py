@@ -15,6 +15,17 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### additive (wire readers and authors) — `FormFieldKind.Curve`, a curve input whose value is the knots an interpolation reads (Phase 2755)
+
+The codec reads and writes the `Curve` form field (section 3.6.39): `x` and `y`, the declared scales, are required and
+are refused `WRONG_TYPE` at the member when an end is not finite or `min` is not below `max`; `method` omits at
+`linear` and takes `Interpolate`'s own `kind` tags; a `Static` value that is no knot list (fewer than two `[x, y]`
+number pairs, a coordinate that is not finite, an `x` that does not strictly increase) is refused `WRONG_TYPE` at the
+value slot, with the compute layer's own sentence (`fuaran_ui.schema.knots`). An auto-bound value's placeholder is the
+straight line across the scales. `fuaran_ui.schema.types.CurveField` authors it; the class union `FormFieldKind`
+gains it, so a caller matching that union exhaustively adds a case. The server-HTML renderer's uniform control floor
+renders it as every other control. A document without the case is byte-for-byte unchanged.
+
 ### behavioural (wire readers and validator callers) — a `Static` row and a range value keep an undeclared member (Phase 2910)
 
 Section 15.8 (ruled 2026-11-29) makes the objects this host's own codec reads against a closed table kept positions

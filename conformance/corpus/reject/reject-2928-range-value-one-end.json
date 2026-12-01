@@ -1,0 +1,1 @@
+{"id":"f1","kind":{"$type":"Form","fields":[{"id":"budget","kind":{"$type":"Range","max":500,"min":0,"value":{"min":10}},"label":"Budget","required":false}],"onSubmit":{"$type":"Dispatch"},"submitLabel":"Send"}}

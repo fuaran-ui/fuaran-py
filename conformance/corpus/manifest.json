@@ -5051,6 +5051,36 @@
       "description": "a Select option group naming a value no static option carries. A group gathers the Select's own options and adds none, so a value it cannot find is an author's typo the document would otherwise drop in silence. Over a BOUND source the options are not in the document, and the same miss is reported at render instead (WIRE_FORMAT §3.6.30, Phase 2571)"
     },
     {
+      "id": "reject-2928-datetimerange-value-empty",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2928-datetimerange-value-empty.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.fields[0].kind.value.$type",
+      "description": "DateTimeRange value written as an empty object — neither a pair nor a binding, refused for its missing discriminator (Phase 2928)"
+    },
+    {
+      "id": "reject-2928-datetimerange-value-one-end",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2928-datetimerange-value-one-end.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.fields[0].kind.value.$type",
+      "description": "DateTimeRange value carrying only its from end — an untyped object is the bare pair only with both ends (Phase 2928)"
+    },
+    {
+      "id": "reject-2928-range-value-one-end",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2928-range-value-one-end.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.fields[0].kind.value.$type",
+      "description": "Range value carrying only its min end — an untyped object is the bare pair only with both ends (Phase 2928)"
+    },
+    {
       "id": "reject-a11y-hidden-nonbool",
       "kind": "reject",
       "since": "0.39.0",

@@ -684,6 +684,7 @@ def _typed_static_binding(
     on_null: Value,
     *,
     typed_default: bool = False,
+    carry_unreadable: bool = False,
 ) -> Value:
     """Decode a ``Binding`` whose ``Static`` payload is a typed position.
 
@@ -695,8 +696,13 @@ def _typed_static_binding(
     ``typed_default`` extends the same normalisation to the *other* value-carrying
     binding arm — ``State``/``Selection``'s ``defaultValue`` — which the reference
     hosts route through the slot's typed parser too. Opt-in per slot rather than
-    global: only the rows slot (fuaran#665) has a fixture pinning it, and flipping
-    the pre-429 typed slots onto it is a behaviour change of its own.
+    global: flipping the pre-429 typed slots onto it is a behaviour change of its
+    own, each pinned by its own vectors (the rows slot by fuaran#665, the options
+    slots by Phase 2925).
+
+    ``carry_unreadable`` (with ``typed_default``) reads the default through the slot's parser only where that
+    parser can: a default it refuses is carried as the document wrote it (WIRE_FORMAT §5, ruled 2026-11-30), the
+    options slots' reading (Phase 2925).
     """
     if isinstance(value, list) or isinstance(value, (str, int, float, bool)):
         return Obj("Static", {"value": on_typed(value, path)})
@@ -726,11 +732,21 @@ def _typed_static_binding(
             on_opaque,
             on_null,
             typed_default=typed_default,
+            carry_unreadable=carry_unreadable,
         )
     if typed_default:
 
-        def _default(raw: object, p: str) -> Value:
-            return on_opaque if raw == OPAQUE else on_typed(raw, p)
+        def _default(raw: object, p: str) -> Value | None:
+            if raw == OPAQUE:
+                return on_opaque
+            if not carry_unreadable:
+                return on_typed(raw, p)
+            try:
+                return on_typed(raw, p)
+            except _Fail as refused:
+                if refused.error.code == LIMIT_EXCEEDED:
+                    raise
+                return _carried_default(raw)
 
         return _normalise_binding_obj(obj, path, on_default=_default)
     return _normalise_binding_obj(obj, path)
@@ -819,9 +835,18 @@ def _decode_select_option_array(value: object, path: str) -> Value:
 
 
 def _decode_binding_select_options(value: object, path: str) -> Value:
-    # `<opaque>` → a tagged one-element placeholder; `null` → the empty typed array.
+    # `<opaque>` → a tagged one-element placeholder; `null` → the empty typed array. A readable default takes the
+    # typed encoding (a bare-string row is the option object); an unreadable one is carried (§5, Phase 2925).
     opaque_placeholder = Arr([Obj(None, {"label": OPAQUE, "value": OPAQUE})])
-    return _typed_static_binding(value, path, _decode_select_option_array, opaque_placeholder, Arr([]))
+    return _typed_static_binding(
+        value,
+        path,
+        _decode_select_option_array,
+        opaque_placeholder,
+        Arr([]),
+        typed_default=True,
+        carry_unreadable=True,
+    )
 
 
 def _decode_select_option_groups(value: object, path: str) -> Value:
@@ -1680,7 +1705,7 @@ def _normalise_binding_obj(
     obj: dict,
     path: str,
     *,
-    on_default: Callable[[object, str], Value] | None = None,
+    on_default: Callable[[object, str], Value | None] | None = None,
 ) -> Value:
     """Normalise a non-``Static`` binding case to its 0.2.0 canonical shape.
 

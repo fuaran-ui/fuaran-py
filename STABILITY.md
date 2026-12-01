@@ -15,6 +15,20 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (wire readers) — a readable options default takes the typed encoding (Phase 2925)
+
+Section 5 says the typed encoding of a slot applies at its bindings' `defaultValue`, not only at `Static.value`. The
+options, suggestion and source slots (`Choice`, `SegmentedChoice` and `Combobox` `options`, `Tokens` `suggestions`, on
+a form field and on a filter chip, and `Select` `source`) now read the `defaultValue` of a `State`, `Filter` or
+`Selection` binding, and of one wrapped in `Bound`, through the option-list reader, as `Static.value` already was: a
+bare-string row is written as the option object (`"x"` as `{"label":"x","value":"x"}`), a `Literal` label as the bare
+string, and the legacy `"<opaque>"` spelling as its one-row placeholder. A default the reader cannot read (a number, a
+string, a row with a non-string label) is still carried as the document wrote it (Phase 2911).
+
+**Stored identity.** A stored tree or op holding, in a readable options default, a bare-string row, a `Literal` label
+envelope or the `"<opaque>"` spelling re-encodes to different bytes here, so its content hash and its op-stream chain
+move. A tree with none is byte-unchanged.
+
 ### behavioural (wire readers) — a carried default holds no `null`, and a kept member under an auto-binding is written (Phase 2911)
 
 Section 5 (ruled 2026-11-30) makes a `defaultValue` a slot cannot read a value, written back as the document carried

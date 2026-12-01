@@ -273,3 +273,48 @@ def test_the_validator_warns_a_ruled_positions_member(fixture: str, path: tuple[
     node = _node(_canonical(_placing(_fixture(fixture), path, 1)), fixture)
     member = "$" + "".join(f"[{s}]" if isinstance(s, int) else f".{s}" for s in path) + f".{_PROBE}"
     assert [(n, p) for n, p, _ in _kept_findings(node)] == [(node.id, member)]
+
+
+def _choice(binding: str) -> str:
+    return (
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"c","kind":{"$type":"Choice","options":'
+        + binding
+        + '},"label":"C"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}'
+    )
+
+
+def _state(default: str) -> str:
+    return _choice('{"$type":"State","defaultValue":' + default + ',"key":"opts"}')
+
+
+@pytest.mark.parametrize(
+    ("given", "canonical"),
+    [
+        (_state('[{"label":"A","value":"a"},"x"]'), _state('[{"label":"A","value":"a"},{"label":"x","value":"x"}]')),
+        (_state('[{"label":{"$type":"Literal","text":"A"},"value":"a"}]'), _state('[{"label":"A","value":"a"}]')),
+        (
+            _choice('{"$type":"Filter","defaultValue":["x"],"name":"opts"}'),
+            _choice('{"$type":"Filter","defaultValue":[{"label":"x","value":"x"}],"name":"opts"}'),
+        ),
+        (
+            _choice('{"$type":"Selection","defaultValue":["x"],"field":"f","nodeId":"g"}'),
+            _choice('{"$type":"Selection","defaultValue":[{"label":"x","value":"x"}],"field":"f","nodeId":"g"}'),
+        ),
+        (
+            _choice('{"$type":"Bound","binding":{"$type":"State","defaultValue":["x"],"key":"opts"}}'),
+            _state('[{"label":"x","value":"x"}]'),
+        ),
+        # Unreadable: carried as written (Phase 2911), a member holding a null pruned.
+        (_state("5"), _state("5")),
+        (_state('"x"'), _state('"x"')),
+        (_state('[{"label":1,"value":"a","zz":{"q":null}},"x"]'), _state('[{"label":1,"value":"a"},"x"]')),
+        # Still holding a null element once read or carried: no default.
+        (_state('[{"label":"A","value":"a"},"x",null]'), _choice('{"$type":"State","key":"opts"}')),
+        (_choice('{"$type":"Filter","defaultValue":null,"name":"opts"}'), _choice('{"$type":"Filter","name":"opts"}')),
+    ],
+)
+def test_a_readable_rows_default_takes_the_typed_encoding(given: str, canonical: str) -> None:
+    """A readable options default takes the typed encoding, as ``Static.value`` does (WIRE_FORMAT §5 and §3.6,
+    Phase 2925): a bare-string row is the option object and a ``Literal`` label the bare string, under ``State``,
+    ``Filter`` and ``Selection`` and through a ``Bound`` wrapper. One the row parser cannot read is still carried."""
+    assert encode_node(_node(given, given)) == canonical

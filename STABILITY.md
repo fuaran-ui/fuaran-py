@@ -15,6 +15,16 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### conformance (bundled corpus and schema) — a pair value missing an end (Phase 2928)
+
+No reader, type or signature moves. The bundled corpus snapshot gains three reject vectors
+(`reject-2928-datetimerange-value-empty`, `reject-2928-datetimerange-value-one-end`,
+`reject-2928-range-value-one-end`): a `DateTimeRange` or `Range` `value` written as an object with no `$type` and
+without both ends, which this host already refused `MISSING_FIELD` at `….value.$type`. The bundled `schema.json`
+moved with it: `Range.value` and `DateTimeRange.value` were match-anything and are now the bare pair with both ends,
+its two-element array, or a binding at the pair type (`Binding_RangePair`, `Binding_DateTimeRangePair`). The capability
+manifest's `corpusAuthority` names the corpus commit the snapshot was read from.
+
 ### behavioural (wire readers) — a readable options default takes the typed encoding (Phase 2925)
 
 Section 5 says the typed encoding of a slot applies at its bindings' `defaultValue`, not only at `Static.value`. The

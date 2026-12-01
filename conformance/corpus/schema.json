@@ -445,6 +445,772 @@
         }
       ]
     },
+    "Binding_DateTimeRangePair": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Static"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DateTimeRangePair"
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "$type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Query"
+            },
+            "dependsOn": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Filter"
+            },
+            "defaultValue": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DateTimeRangePair"
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Selection"
+            },
+            "defaultValue": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DateTimeRangePair"
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "field": {
+              "type": "string"
+            },
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "nodeId"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "State"
+            },
+            "defaultValue": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DateTimeRangePair"
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Computed"
+            },
+            "fn": {
+              "const": "<closure>"
+            }
+          },
+          "required": [
+            "$type",
+            "fn"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Now"
+            },
+            "grain": {
+              "$ref": "#/$defs/TimeGrain"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "I18n"
+            },
+            "args": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/Binding_json"
+              }
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Local"
+            },
+            "codec": {
+              "$ref": "#/$defs/Format"
+            },
+            "commitTo": {
+              "type": "string"
+            },
+            "flushOn": {
+              "$ref": "#/$defs/LocalFlushTrigger"
+            },
+            "format": {
+              "const": "<closure>"
+            },
+            "initialFrom": {
+              "$ref": "#/$defs/Binding_DateTimeRangePair"
+            },
+            "onCommit": {
+              "const": "<closure>"
+            },
+            "parse": {
+              "const": "<closure>"
+            }
+          },
+          "required": [
+            "$type",
+            "flushOn",
+            "format",
+            "initialFrom",
+            "parse"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Format"
+            },
+            "format": {
+              "$ref": "#/$defs/Format"
+            },
+            "locale": {
+              "$ref": "#/$defs/LocaleSource"
+            },
+            "source": {
+              "$ref": "#/$defs/Binding_float"
+            }
+          },
+          "required": [
+            "$type",
+            "format",
+            "locale",
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Transform"
+            },
+            "params": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "$ref": "#/$defs/Binding_json"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "name"
+                ]
+              }
+            },
+            "pipeline": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TransformStep"
+              }
+            },
+            "source": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "$type",
+            "pipeline",
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Expr"
+            },
+            "expr": {
+              "type": "object"
+            },
+            "params": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "$ref": "#/$defs/Binding_json"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "name"
+                ]
+              }
+            }
+          },
+          "required": [
+            "$type",
+            "expr"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Invoke"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "addr": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "addr",
+                  "value"
+                ]
+              }
+            },
+            "capabilityId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "args",
+            "capabilityId"
+          ]
+        }
+      ]
+    },
+    "Binding_RangePair": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Static"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RangePair"
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "enum": [
+                          "NaN",
+                          "Infinity",
+                          "-Infinity"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "$type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Query"
+            },
+            "dependsOn": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Filter"
+            },
+            "defaultValue": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RangePair"
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "enum": [
+                          "NaN",
+                          "Infinity",
+                          "-Infinity"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Selection"
+            },
+            "defaultValue": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RangePair"
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "enum": [
+                          "NaN",
+                          "Infinity",
+                          "-Infinity"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "field": {
+              "type": "string"
+            },
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "nodeId"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "State"
+            },
+            "defaultValue": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RangePair"
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "enum": [
+                          "NaN",
+                          "Infinity",
+                          "-Infinity"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Computed"
+            },
+            "fn": {
+              "const": "<closure>"
+            }
+          },
+          "required": [
+            "$type",
+            "fn"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Now"
+            },
+            "grain": {
+              "$ref": "#/$defs/TimeGrain"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "I18n"
+            },
+            "args": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/Binding_json"
+              }
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Local"
+            },
+            "codec": {
+              "$ref": "#/$defs/Format"
+            },
+            "commitTo": {
+              "type": "string"
+            },
+            "flushOn": {
+              "$ref": "#/$defs/LocalFlushTrigger"
+            },
+            "format": {
+              "const": "<closure>"
+            },
+            "initialFrom": {
+              "$ref": "#/$defs/Binding_RangePair"
+            },
+            "onCommit": {
+              "const": "<closure>"
+            },
+            "parse": {
+              "const": "<closure>"
+            }
+          },
+          "required": [
+            "$type",
+            "flushOn",
+            "format",
+            "initialFrom",
+            "parse"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Format"
+            },
+            "format": {
+              "$ref": "#/$defs/Format"
+            },
+            "locale": {
+              "$ref": "#/$defs/LocaleSource"
+            },
+            "source": {
+              "$ref": "#/$defs/Binding_float"
+            }
+          },
+          "required": [
+            "$type",
+            "format",
+            "locale",
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Transform"
+            },
+            "params": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "$ref": "#/$defs/Binding_json"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "name"
+                ]
+              }
+            },
+            "pipeline": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TransformStep"
+              }
+            },
+            "source": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "$type",
+            "pipeline",
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Expr"
+            },
+            "expr": {
+              "type": "object"
+            },
+            "params": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "$ref": "#/$defs/Binding_json"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "name"
+                ]
+              }
+            }
+          },
+          "required": [
+            "$type",
+            "expr"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Invoke"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "addr": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "addr",
+                  "value"
+                ]
+              }
+            },
+            "capabilityId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "args",
+            "capabilityId"
+          ]
+        }
+      ]
+    },
     "Binding_bool": {
       "oneOf": [
         {
@@ -6293,6 +7059,58 @@
         }
       ]
     },
+    "DateTimeRangePair": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "RangePair": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "NaN",
+                "Infinity",
+                "-Infinity"
+              ]
+            }
+          ]
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "NaN",
+                "Infinity",
+                "-Infinity"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "max",
+        "min"
+      ]
+    },
     "FormFieldKind": {
       "oneOf": [
         {
@@ -6338,7 +7156,44 @@
             "onChange": {
               "const": "<closure>"
             },
-            "value": true,
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RangePair",
+                  "allOf": [
+                    {
+                      "not": {
+                        "required": [
+                          "$type"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "enum": [
+                          "NaN",
+                          "Infinity",
+                          "-Infinity"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "$ref": "#/$defs/Binding_RangePair"
+                }
+              ]
+            },
             "min": {
               "anyOf": [
                 {
@@ -6595,7 +7450,33 @@
             "onChange": {
               "const": "<closure>"
             },
-            "value": true,
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DateTimeRangePair",
+                  "allOf": [
+                    {
+                      "not": {
+                        "required": [
+                          "$type"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "$ref": "#/$defs/Binding_DateTimeRangePair"
+                }
+              ]
+            },
             "variant": {
               "$ref": "#/$defs/DateTimeVariant"
             },

@@ -136,6 +136,22 @@ def _keeping_record(record: str, *extra: str) -> Callable[[_D], _D]:
     return wrap
 
 
+def _carried_default(raw: object) -> Value | None:
+    """A binding's ``defaultValue`` carried structurally, as the document wrote it, with §15.8 rule 3 applied
+    inside it (WIRE_FORMAT §5, ruled 2026-11-30; Phase 2911): a member, at any depth, that is or holds a ``null``
+    is not written, and a default still holding a ``null`` (an array element) is no default (``None``)."""
+
+    def prune(value: object) -> object:
+        if isinstance(value, dict):
+            return {k: v for k, v in value.items() if not holds_null(v)}
+        if isinstance(value, list):
+            return [prune(v) for v in value]
+        return value
+
+    pruned = prune(raw)
+    return None if holds_null(pruned) else from_json(pruned)
+
+
 def _structural(value: object, t: _g.T, path: str | None = None) -> Value:
     """A value carried structurally at a position of IDL type ``t`` (§15.8, D45).
 
@@ -1681,7 +1697,7 @@ def _normalise_binding_obj(
     ``on_default`` decodes the ``defaultValue`` payload of the value-carrying arms
     with a slot's typed parser instead of the structural :func:`from_json` — see
     :func:`_typed_static_binding`'s ``typed_default``."""
-    decode_default = on_default if on_default is not None else (lambda raw, _p: from_json(raw))
+    decode_default = on_default if on_default is not None else (lambda raw, _p: _carried_default(raw))
     tag = obj.get("$type")
     if not isinstance(tag, str):
         return from_json(obj)
@@ -1708,7 +1724,9 @@ def _normalise_binding_obj(
         node_id = _expect_string(_require(obj, "nodeId", path), f"{path}.nodeId")
         fields = {}
         if "defaultValue" in obj:
-            fields["defaultValue"] = decode_default(obj["defaultValue"], f"{path}.defaultValue")
+            default = decode_default(obj["defaultValue"], f"{path}.defaultValue")
+            if default is not None:
+                fields["defaultValue"] = default
         if "field" in obj:
             fields["field"] = _expect_string(obj["field"], f"{path}.field")
         fields["nodeId"] = node_id
@@ -1719,7 +1737,9 @@ def _normalise_binding_obj(
         default_raw, default_present = _alias_get(obj, "defaultValue", ("initialValue", "default"))
         # Phase 677 — an explicit null default is absence, same as omitting it.
         if default_present and default_raw is not None:
-            fields["defaultValue"] = decode_default(default_raw, f"{path}.defaultValue")
+            default = decode_default(default_raw, f"{path}.defaultValue")
+            if default is not None:
+                fields["defaultValue"] = default
         fields["key"] = key
         return Obj("State", _keep_undeclared(obj, fields, _case_members("Binding", "State", "initialValue", "default")))
     if tag == "Now":
@@ -1741,6 +1761,14 @@ def _normalise_binding_obj(
         return _decode_transform_binding(obj, path)
     if tag == "Expr":
         return _decode_expr_binding(obj, path)
+    if tag == "Filter" and "defaultValue" in obj:
+        # Phase 2911 — the Filter's default is carried as State's and Selection's are.
+        out = cast(Obj, _structural(obj, _BINDING))
+        out.fields.pop("defaultValue", None)
+        default = decode_default(obj["defaultValue"], f"{path}.defaultValue")
+        if default is not None:
+            out.fields["defaultValue"] = default
+        return out
     return _structural(obj, _BINDING)
 
 
@@ -3996,8 +4024,9 @@ def _is_auto_value(decoded: Value, auto: tuple[str, str] | None, placeholders: t
     context, name = auto
     if context == "filter":
         return decoded == Obj("Filter", {"name": name})
-    # form field: State(field id, typed placeholder)
-    if decoded.tag != "State" or decoded.fields.get("key") != name:
+    # form field: State(field id, typed placeholder), and nothing else: a kept member under it is written,
+    # with the object (§15.8 rule 5; Phase 2911, ruled 2026-11-30)
+    if decoded.tag != "State" or decoded.fields.get("key") != name or set(decoded.fields) != {"defaultValue", "key"}:
         return False
     if "defaultValue" not in decoded.fields:
         return False
@@ -4006,25 +4035,6 @@ def _is_auto_value(decoded: Value, auto: tuple[str, str] | None, placeholders: t
 
 _RANGE_PAIR_MEMBERS = _record_members("RangePair")
 _DATE_TIME_RANGE_PAIR_MEMBERS = _record_members("DateTimeRangePair")
-
-
-def _bound_pair(value: object, declared: frozenset[str]) -> object:
-    """A bound ``Range`` / ``DateTimeRange`` value, with an undeclared member of its default pair that holds a
-    ``null`` dropped (§15.8 rule 3; ruled 2026-11-29: the value is a kept position bare or bound).
-
-    The default pair is otherwise carried structurally, as every binding's ``defaultValue`` is, so its other
-    undeclared members are kept as they are. A pair whose declared members are absent passes through as it is.
-    """
-    if not isinstance(value, dict):
-        return value
-    if value.get("$type") == "Bound":
-        return {**value, "binding": _bound_pair(value.get("binding"), declared)}
-    out = dict(value)
-    for key in ("defaultValue", "initialValue", "default"):
-        pair = value.get(key)
-        if isinstance(pair, dict) and "$type" not in pair:
-            out[key] = {k: v for k, v in pair.items() if k in declared or not holds_null(v)}
-    return out
 
 
 def _decode_range_pair_value(value: object, path: str) -> Value:
@@ -4047,7 +4057,7 @@ def _decode_range_pair_value(value: object, path: str) -> Value:
             "min": _decode_number(raw["min"], f"{path}.min"),
         }
         return Obj(None, _keep_undeclared(raw, pair, _RANGE_PAIR_MEMBERS))
-    return _decode_binding(_bound_pair(value, _RANGE_PAIR_MEMBERS), path)
+    return _decode_binding(value, path)
 
 
 def _ordered_date_pair(lo: str, hi: str, path: str) -> Value:
@@ -4093,7 +4103,7 @@ def _decode_date_range_pair_value(value: object, path: str) -> Value:
             path,
         )
         return Obj(None, _keep_undeclared(raw, dict(cast(Obj, pair).fields), _DATE_TIME_RANGE_PAIR_MEMBERS))
-    return _decode_binding(_bound_pair(value, _DATE_TIME_RANGE_PAIR_MEMBERS), path)
+    return _decode_binding(value, path)
 
 
 #: Phase 1811 — the §16 lenient `$type` aliases of the two temporal form-field kinds.

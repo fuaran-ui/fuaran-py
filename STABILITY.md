@@ -15,6 +15,22 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (wire readers) — a carried default holds no `null`, and a kept member under an auto-binding is written (Phase 2911)
+
+Section 5 (ruled 2026-11-30) makes a `defaultValue` a slot cannot read a value, written back as the document carried
+it. This host already carried every binding's default structurally, so that is unchanged; what changes is section
+15.8's rule 3 inside a carried default, on `State`, `Selection` and `Filter` alike: a member, at any depth, that is or
+holds a `null` is no longer written (it was written as `{}` or kept as `[null]`), and a default still holding a `null`
+array element is not written at all, so the binding declares no default. A row of a `State`-carried options, source,
+suggestion or marker default loses its member holding a `null` the same way. And a form field's `value` that is its
+auto-binding (`{"$type":"State","defaultValue":<placeholder>,"key":<id>}`) is written, with the object, when it holds
+a kept member (section 15.8 rule 5), where the whole `value` was dropped. The helper that dropped a null-holding member
+of a bound range pair alone is gone: the rule now covers every carried default.
+
+**Stored identity.** A stored tree or op whose carried default holds a `null`, or that holds a kept member under a form
+field's auto-binding, re-encodes to different bytes here, so its content hash and its op-stream chain move. A tree
+with neither is byte-unchanged.
+
 ### additive (wire readers and authors) — `FormFieldKind.Curve`, a curve input whose value is the knots an interpolation reads (Phase 2755)
 
 The codec reads and writes the `Curve` form field (section 3.6.39): `x` and `y`, the declared scales, are required and

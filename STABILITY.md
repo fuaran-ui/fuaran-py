@@ -25,6 +25,15 @@ holding such a character no longer matches. The bundled corpus snapshot gains th
 (WIRE_FORMAT 25.7), which `tests/test_custom_placeholder_corpus.py` certifies, and the capability manifest declares
 it covered.
 
+### conformance (bundled corpus) — the unreadable-default rule holds inside an op payload (Phase 2926)
+
+No reader, type or signature moves: this host already carried an unreadable default and a kept member under an
+auto-binding inside an op payload, and applied them as the rules say. The bundled corpus snapshot names the corpus
+commit that adds the `kept-member` family's eight op vectors (`kept-op-*-auto-binding*`, `unreadable-default-op-*`)
+and nine apply vectors (`*-carries-an-unreadable-default*`, `editnode-writes-a-kept-member-under-*`), which this
+host's suite runs from the corpus; no bundled family moves. The capability manifest's `corpusAuthority` names the
+same commit.
+
 ### conformance (bundled corpus and schema) — a pair value missing an end (Phase 2928)
 
 No reader, type or signature moves. The bundled corpus snapshot gains three reject vectors

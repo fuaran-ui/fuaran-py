@@ -15,6 +15,16 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (server-rendered HTML) — the Custom placeholder's class fragment is sanitised (Phase 2917)
+
+The identity-only placeholder for a `Custom` node with no registered renderer builds its per-component class with
+`sanitise_class_fragment`, as the node wrapper's kind class already did: every character outside `[a-zA-Z0-9_-]`
+becomes `-`. It carried the raw ids before, so an id holding a space added a class to the element. The
+`data-fuaran-custom-*` attributes and the text keep the raw ids. A stylesheet that matched the raw-id class of an id
+holding such a character no longer matches. The bundled corpus snapshot gains the `custom-placeholder/` family
+(WIRE_FORMAT 25.7), which `tests/test_custom_placeholder_corpus.py` certifies, and the capability manifest declares
+it covered.
+
 ### conformance (bundled corpus and schema) — a pair value missing an end (Phase 2928)
 
 No reader, type or signature moves. The bundled corpus snapshot gains three reject vectors

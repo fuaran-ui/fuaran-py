@@ -223,6 +223,9 @@ _FILES = (
 #
 # Phase 2381 - ``validate`` joins on the same footing: ``tests/test_validate_corpus.py`` certifies the
 # pre-emit validator's findings against it and does not skip without it.
+#
+# Phase 2917 - ``custom-placeholder`` joins on the same footing:
+# ``tests/test_custom_placeholder_corpus.py`` certifies the Custom placeholder against it.
 _DIRS = (
     "nodes",
     "ops",
@@ -236,6 +239,7 @@ _DIRS = (
     "laws",
     "row-encode",
     "validate",
+    "custom-placeholder",
 )
 
 _SHA_RE = re.compile(r"^[0-9a-f]{40}$")

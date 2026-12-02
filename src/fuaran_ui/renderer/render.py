@@ -85,6 +85,7 @@ from .seeds import with_state_seeds
 from .theme import (
     grid_row_interactive_class,
     node_class_name,
+    sanitise_class_fragment,
     text_direction_attrs,
     trend_sentiment,
 )
@@ -2717,12 +2718,19 @@ class Renderer:
         return ""
 
     def _custom(self, node: Node, fields: dict[str, Value]) -> str:
+        # The identity-only placeholder (WIRE_FORMAT 25.7): the class fragment is
+        # sanitised as the kind class's is; the data attributes and the text keep
+        # the raw ids. Pinned by the corpus's custom-placeholder family.
         module_id = str(fields.get("moduleId", ""))
         component_id = str(fields.get("componentId", ""))
         return text_element(
             "div",
             [
-                ("class", f"fuaran-kind-custom-placeholder fuaran-custom-{module_id}-{component_id}"),
+                (
+                    "class",
+                    "fuaran-kind-custom-placeholder fuaran-custom-"
+                    f"{sanitise_class_fragment(module_id)}-{sanitise_class_fragment(component_id)}",
+                ),
                 ("data-fuaran-custom-module", module_id),
                 ("data-fuaran-custom-component", component_id),
             ],

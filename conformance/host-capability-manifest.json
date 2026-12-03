@@ -2,7 +2,7 @@
   "$manifest": "fuaran.host-capability/1",
   "host": "fuaran-py",
   "hostVersion": "0.12.0",
-  "corpusAuthority": "56c2d171c89b714a547d55737fb3ed1da467822c",
+  "corpusAuthority": "18ba28d202422be36dbd9aea722d777d5697affe",
   "generator": "fuaran_ui.conformance.host_capability",
   "families": {
     "kinds": {
@@ -54,6 +54,7 @@
   "corpusFamilies": {
     "apply/duplicateIdsApply": "covered",
     "apply/limitsApply": "covered",
+    "apply/replaceBindingValueApply": "covered",
     "apply/skeletonApply": {
       "pending": "the apply engine's suite does not yet run the skeleton-apply vectors"
     },

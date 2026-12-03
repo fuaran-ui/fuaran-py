@@ -1,8 +1,10 @@
 """Phase 1925 — UpdateProp writes through the decoder's own field rules.
 
 Certifies this host against the shared ``apply/update-prop-apply.json`` family,
-and (Phase 2942) against ``apply/slot-reach-apply.json``, the slots
-``ReplaceBinding`` reaches, which shares its vector shape:
+(Phase 2942) against ``apply/slot-reach-apply.json``, the slots
+``ReplaceBinding`` reaches, and (Phase 2943) against
+``apply/replace-binding-value-apply.json``, a ``Static`` value the slot cannot
+read refused, which share its vector shape:
 each vector's tree and op are decoded by this host's own decoders and applied.
 A ``reject`` vector requires the named refusal code (``LimitExceeded`` for a
 WIRE_FORMAT 21 bound, ``KindMismatch`` for a value the slot cannot hold); an
@@ -24,7 +26,7 @@ from fuaran_ui.ops.apply import ApplyErr, Ok
 from fuaran_ui.schema.encode import encode_node
 
 APPLY_CORPUS_ROOT = CORPUS_ROOT / "apply"
-_FAMILY_IDS = ("updatePropApply", "slotReachApply")
+_FAMILY_IDS = ("updatePropApply", "slotReachApply", "replaceBindingValueApply")
 
 
 def _family(family_id: str) -> tuple[dict, list[dict]]:

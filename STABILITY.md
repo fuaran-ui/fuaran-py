@@ -15,6 +15,17 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (op appliers) — `ReplaceBinding` reaches every binding-typed field (Phase 2942)
+
+No reader, type or signature moves. A kind's `ReplaceBinding` slots are exactly its binding-typed fields, named by the
+PascalCase field name (WIRE_FORMAT 3.4, ruled 2026-12-03). `apply` gains 14 slots it refused with `SlotNotFound`:
+`DataGrid.RowTotal`, `Embed.Src`, `Image.Src`, `Link.Href`, `Media.Src`, `Modal.Open`, `Toast.Open`, `Select.Values`,
+`Select.Source`, `Select.Value`, `Switch.On`, `Disclosure.Open`, `Tabs.ActiveIndex` and `Tabs.ActiveTag`. Any other
+name is still refused, the retired `Source` on `Metric` and `LabelValueRow` included. `Switch.On` over a switch spelled
+with `stateKey` writes `on` and removes `stateKey`. `UpdateProp` is unchanged. The bundled corpus snapshot gains the
+`apply/slot-reach-apply.json` family (`slotReachApply`), which `tests/test_update_prop_apply.py` certifies, and the
+capability manifest declares it covered.
+
 ### behavioural (server-rendered HTML) — the Custom placeholder's class fragment is sanitised (Phase 2917)
 
 The identity-only placeholder for a `Custom` node with no registered renderer builds its per-component class with

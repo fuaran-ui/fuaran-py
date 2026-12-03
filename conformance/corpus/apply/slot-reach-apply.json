@@ -1,0 +1,227 @@
+{
+  "family": "slotReachApply",
+  "description": "ReplaceBinding reaches every binding-typed field of a kind, and nothing else (WIRE_FORMAT section 3.4): the op's `slot` names the field in its PascalCase form, and a name that is not a binding-typed field of the target's kind is refused with SlotNotFound. AUTHORED from the specification (ruled 2026-12-03, Phase 2942), not emitted by a host: one vector per slot the five codec hosts disagreed on, the retired `Source` name refused on both kinds that carried it, and a Switch spelled with `stateKey`. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. `expected.verdict` is `reject` or `accept`. A `reject` vector requires apply to refuse with `expected.code`; an `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
+  "vectors": [
+    {
+      "id": "slot-reach-datagrid-rowtotal",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at DataGrid.RowTotal, a binding-typed field of the kind, so a slot (section 3.4). DataGrid.rowTotal is a Binding<int>, optional; the grid carries none, so the op installs it. The op writes the binding at `rowTotal` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"grid\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"grid.rowTotal\"},\"slot\":\"RowTotal\",\"target\":\"grid\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"grid\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"rowKeyField\":\"line\",\"rowTotal\":{\"$type\":\"State\",\"key\":\"grid.rowTotal\"},\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-embed-src",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Embed.Src, a binding-typed field of the kind, so a slot (section 3.4). Embed.src is a Binding<str>, required. The op writes the binding at `src` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"embed\",\"kind\":{\"$type\":\"Embed\",\"src\":{\"$type\":\"Static\",\"value\":\"https://player.example/embed/harbour\"},\"title\":\"Harbour restoration\"}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"embed.src\"},\"slot\":\"Src\",\"target\":\"embed\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"embed\",\"kind\":{\"$type\":\"Embed\",\"src\":{\"$type\":\"State\",\"key\":\"embed.src\"},\"title\":\"Harbour restoration\"}}"
+      }
+    },
+    {
+      "id": "slot-reach-image-src",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Image.Src, a binding-typed field of the kind, so a slot (section 3.4). Image.src is a Binding<str>, required. The op writes the binding at `src` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"image\",\"kind\":{\"$type\":\"Image\",\"alt\":\"User avatar\",\"src\":{\"$type\":\"Static\",\"value\":\"/avatar.png\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"image.src\"},\"slot\":\"Src\",\"target\":\"image\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"image\",\"kind\":{\"$type\":\"Image\",\"alt\":\"User avatar\",\"src\":{\"$type\":\"State\",\"key\":\"image.src\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-link-href",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Link.Href, a binding-typed field of the kind, so a slot (section 3.4). Link.href is a Binding<str>, required. The op writes the binding at `href` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"link\",\"kind\":{\"$type\":\"Link\",\"href\":{\"$type\":\"Static\",\"value\":\"/about\"},\"label\":\"About us\"}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"link.href\"},\"slot\":\"Href\",\"target\":\"link\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"link\",\"kind\":{\"$type\":\"Link\",\"href\":{\"$type\":\"State\",\"key\":\"link.href\"},\"label\":\"About us\"}}"
+      }
+    },
+    {
+      "id": "slot-reach-media-src",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Media.Src, a binding-typed field of the kind, so a slot (section 3.4). Media.src is a Binding<str>, required. The op writes the binding at `src` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"media\",\"kind\":{\"$type\":\"Media\",\"kind\":{\"$type\":\"Video\"},\"label\":\"Studio walkthrough\",\"src\":{\"$type\":\"Static\",\"value\":\"/walkthrough.mp4\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"media.src\"},\"slot\":\"Src\",\"target\":\"media\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"media\",\"kind\":{\"$type\":\"Media\",\"kind\":{\"$type\":\"Video\"},\"label\":\"Studio walkthrough\",\"src\":{\"$type\":\"State\",\"key\":\"media.src\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-modal-open",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Modal.Open, a binding-typed field of the kind, so a slot (section 3.4). Modal.open is a Binding<bool>, required. The op writes the binding at `open` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"modal\",\"kind\":{\"$type\":\"Modal\",\"children\":[{\"id\":\"modal-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"heading\":\"Confirm\",\"open\":{\"$type\":\"State\",\"defaultValue\":false,\"key\":\"modalOpen\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"modal.open\"},\"slot\":\"Open\",\"target\":\"modal\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"modal\",\"kind\":{\"$type\":\"Modal\",\"children\":[{\"id\":\"modal-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"heading\":\"Confirm\",\"open\":{\"$type\":\"State\",\"key\":\"modal.open\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-toast-open",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Toast.Open, a binding-typed field of the kind, so a slot (section 3.4). Toast.open is a Binding<bool>, required. The op writes the binding at `open` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"toast\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"toast.open\"},\"slot\":\"Open\",\"target\":\"toast\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"toast\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"State\",\"key\":\"toast.open\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-select-values",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Select.Values, a binding-typed field of the kind, so a slot (section 3.4). Select.values is a Binding<list<str>>, optional: the multi-select's selected values. The op writes the binding at `values` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"tags\",\"kind\":{\"$type\":\"Select\",\"label\":\"Tags\",\"multiple\":true,\"source\":{\"$type\":\"State\",\"key\":\"tagOptions\"},\"values\":{\"$type\":\"State\",\"key\":\"tags\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"select.values\"},\"slot\":\"Values\",\"target\":\"tags\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"tags\",\"kind\":{\"$type\":\"Select\",\"label\":\"Tags\",\"multiple\":true,\"source\":{\"$type\":\"State\",\"key\":\"tagOptions\"},\"values\":{\"$type\":\"State\",\"key\":\"select.values\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-switch-on",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Switch.On, a binding-typed field of the kind, so a slot (section 3.4). Switch.on is a Binding<str>, optional (exactly one of on and stateKey). The binding is a Selection, whose one encoding is `on` on every host; a State selector with no default is written in the compact stateKey spelling. The op writes the binding at `on` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"ward\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"ward-critical\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Escalate admissions.\"}},\"match\":\"critical\"}],\"default\":{\"id\":\"ward-steady\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Occupancy within normal range.\"}},\"on\":{\"$type\":\"Selection\",\"field\":\"status\",\"nodeId\":\"ward-grid\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Selection\",\"field\":\"band\",\"nodeId\":\"ward-grid\"},\"slot\":\"On\",\"target\":\"ward\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"ward\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"ward-critical\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Escalate admissions.\"}},\"match\":\"critical\"}],\"default\":{\"id\":\"ward-steady\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Occupancy within normal range.\"}},\"on\":{\"$type\":\"Selection\",\"field\":\"band\",\"nodeId\":\"ward-grid\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-disclosure-open",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Disclosure.Open, a binding-typed field of the kind, so a slot (section 3.4). Disclosure.open is a Binding<bool>, required. The op writes the binding at `open` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"more\",\"kind\":{\"$type\":\"Disclosure\",\"children\":[{\"id\":\"more-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"defaultOpen\":true,\"heading\":\"Additional entitlements\",\"open\":{\"$type\":\"Static\",\"value\":false}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"disclosure.open\"},\"slot\":\"Open\",\"target\":\"more\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"more\",\"kind\":{\"$type\":\"Disclosure\",\"children\":[{\"id\":\"more-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"defaultOpen\":true,\"heading\":\"Additional entitlements\",\"open\":{\"$type\":\"State\",\"key\":\"disclosure.open\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-select-source",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Select.Source, a binding-typed field of the kind, so a slot (section 3.4). Select.source is a Binding<list<SelectOption>>, required. The op writes the binding at `source` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"region\",\"kind\":{\"$type\":\"Select\",\"label\":\"Region\",\"source\":{\"$type\":\"State\",\"key\":\"regionOptions\"},\"value\":{\"$type\":\"State\",\"key\":\"region\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"select.source\"},\"slot\":\"Source\",\"target\":\"region\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"region\",\"kind\":{\"$type\":\"Select\",\"label\":\"Region\",\"source\":{\"$type\":\"State\",\"key\":\"select.source\"},\"value\":{\"$type\":\"State\",\"key\":\"region\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-select-value",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Select.Value, a binding-typed field of the kind, so a slot (section 3.4). Select.value is a Binding<str>, optional: the single-select's selected value. The op writes the binding at `value` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"region\",\"kind\":{\"$type\":\"Select\",\"label\":\"Region\",\"source\":{\"$type\":\"State\",\"key\":\"regionOptions\"},\"value\":{\"$type\":\"State\",\"key\":\"region\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"select.value\"},\"slot\":\"Value\",\"target\":\"region\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"region\",\"kind\":{\"$type\":\"Select\",\"label\":\"Region\",\"source\":{\"$type\":\"State\",\"key\":\"regionOptions\"},\"value\":{\"$type\":\"State\",\"key\":\"select.value\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-tabs-activeindex",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Tabs.ActiveIndex, a binding-typed field of the kind, so a slot (section 3.4). Tabs.activeIndex is a Binding<int>, omitted at its default. The op writes the binding at `activeIndex` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"panes\",\"kind\":{\"$type\":\"Tabs\",\"activeIndex\":{\"$type\":\"State\",\"defaultValue\":0,\"key\":\"activePane\"},\"children\":[{\"id\":\"pane-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}]}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"tabs.activeIndex\"},\"slot\":\"ActiveIndex\",\"target\":\"panes\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"panes\",\"kind\":{\"$type\":\"Tabs\",\"activeIndex\":{\"$type\":\"State\",\"key\":\"tabs.activeIndex\"},\"children\":[{\"id\":\"pane-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}]}}"
+      }
+    },
+    {
+      "id": "slot-reach-tabs-activetag",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Tabs.ActiveTag, a binding-typed field of the kind, so a slot (section 3.4). Tabs.activeTag is a Binding<str>, optional; the tabs carry none, so the op installs it. The op writes the binding at `activeTag` and changes nothing else.",
+      "input": {
+        "tree": "{\"id\":\"panes\",\"kind\":{\"$type\":\"Tabs\",\"activeIndex\":{\"$type\":\"State\",\"defaultValue\":0,\"key\":\"activePane\"},\"children\":[{\"id\":\"pane-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}]}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"tabs.activeTag\"},\"slot\":\"ActiveTag\",\"target\":\"panes\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"panes\",\"kind\":{\"$type\":\"Tabs\",\"activeIndex\":{\"$type\":\"State\",\"defaultValue\":0,\"key\":\"activePane\"},\"activeTag\":{\"$type\":\"State\",\"key\":\"tabs.activeTag\"},\"children\":[{\"id\":\"pane-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}]}}"
+      }
+    },
+    {
+      "id": "slot-reach-switch-on-over-statekey",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Switch.On over a switch spelled with the compact `stateKey`. `stateKey` is the compact spelling of the same selector, so the op replaces it: the binding is written at `on` and `stateKey` is removed, leaving exactly one of the two (section 3.2).",
+      "input": {
+        "tree": "{\"id\":\"view-switch\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"view-details\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Details view\"}},\"match\":\"details\"},{\"child\":{\"id\":\"view-summary\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Summary view\"}},\"match\":\"summary\"}],\"default\":{\"id\":\"view-default\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"No view selected\"}},\"stateKey\":\"view\"}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Selection\",\"field\":\"view\",\"nodeId\":\"views-grid\"},\"slot\":\"On\",\"target\":\"view-switch\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"view-switch\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"view-details\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Details view\"}},\"match\":\"details\"},{\"child\":{\"id\":\"view-summary\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Summary view\"}},\"match\":\"summary\"}],\"default\":{\"id\":\"view-default\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"No view selected\"}},\"on\":{\"$type\":\"Selection\",\"field\":\"view\",\"nodeId\":\"views-grid\"}}}"
+      }
+    },
+    {
+      "id": "slot-reach-metric-retired-source",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Metric.Source. The member was renamed `value` in 0.2.0 and the old name is not accepted (a clean break), so `Source` names no binding-typed field of the kind and the op is refused with SlotNotFound; the slot is `Value`.",
+      "input": {
+        "tree": "{\"id\":\"temp\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Temperature\",\"value\":{\"$type\":\"Static\",\"value\":4}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"reading\"},\"slot\":\"Source\",\"target\":\"temp\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "SlotNotFound"
+      }
+    },
+    {
+      "id": "slot-reach-labelvaluerow-retired-source",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at LabelValueRow.Source. The member was renamed `value` in 0.2.0 and the old name is not accepted (a clean break), so `Source` names no binding-typed field of the kind and the op is refused with SlotNotFound; the slot is `Value`.",
+      "input": {
+        "tree": "{\"id\":\"total\",\"kind\":{\"$type\":\"LabelValueRow\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"reading\"},\"slot\":\"Source\",\"target\":\"total\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "SlotNotFound"
+      }
+    }
+  ]
+}

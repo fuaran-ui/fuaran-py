@@ -25,6 +25,18 @@ holding such a character no longer matches. The bundled corpus snapshot gains th
 (WIRE_FORMAT 25.7), which `tests/test_custom_placeholder_corpus.py` certifies, and the capability manifest declares
 it covered.
 
+### behavioural (op encoder) — a ReplaceBinding's Static value holds no `null` (Phase 2944)
+
+No reader, type or signature moves. Section 5 (*Inside an op*, ruled 2026-12-02) writes a `ReplaceBinding`'s `Static`
+object or array value as carried, with rule 4 inside it. `encode_op` already wrote every non-null shape as carried; it
+now also drops a member that holds a `null` below the top level (`{"b":{"c":null}}` loses `b`), and a value still
+holding a `null` array element (`[1,null]`, at any depth) is not written at all, so the binding is written
+`{"$type":"Static"}`. Alone or inside a `Batch`. A stored op holding such a value re-encodes to different bytes, so its
+op-stream chain moves; every other op is byte-unchanged. The bundled corpus snapshot names the corpus commit that adds
+the `kept-member` family's `static-value-op-*` op vectors, which this host's suite runs from the corpus (three of them
+were red before the change); no bundled family moves. The capability manifest's `corpusAuthority` names the same
+commit.
+
 ### conformance (bundled corpus) — a Switch.on State keeps its carried default (Phase 2946)
 
 No reader, type or signature moves: this host already wrote a `Switch` whose `on` is a `State` with a number,

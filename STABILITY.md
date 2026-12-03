@@ -15,6 +15,22 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (renderer) — an unreadable scalar default seeds nothing and resolves to nothing (Phase 2945)
+
+No type, member or signature moves, and no byte this host writes changes. A `State` default the slot cannot read
+declares nothing (WIRE_FORMAT §5, *An unreadable `defaultValue` is a VALUE*, rule 2; §24.9; ruled 2026-12-02 and
+2026-12-03). `collect_state_seeds` / `with_state_seeds` now type the walk by the generated field rows
+(`schema/generated.py`) and, at every `Binding` of string, boolean, integer or float, read the default as that scalar:
+a JSON string; a JSON boolean; any number or one of the three sentinel strings; a finite integral number in the signed
+32-bit range (each after unwrapping a `Static` envelope). Before, such a default seeded its key whatever its type (a
+number where a string is typed, a string where a boolean is, an object or array at any scalar slot, `2.5` at an integer
+slot); now it seeds nothing and does not win its key, so a readable declaration after it is the first. Where no row
+types a value (a `json` position, a member no row declares) the walk stays structural. The control's own reader follows
+the same rule: `resolve_scalar_text`, `resolve_scalar_number` and `resolve_scalar_bool` resolve an unwritten binding's
+unreadable declared default to nothing (`resolve_scalar_text` used to print it). `Binding.Format.source` is covered.
+The corpus `default-resolution/` family pins the seeding half and `tests/test_default_resolution_corpus.py` certifies
+it; the capability manifest declares it covered.
+
 ### behavioural (op appliers) — `ReplaceBinding` reaches every binding-typed field (Phase 2942)
 
 No reader, type or signature moves. A kind's `ReplaceBinding` slots are exactly its binding-typed fields, named by the

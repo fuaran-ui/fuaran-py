@@ -371,6 +371,65 @@ def resolve_binding(binding: Value, sources: BindingSourcesLike | None = None) -
     return None
 
 
+_SCALAR_SLOTS = frozenset({"str", "bool", "int", "float"})
+_FLOAT_SENTINELS = frozenset({"NaN", "Infinity", "-Infinity"})
+
+
+def _read_default(slot: str, value: object) -> tuple[bool, object]:
+    """Read a declared default as the scalar ``slot`` types it (Phase 2945).
+
+    ``(True, value)`` where the slot can read it, ``(False, None)`` where it
+    cannot: WIRE_FORMAT §5, *An unreadable* ``defaultValue`` *is a VALUE*, rule 2
+    — it resolves to nothing, as an absent default does. The readers are the
+    reference host's: a JSON string; a JSON boolean; any JSON number or one of
+    §7's three sentinel strings; a finite integral number inside the signed
+    32-bit range. Each first unwraps a ``Static`` envelope (§3.6). A slot that is
+    not a scalar (``json``, a list, a record) reads its default as carried.
+    """
+    if slot not in _SCALAR_SLOTS:
+        return True, value
+    if isinstance(value, Obj) and value.tag == "Static" and "value" in value.fields:
+        value = value.fields["value"]
+    if slot == "str":
+        readable = isinstance(value, str)
+    elif slot == "bool":
+        readable = isinstance(value, bool)
+    elif slot == "float":
+        readable = (isinstance(value, (int, float)) and not isinstance(value, bool)) or (
+            isinstance(value, str) and value in _FLOAT_SENTINELS
+        )
+    else:
+        readable = (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            and value == math.floor(value)
+            and -2147483648 <= value <= 2147483647
+        )
+    return (True, value) if readable else (False, None)
+
+
+def _resolve_at(binding: Value, sources: BindingSourcesLike | None, slot: str) -> object | None:
+    """:func:`resolve_binding` at a typed scalar slot (Phase 2945).
+
+    An unwritten ``State`` / ``Filter`` / ``Selection`` resolves to its declared
+    default only where the slot can read it (:func:`_read_default`); one it cannot
+    read resolves to nothing for the reader that declares it (ruled 2026-12-03).
+    A written value is the host's and resolves as :func:`resolve_binding` says.
+    """
+    if isinstance(binding, Obj) and binding.tag in ("State", "Filter", "Selection"):
+        if "defaultValue" in binding.fields:
+            key = binding.fields.get("key")
+            if key is None:
+                key = binding.fields.get("name")
+            if key is None:
+                key = binding.fields.get("nodeId")
+            if not (isinstance(key, str) and key in as_sources(sources).values):
+                readable, value = _read_default(slot, binding.fields["defaultValue"])
+                return value if readable else None
+    return resolve_binding(binding, sources)
+
+
 def resolve_display_string(binding: Value, sources: BindingSourcesLike | None = None) -> str | None:
     """Resolve a binding in a DISPLAY (scalar) slot to its display-string form, or ``None``.
 
@@ -571,7 +630,7 @@ def resolve_scalar_text(binding: Value, sources: BindingSourcesLike | None = Non
         assert isinstance(binding, Obj)
         tag, value = _scalar_cell(binding, sources)
         return _cell_value_to_text(value) if tag == "resolved" else None
-    resolved = resolve_binding(binding, sources)
+    resolved = _resolve_at(binding, sources, "str")
     return str(resolved) if resolved is not None else None
 
 
@@ -588,7 +647,7 @@ def resolve_scalar_number(binding: Value, sources: BindingSourcesLike | None = N
         assert isinstance(binding, Obj)
         tag, value = _scalar_cell(binding, sources)
         return _cell_value_to_float(value) if tag == "resolved" else None
-    resolved = resolve_binding(binding, sources)
+    resolved = _resolve_at(binding, sources, "float")
     if isinstance(resolved, bool):
         return None
     if isinstance(resolved, (int, float)):
@@ -619,7 +678,7 @@ def resolve_scalar_bool(binding: Value, sources: BindingSourcesLike | None = Non
         assert isinstance(binding, Obj)
         tag, value = _scalar_cell(binding, sources)
         return value if tag == "resolved" and isinstance(value, bool) else None
-    resolved = resolve_binding(binding, sources)
+    resolved = _resolve_at(binding, sources, "bool")
     return resolved if isinstance(resolved, bool) else None
 
 

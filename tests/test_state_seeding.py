@@ -21,14 +21,21 @@ implementation from an absent one.
 from __future__ import annotations
 
 import json
+from typing import cast
 
 import pytest
 
 from _corpus import CORPUS_ROOT, corpus_required
 from fuaran_ui import decode_node
-from fuaran_ui.model import Arr, Node, Obj
+from fuaran_ui.canonical import encode_value
+from fuaran_ui.model import Arr, Node, Obj, Value
 from fuaran_ui.renderer import collect_state_seeds, render_html, with_state_seeds
-from fuaran_ui.renderer.bindings import BindingSources
+from fuaran_ui.renderer.bindings import (
+    BindingSources,
+    resolve_scalar_bool,
+    resolve_scalar_number,
+    resolve_scalar_text,
+)
 
 SEEDED_PAIR = "shared-source-seeded-pair"
 _BADGE_OPEN = 'class="fuaran-badge fuaran-badge-info">'
@@ -218,3 +225,660 @@ def test_rule5_a_host_reserved_key_is_never_seeded() -> None:
     # above is measuring the prefix rather than a broken walk.
     _, present = seed_of(metric("m", "users", '"defaultValue":7,'), "users")
     assert present, "the control declaration did not seed — rule 5's evidence is vacuous"
+
+
+# ── Phase 2945: an unreadable scalar default seeds nothing (§5 rule 2, §24.9) ──
+#
+# One row per typed scalar ``Binding`` position the premise probe measured: a
+# document whose one ``State`` default is the placeholder ``"@D@"``, the defaults
+# the slot reads (each seeds ``k`` with itself), and the defaults it cannot read
+# (each seeds nothing). The answers are the reference host's, measured on all five
+# codec hosts. A TEST table: the seeding walk never consults a slot list, it is
+# typed by the generated field rows.
+_SCALAR_POSITIONS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "Checkbox.chip-state",
+        '{"id":"t","kind":{"$type":"Filters","items":[{"kind":{"$type":"Checkbox","value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"L","name":"n"}]}}',
+        ("true",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "Checkbox",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Checkbox","value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ("true",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "Color.chip-state",
+        '{"id":"t","kind":{"$type":"Filters","items":[{"kind":{"$type":"Color","value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"L","name":"n"}]}}',
+        ('"#a0b0c0"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Color",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Color","value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        (
+            '"#a0b0c0"',
+            '"red"',
+        ),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "DateTime.chip-state",
+        '{"id":"t","kind":{"$type":"Filters","items":[{"kind":{"$type":"DateTime","value":{"$type":"State","defaultValue":"@D@","key":"k"},"variant":"Date"},"label":"L","name":"n"}]}}',
+        ('"#a0b0c0"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "DateTime",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"DateTime","value":{"$type":"State","defaultValue":"@D@","key":"k"},"variant":"Date"},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        (
+            '"#a0b0c0"',
+            '"zzz"',
+        ),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Switch.on",
+        '{"id":"w","kind":{"$type":"Switch","cases":[{"child":{"id":"a","kind":{"$type":"Markdown","text":"A"}},"match":"a"}],"default":{"id":"b","kind":{"$type":"Markdown","text":"B"}},"on":{"$type":"State","defaultValue":"@D@","key":"k"}}}',
+        ('"a"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Text.chip-state",
+        '{"id":"t","kind":{"$type":"Filters","items":[{"kind":{"$type":"Text","value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"L","name":"n"}]}}',
+        ('"#a0b0c0"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Text",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Text","value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ('"#a0b0c0"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "TextArea.chip-state",
+        '{"id":"t","kind":{"$type":"Filters","items":[{"kind":{"$type":"TextArea","rows":3,"value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"L","name":"n"}]}}',
+        ('"#a0b0c0"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "TextArea",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"TextArea","rows":3,"value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ('"#a0b0c0"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Toggle.chip-state",
+        '{"id":"t","kind":{"$type":"Filters","items":[{"kind":{"$type":"Toggle","value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"L","name":"n"}]}}',
+        ("true",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "Toggle",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Toggle","value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ("true",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "Button.disabled",
+        '{"id":"s","kind":{"$type":"Button","disabled":{"$type":"State","defaultValue":"@D@","key":"k"},"label":"B","onClick":{"$type":"Chain","ops":[]}}}',
+        ("true",),
+        (
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "Disclosure.open",
+        '{"id":"s","kind":{"$type":"Disclosure","children":[{"id":"m","kind":{"$type":"Markdown","text":"A"}}],"defaultOpen":false,"heading":"H","open":{"$type":"State","defaultValue":"@D@","key":"k"}}}',
+        ("true",),
+        (
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "Image.src",
+        '{"id":"s","kind":{"$type":"Image","alt":"A","src":{"$type":"State","defaultValue":"@D@","key":"k"}}}',
+        ('"a"',),
+        (
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Link.href",
+        '{"id":"s","kind":{"$type":"Link","href":{"$type":"State","defaultValue":"@D@","key":"k"},"label":"L"}}',
+        ('"a"',),
+        (
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Metric.value",
+        '{"id":"s","kind":{"$type":"Metric","label":"L","value":{"$type":"State","defaultValue":"@D@","key":"k"}}}',
+        ("2",),
+        (
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "Modal.open",
+        '{"id":"s","kind":{"$type":"Modal","children":[{"id":"m","kind":{"$type":"Markdown","text":"A"}}],"open":{"$type":"State","defaultValue":"@D@","key":"k"}}}',
+        ("true",),
+        (
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "Progress.fraction",
+        '{"id":"s","kind":{"$type":"Progress","fraction":{"$type":"State","defaultValue":"@D@","key":"k"}}}',
+        ("2",),
+        (
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "RangedNumber",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"RangedNumber","max":12,"min":1,"step":1,"value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ("2",),
+        (
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "Rating",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Rating","max":5,"value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ("2",),
+        (
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "SegmentedChoice",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"SegmentedChoice","options":{"$type":"Static","value":[{"label":"A","value":"a"}]},"value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ('"a"',),
+        (
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Select.value",
+        '{"id":"s","kind":{"$type":"Select","label":"L","source":{"$type":"Static","value":[{"label":"A","value":"a"}]},"value":{"$type":"State","defaultValue":"@D@","key":"k"}}}',
+        ('"a"',),
+        (
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Stepper.activeStep",
+        '{"id":"s","kind":{"$type":"Stepper","activeStep":{"$type":"State","defaultValue":"@D@","key":"k"},"children":[{"id":"m","kind":{"$type":"Markdown","text":"A"}}]}}',
+        ("1",),
+        (
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "Tabs.activeIndex",
+        '{"id":"s","kind":{"$type":"Tabs","activeIndex":{"$type":"State","defaultValue":"@D@","key":"k"},"children":[{"id":"m","kind":{"$type":"Markdown","text":"A"}}]}}',
+        (
+            "1",
+            "2147483647",
+            "-1",
+        ),
+        (
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+            "2.5",
+            "2147483648",
+            "3000000000",
+            "1e+20",
+            "-3000000000",
+        ),
+    ),
+    (
+        "Tabs.activeTag",
+        '{"id":"s","kind":{"$type":"Tabs","activeTag":{"$type":"State","defaultValue":"@D@","key":"k"},"children":[{"id":"m","kind":{"$type":"Markdown","text":"A"}}]}}',
+        ('"a"',),
+        (
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Toast.open",
+        '{"id":"s","kind":{"$type":"Toast","message":"M","open":{"$type":"State","defaultValue":"@D@","key":"k"}}}',
+        ("true",),
+        (
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "Metric.Format",
+        '{"id":"s","kind":{"$type":"Metric","label":"L","value":{"$type":"Format","format":{"$type":"Number","decimals":0},"locale":{"$type":"Ambient"},"source":{"$type":"State","defaultValue":"@D@","key":"k"}}}}',
+        (
+            "5",
+            "2",
+        ),
+        (
+            "[1]",
+            '"a"',
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "Number",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Number","value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        (
+            "-2.5",
+            "2",
+        ),
+        (
+            '"2"',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "Select.disabled",
+        '{"id":"s","kind":{"$type":"Select","disabled":{"$type":"State","defaultValue":"@D@","key":"k"},"label":"L","source":{"$type":"Static","value":[{"label":"A","value":"a"}]},"value":{"$type":"Static","value":"a"}}}',
+        ("true",),
+        (
+            '{"a":1}',
+            '"yes"',
+        ),
+    ),
+    (
+        "SwitchCase.when",
+        '{"id":"w","kind":{"$type":"Switch","cases":[{"child":{"id":"m","kind":{"$type":"Markdown","text":"A"}},"when":{"$type":"State","defaultValue":"@D@","key":"k"}}],"default":{"id":"m","kind":{"$type":"Markdown","text":"A"}},"stateKey":"s"}}',
+        ("true",),
+        (
+            '{"a":1}',
+            '"yes"',
+        ),
+    ),
+    (
+        "Text.BoundWrap",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Text","value":{"$type":"Bound","binding":{"$type":"State","defaultValue":"@D@","key":"k"}}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ('"a"',),
+        (
+            "[1]",
+            "5",
+        ),
+    ),
+    (
+        "Text.Local",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Text","value":{"$type":"Local","flushOn":{"$type":"OnBlur"},"format":"<closure>","initialFrom":{"$type":"State","defaultValue":"@D@","key":"k"},"parse":"<closure>"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ('"a"',),
+        (
+            "[1]",
+            "5",
+        ),
+    ),
+    (
+        "Text.alias-initialValue",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Text","value":{"$type":"State","initialValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ('"a"',),
+        (
+            "[1]",
+            "5",
+        ),
+    ),
+    (
+        "TextSource.Bound",
+        '{"id":"s","kind":{"$type":"Button","label":{"$type":"Bound","binding":{"$type":"State","defaultValue":"@D@","key":"k"}},"onClick":{"$type":"Chain","ops":[]}}}',
+        ('"a"',),
+        (
+            "[1]",
+            "5",
+        ),
+    ),
+    (
+        "a11y.hidden",
+        '{"accessibility":{"hidden":{"$type":"State","defaultValue":"@D@","key":"k"}},"id":"s","kind":{"$type":"Markdown","text":"A"}}',
+        ("true",),
+        (
+            '{"a":1}',
+            '"yes"',
+        ),
+    ),
+    (
+        "a11y.label",
+        '{"accessibility":{"label":{"$type":"State","defaultValue":"@D@","key":"k"}},"id":"s","kind":{"$type":"Markdown","text":"A"}}',
+        ('"a"',),
+        (
+            "[1]",
+            "5",
+        ),
+    ),
+    (
+        "DataGrid.rowTotal",
+        '{"id":"s","kind":{"$type":"DataGrid","columns":[],"rowTotal":{"$type":"State","defaultValue":"@D@","key":"k"},"source":{"$type":"Static","value":[]}}}',
+        ("1",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "2.5",
+            '"x"',
+        ),
+    ),
+    (
+        "DrawStyle.fill",
+        '{"id":"s","kind":{"$type":"Drawing","shapes":[{"$type":"Rectangle","height":4,"style":{"fill":{"$type":"State","defaultValue":"@D@","key":"k"}},"width":8,"x":1,"y":1}],"style":{},"viewBox":{"height":100,"minX":0,"minY":0,"width":100}}}',
+        ('"a"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "DrawStyle.opacity",
+        '{"id":"s","kind":{"$type":"Drawing","shapes":[],"style":{"opacity":{"$type":"State","defaultValue":"@D@","key":"k"}},"viewBox":{"height":100,"minX":0,"minY":0,"width":100}}}',
+        ("2",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "Embed.src",
+        '{"id":"s","kind":{"$type":"Embed","src":{"$type":"State","defaultValue":"@D@","key":"k"},"title":"T"}}',
+        ('"a"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "FileUpload.disabled",
+        '{"id":"s","kind":{"$type":"FileUpload","accept":[".csv"],"disabled":{"$type":"State","defaultValue":"@D@","key":"k"},"label":"U"}}',
+        ("true",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "Form.disabled",
+        '{"id":"t","kind":{"$type":"Form","disabled":{"$type":"State","defaultValue":"@D@","key":"k"},"fields":[{"id":"f","kind":{"$type":"Text"},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ("true",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "LabelValueRow.value",
+        '{"id":"s","kind":{"$type":"LabelValueRow","label":"L","value":{"$type":"State","defaultValue":"@D@","key":"k"}}}',
+        ("2",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "Media.src",
+        '{"id":"s","kind":{"$type":"Media","kind":{"$type":"Video"},"label":"L","src":{"$type":"State","defaultValue":"@D@","key":"k"}}}',
+        ('"a"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Metric.trend",
+        '{"id":"s","kind":{"$type":"Metric","label":"L","trend":{"$type":"State","defaultValue":"@D@","key":"k"},"value":{"$type":"Static","value":1}}}',
+        ("2",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "MetricComparison.value",
+        '{"id":"s","kind":{"$type":"Metric","comparisons":[{"label":"vs","value":{"$type":"State","defaultValue":"@D@","key":"k"}}],"label":"L","value":{"$type":"Static","value":1}}}',
+        ("2",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "true",
+            '"x"',
+        ),
+    ),
+    (
+        "Node.visible",
+        '{"id":"s","kind":{"$type":"Markdown","text":"A"},"visible":{"$type":"State","defaultValue":"@D@","key":"k"}}',
+        ("true",),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "1",
+            '"yes"',
+        ),
+    ),
+    (
+        "SrcSetEntry.src",
+        '{"id":"s","kind":{"$type":"Image","alt":"A","src":{"$type":"Static","value":"/a.jpg"},"srcSet":[{"src":{"$type":"State","defaultValue":"@D@","key":"k"},"width":800}]}}',
+        ('"a"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "TrackEntry.src",
+        '{"id":"s","kind":{"$type":"Media","kind":{"$type":"Video"},"label":"L","src":{"$type":"Static","value":"/v.mp4"},"tracks":[{"kind":"Captions","label":"E","src":{"$type":"State","defaultValue":"@D@","key":"k"},"srcLang":"en"}]}}',
+        ('"a"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Video.poster",
+        '{"id":"s","kind":{"$type":"Media","kind":{"$type":"Video","poster":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"L","src":{"$type":"Static","value":"/v.mp4"}}}',
+        ('"a"',),
+        (
+            "[1,2]",
+            '{"b":1,"a":"x"}',
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Choice",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Choice","options":["a","b"],"value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ('"#a0b0c0"',),
+        (
+            "5",
+            "true",
+        ),
+    ),
+    (
+        "Combobox",
+        '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Combobox","options":["a","b"],"value":{"$type":"State","defaultValue":"@D@","key":"k"}},"label":"F"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}',
+        ('"#a0b0c0"',),
+        (
+            "5",
+            "true",
+        ),
+    ),
+)
+
+
+def _at(template: str, default: str) -> Node:
+    return decode(template.replace('"@D@"', default, 1))
+
+
+@pytest.mark.parametrize(
+    ("position", "template", "seeds", "nothing"), _SCALAR_POSITIONS, ids=[p[0] for p in _SCALAR_POSITIONS]
+)
+def test_an_unreadable_default_seeds_nothing(
+    position: str, template: str, seeds: tuple[str, ...], nothing: tuple[str, ...]
+) -> None:
+    for default in nothing:
+        assert collect_state_seeds(_at(template, default)) == {}, f"{position}: {default} seeded"
+
+
+@pytest.mark.parametrize(
+    ("position", "template", "seeds", "nothing"), _SCALAR_POSITIONS, ids=[p[0] for p in _SCALAR_POSITIONS]
+)
+def test_a_readable_default_seeds_itself(
+    position: str, template: str, seeds: tuple[str, ...], nothing: tuple[str, ...]
+) -> None:
+    for default in seeds:
+        got = collect_state_seeds(_at(template, default))
+        assert list(got) == ["k"], f"{position}: {default} seeded {got}"
+        assert encode_value(cast(Value, got["k"])) == default
+
+
+def test_an_unreadable_declaration_does_not_win_its_key() -> None:
+    """An unreadable default is no declaration, so a readable one after it is the first (§24.4 rule 4)."""
+    doc = (
+        '{"id":"t","kind":{"$type":"Form","fields":['
+        '{"id":"a","kind":{"$type":"Checkbox","value":{"$type":"State","defaultValue":"yes","key":"k"}},"label":"A"},'
+        '{"id":"b","kind":{"$type":"Text","value":{"$type":"State","defaultValue":"hello","key":"k"}},"label":"B"}],'
+        '"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}'
+    )
+    assert collect_state_seeds(decode(doc)) == {"k": "hello"}
+
+
+def test_an_unreadable_default_resolves_to_nothing_for_its_reader() -> None:
+    """The control's own reader (ruled 2026-12-03, point 4); a written value still wins."""
+
+    def state(default: object) -> Obj:
+        return Obj("State", {"key": "k", "defaultValue": cast(Value, default)})
+
+    assert resolve_scalar_text(state(5)) is None
+    assert resolve_scalar_text(state(Obj(None, {"a": 1}))) is None
+    assert resolve_scalar_text(state("a")) == "a"
+    assert resolve_scalar_number(state("2")) is None
+    assert resolve_scalar_number(state(True)) is None
+    assert resolve_scalar_number(state(2.5)) == 2.5
+    assert resolve_scalar_bool(state("yes")) is None
+    assert resolve_scalar_bool(state(True)) is True
+    assert resolve_scalar_text(state(5), BindingSources(values={"k": "w"})) == "w"
+
+
+def test_a_switch_does_not_select_on_its_unreadable_default() -> None:
+    doc = (
+        '{"id":"w","kind":{"$type":"Switch","cases":[{"child":{"id":"a","kind":{"$type":"Markdown","text":"FIVE"}},'
+        '"match":"5"}],"default":{"id":"b","kind":{"$type":"Markdown","text":"OTHER"}},'
+        '"on":{"$type":"State","defaultValue":5,"key":"k"}}}'
+    )
+    html = render_html(decode(doc))
+    assert "FIVE" not in html and "OTHER" in html

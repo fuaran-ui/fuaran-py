@@ -91,9 +91,20 @@ KIND_CLASS: dict[str, str] = {
 _CLASS_FRAGMENT = re.compile(r"[^a-zA-Z0-9_-]")
 
 
+def _class_fragment_dashes(match: re.Match[str]) -> str:
+    """One ``-`` per UTF-16 code unit: a code point above U+FFFF is two."""
+    return "--" if ord(match.group()) > 0xFFFF else "-"
+
+
 def sanitise_class_fragment(raw: str) -> str:
-    """Replace any char outside ``[a-zA-Z0-9_-]`` with ``-`` (mirrors Theme)."""
-    return _CLASS_FRAGMENT.sub("-", raw)
+    """The class-fragment rule (WIRE_FORMAT 25.7), mirroring Theme.
+
+    Every UTF-16 code unit outside ``[a-zA-Z0-9_-]`` becomes ``-``, one for
+    one, so a character above U+FFFF (a surrogate pair) becomes ``--``. Case
+    and ``_`` are kept and a run is not collapsed. The one copy, shared by the
+    kind class and the Custom placeholder.
+    """
+    return _CLASS_FRAGMENT.sub(_class_fragment_dashes, raw)
 
 
 def _box_kind_class(kind: Obj) -> str:

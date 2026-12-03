@@ -15,6 +15,16 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (server-rendered HTML) — a character above U+FFFF is two `-` in a class fragment (Phase 2947)
+
+A patch to rendered output; no reader, type or signature moves. `sanitise_class_fragment` replaces one `-` per UTF-16
+code unit, as WIRE_FORMAT 25.7 now rules, so a character above U+FFFF (a surrogate pair) becomes `--` where it was
+`-`: a `Custom` node whose `moduleId` is `Launch🚀pad` gets the class fragment `Launch--pad`. The one sanitiser builds
+both the node wrapper's kind class (`fuaran-kind-custom fuaran-custom-<m>-<c>`) and the placeholder's class, so both
+move; ids within the Basic Multilingual Plane are unchanged. A stylesheet that matched the single-dash spelling no
+longer matches. The bundled corpus snapshot gains the `custom-placeholder/` family's `astral` vector, which
+`tests/test_custom_placeholder_corpus.py` certifies.
+
 ### behavioural (op appliers) — `ReplaceBinding` reaches every binding-typed field (Phase 2942)
 
 No reader, type or signature moves. A kind's `ReplaceBinding` slots are exactly its binding-typed fields, named by the

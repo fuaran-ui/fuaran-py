@@ -2,7 +2,7 @@
   "$manifest": "fuaran.host-capability/1",
   "host": "fuaran-py",
   "hostVersion": "0.12.0",
-  "corpusAuthority": "7eb6c1891574934a109c2f83d86b2e644895110d",
+  "corpusAuthority": "5014e362945c57ebe855d61cf36000bb1230358a",
   "generator": "fuaran_ui.conformance.host_capability",
   "families": {
     "kinds": {
@@ -54,6 +54,7 @@
   "corpusFamilies": {
     "apply/duplicateIdsApply": "covered",
     "apply/limitsApply": "covered",
+    "apply/replaceBindingValueApply": "covered",
     "apply/skeletonApply": {
       "pending": "the apply engine's suite does not yet run the skeleton-apply vectors"
     },
@@ -75,6 +76,7 @@
     "decode-policy": {
       "notApplicable": "this host's decoder offers no §23 kind admission policy"
     },
+    "default-resolution": "covered",
     "design-seam-reject": {
       "notApplicable": "this host ships no design-provider seam: its records are read by a design-tool integration, and this host carries none"
     },

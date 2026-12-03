@@ -349,6 +349,7 @@ CORPUS_FAMILIES: Mapping[str, str | Mapping[str, str]] = {
     "apply/duplicateIdsApply": "covered",
     "apply/limitsApply": "covered",
     "apply/styleNormaliseApply": "covered",
+    "apply/replaceBindingValueApply": "covered",
     "apply/slotReachApply": "covered",
     "apply/updatePropApply": "covered",
     "apply/skeletonApply": {"pending": "the apply engine's suite does not yet run the skeleton-apply vectors"},
@@ -383,6 +384,8 @@ CORPUS_FAMILIES: Mapping[str, str | Mapping[str, str]] = {
             "a viewport or writes a window descriptor"
         )
     },
+    # tests/test_default_resolution_corpus.py — every vector, through the renderer's seeding pass (Phase 2945).
+    "default-resolution": "covered",
     "design-seam-reject": {"notApplicable": _NO_DESIGN_SEAM},
     "design-seam-round-trip": {"notApplicable": _NO_DESIGN_SEAM},
     "devtools-relay": {"notApplicable": "this host ships no devtools relay endpoint"},

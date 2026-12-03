@@ -1,0 +1,175 @@
+{
+  "family": "replaceBindingValueApply",
+  "description": "ReplaceBinding with a Static value of the wrong type for the slot is refused with KindMismatch (WIRE_FORMAT section 3.4's apply-time mapping, the value read by the slot's own decode rule as section 5 says for an op; idl.json: the binding's value type is checked against the slot when the op is applied). One vector per slot type: a boolean, a float, an integer and a string slot, the rows slot, and the float-list, option-list, marker-list and string-list slots, plus a pair-shaped object and an object at Metric.Value. Two accepting vectors tell a wrongly-typed VALUE apart from an unreadable DEFAULT, which is carried (Phase 2926). AUTHORED from the specification (Phase 2943), not emitted by a host. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. A `reject` vector requires apply to refuse with `expected.code`; an `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
+  "vectors": [
+    {
+      "id": "replace-binding-value-bool-slot-string",
+      "case": "ReplaceBinding",
+      "description": "A Static string at Disclosure.Open, a Binding<bool>. The slot's decode rule reads a JSON boolean and refuses a string, so applying the op refuses it with KindMismatch and the tree is unchanged.",
+      "input": {
+        "tree": "{\"id\":\"panel\",\"kind\":{\"$type\":\"Disclosure\",\"children\":[{\"id\":\"note\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"defaultOpen\":true,\"heading\":\"Details\",\"open\":{\"$type\":\"Static\",\"value\":false}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":\"yes\"},\"slot\":\"Open\",\"target\":\"panel\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-bool-slot-pair",
+      "case": "ReplaceBinding",
+      "description": "A Static from/to pair object at Button.Disabled, a Binding<bool>. No binding-typed field holds a pair, and the bool slot reads no object, so the op is refused with KindMismatch.",
+      "input": {
+        "tree": "{\"id\":\"go\",\"kind\":{\"$type\":\"Button\",\"label\":\"Go\",\"onClick\":{\"$type\":\"Dispatch\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":{\"from\":\"a\",\"to\":\"b\"}},\"slot\":\"Disabled\",\"target\":\"go\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-float-slot-string",
+      "case": "ReplaceBinding",
+      "description": "A Static string at Metric.Value, a Binding<float>. The float slot reads a JSON number or one of the three non-finite sentinels, never another string (reject-binding-float-string), so the op is refused with KindMismatch rather than the string being written or coerced to a number.",
+      "input": {
+        "tree": "{\"id\":\"temp\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Temperature\",\"value\":{\"$type\":\"Static\",\"value\":4}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":\"42\"},\"slot\":\"Value\",\"target\":\"temp\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-float-slot-object",
+      "case": "ReplaceBinding",
+      "description": "A Static object at Metric.Value, a Binding<float>. The op carries the object faithfully (section 5, Phase 2944), but the slot cannot read it, so applying the op refuses it with KindMismatch.",
+      "input": {
+        "tree": "{\"id\":\"temp\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Temperature\",\"value\":{\"$type\":\"Static\",\"value\":4}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":{\"a\":1}},\"slot\":\"Value\",\"target\":\"temp\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-int-slot-fraction",
+      "case": "ReplaceBinding",
+      "description": "A Static 2.5 at Stepper.ActiveStep, a Binding<int>. The integer rule (section 7.1) refuses a fractional number rather than truncating it, so the op is refused with KindMismatch.",
+      "input": {
+        "tree": "{\"id\":\"steps\",\"kind\":{\"$type\":\"Stepper\",\"activeStep\":{\"$type\":\"Static\",\"value\":1},\"children\":[{\"id\":\"s1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"One\"}},{\"id\":\"s2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Two\"}}]}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":2.5},\"slot\":\"ActiveStep\",\"target\":\"steps\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-string-slot-number",
+      "case": "ReplaceBinding",
+      "description": "A Static number at Link.Href, a Binding<string>. The string slot reads a JSON string only, so the op is refused with KindMismatch rather than the number being written or replaced by an empty string.",
+      "input": {
+        "tree": "{\"id\":\"about\",\"kind\":{\"$type\":\"Link\",\"href\":{\"$type\":\"Static\",\"value\":\"/about\"},\"label\":\"About us\"}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":42},\"slot\":\"Href\",\"target\":\"about\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-rows-slot-string",
+      "case": "ReplaceBinding",
+      "description": "A Static string at DataGrid.Source, the rows slot. A row feed is an array of row objects, so the op is refused with KindMismatch.",
+      "input": {
+        "tree": "{\"id\":\"grid\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":\"x\"},\"slot\":\"Source\",\"target\":\"grid\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-float-list-slot-strings",
+      "case": "ReplaceBinding",
+      "description": "A Static array of strings at Sparkline.Source, a Binding<list<float>>. Each element must be a number or a non-finite sentinel, so the op is refused with KindMismatch.",
+      "input": {
+        "tree": "{\"id\":\"spark\",\"kind\":{\"$type\":\"Sparkline\",\"source\":{\"$type\":\"Static\",\"value\":[1,2,3]}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":[\"a\",\"b\"]},\"slot\":\"Source\",\"target\":\"spark\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-option-slot-number",
+      "case": "ReplaceBinding",
+      "description": "A Static number at Select.Source, whose rows are label/value option pairs. The slot reads an array of options, so the op is refused with KindMismatch.",
+      "input": {
+        "tree": "{\"id\":\"region\",\"kind\":{\"$type\":\"Select\",\"label\":\"Region\",\"source\":{\"$type\":\"State\",\"key\":\"regionOptions\"},\"value\":{\"$type\":\"State\",\"key\":\"region\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":42},\"slot\":\"Source\",\"target\":\"region\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-marker-slot-strings",
+      "case": "ReplaceBinding",
+      "description": "A Static array of strings at Map.Source, a Binding<list<MapMarker>>. A marker is an object with a label, a latitude and a longitude, so the op is refused with KindMismatch.",
+      "input": {
+        "tree": "{\"id\":\"map\",\"kind\":{\"$type\":\"Map\",\"centreLatitude\":51.5,\"centreLongitude\":-0.12,\"source\":{\"$type\":\"Static\",\"value\":[{\"label\":\"London\",\"latitude\":51.5,\"longitude\":-0.12}]},\"zoom\":6}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":[\"a\"]},\"slot\":\"Source\",\"target\":\"map\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-string-list-slot-numbers",
+      "case": "ReplaceBinding",
+      "description": "A Static array of numbers at Select.Values, a Binding<list<string>>. Each element must be a string, so the op is refused with KindMismatch.",
+      "input": {
+        "tree": "{\"id\":\"region\",\"kind\":{\"$type\":\"Select\",\"label\":\"Region\",\"source\":{\"$type\":\"State\",\"key\":\"regionOptions\"},\"value\":{\"$type\":\"State\",\"key\":\"region\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":[1,2]},\"slot\":\"Values\",\"target\":\"region\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
+      "id": "replace-binding-value-default-is-carried-not-refused",
+      "case": "ReplaceBinding",
+      "description": "Told apart from the Static case above: the same string as a State DEFAULT at Disclosure.Open. An unreadable default is a value the op carries, not a wrongly-typed value (section 5, Inside an op, Phase 2926), so the op applies and the default is written as carried.",
+      "input": {
+        "tree": "{\"id\":\"panel\",\"kind\":{\"$type\":\"Disclosure\",\"children\":[{\"id\":\"note\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"defaultOpen\":true,\"heading\":\"Details\",\"open\":{\"$type\":\"Static\",\"value\":false}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"defaultValue\":\"yes\",\"key\":\"panel.open\"},\"slot\":\"Open\",\"target\":\"panel\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"panel\",\"kind\":{\"$type\":\"Disclosure\",\"children\":[{\"id\":\"note\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"defaultOpen\":true,\"heading\":\"Details\",\"open\":{\"$type\":\"State\",\"defaultValue\":\"yes\",\"key\":\"panel.open\"}}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-object-default-is-carried-not-refused",
+      "case": "ReplaceBinding",
+      "description": "Told apart from the Static object case above: the same object as a State DEFAULT at Metric.Value applies, the default carried structurally.",
+      "input": {
+        "tree": "{\"id\":\"temp\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Temperature\",\"value\":{\"$type\":\"Static\",\"value\":4}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"defaultValue\":{\"a\":1},\"key\":\"temp.value\"},\"slot\":\"Value\",\"target\":\"temp\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"temp\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Temperature\",\"value\":{\"$type\":\"State\",\"defaultValue\":{\"a\":1},\"key\":\"temp.value\"}}}"
+      }
+    }
+  ]
+}

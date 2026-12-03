@@ -773,6 +773,27 @@ def _replace_binding(slot: str, binding: Value, kind: Obj) -> Obj | None:
     return Obj(kind.tag, fields)
 
 
+def _static_unreadable(binding: Value, kind: Obj, camel: str) -> str | None:
+    """Why a ``ReplaceBinding``'s ``Static`` value cannot be read at ``camel``, or None.
+
+    The op carries its binding untyped (WIRE_FORMAT 5), so applying it reads the
+    value by the slot's own decode rule (3.4, Phase 2943): the member's decoder in
+    ``KIND_SCHEMAS``, the one a node holding the value there is decoded by. Only a
+    ``Static`` is read: a default the slot cannot read is carried.
+    """
+    if not (isinstance(binding, Obj) and binding.tag == "Static"):
+        return None
+    schema = KIND_SCHEMAS.get(kind.tag or "", [])
+    entry = next((e for e in (_unpack_schema(x) for x in schema) if e[0] == camel), None)
+    if entry is None:
+        return None
+    try:
+        entry[2](_to_raw(binding), "$value")
+    except _Fail as f:
+        return f.error.message
+    return None
+
+
 # ── Single-op apply ──────────────────────────────────────────────────────────
 
 
@@ -873,6 +894,12 @@ def _apply_one(op: Obj, root: Node) -> ApplyResult:
         new_kind = _replace_binding(slot, fields["binding"], node.kind)
         if new_kind is None:
             return _fail(SLOT_NOT_FOUND, f"Binding slot '{slot}' not found on node '{target}'.")
+        why = _static_unreadable(fields["binding"], node.kind, _BINDING_SLOTS[(node.kind.tag or "", slot)])
+        if why is not None:
+            return _fail(
+                KIND_MISMATCH,
+                f"Binding inner value does not match {node.kind.tag}.{slot} expected type: {why}",
+            )
         tree = _map(target, lambda n: Node(n.id, new_kind, n.extras), root)
         assert tree is not None
         return _ok(tree)

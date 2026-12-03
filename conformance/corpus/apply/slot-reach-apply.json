@@ -1,6 +1,6 @@
 {
   "family": "slotReachApply",
-  "description": "ReplaceBinding reaches every binding-typed field of a kind, and nothing else (WIRE_FORMAT section 3.4): the op's `slot` names the field in its PascalCase form, and a name that is not a binding-typed field of the target's kind is refused with SlotNotFound. AUTHORED from the specification (ruled 2026-12-03, Phase 2942), not emitted by a host: one vector per slot the five codec hosts disagreed on, the retired `Source` name refused on both kinds that carried it, and a Switch spelled with `stateKey`. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. `expected.verdict` is `reject` or `accept`. A `reject` vector requires apply to refuse with `expected.code`; an `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
+  "description": "ReplaceBinding reaches every binding-typed field of a kind, and nothing else (WIRE_FORMAT section 3.4): the op's `slot` names the field in its PascalCase form, and a name that is not a binding-typed field of the target's kind is refused with SlotNotFound. AUTHORED from the specification (ruled 2026-12-03, Phase 2942), not emitted by a host: one vector per slot the five codec hosts disagreed on, the retired `Source` name refused on both kinds that carried it, a Switch spelled with `stateKey`, and Value on a multi-select, which has no such slot and is refused with SlotNotFound whatever the binding (ruled 2026-12-03, Phase 2954). Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. `expected.verdict` is `reject` or `accept`. A `reject` vector requires apply to refuse with `expected.code`; an `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
   "vectors": [
     {
       "id": "slot-reach-datagrid-rowtotal",
@@ -217,6 +217,45 @@
       "input": {
         "tree": "{\"id\":\"total\",\"kind\":{\"$type\":\"LabelValueRow\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}",
         "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"reading\"},\"slot\":\"Source\",\"target\":\"total\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "SlotNotFound"
+      }
+    },
+    {
+      "id": "slot-reach-multiselect-value-state",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Select.Value on a multi-select, with a State binding. A Select with `multiple: true` carries its selection in `values` and no `value` (section 3.2), so Value names no binding-typed field of a multi-select and the op is refused with SlotNotFound (section 3.4, ruled 2026-12-03, Phase 2954); the tree is unchanged.",
+      "input": {
+        "tree": "{\"id\":\"tags\",\"kind\":{\"$type\":\"Select\",\"label\":\"Tags\",\"multiple\":true,\"source\":{\"$type\":\"State\",\"key\":\"tagOptions\"},\"values\":{\"$type\":\"State\",\"key\":\"tags\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"State\",\"key\":\"primaryTag\"},\"slot\":\"Value\",\"target\":\"tags\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "SlotNotFound"
+      }
+    },
+    {
+      "id": "slot-reach-multiselect-value-static-scalar",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Select.Value on a multi-select, with a Static string, the value a single-select's Value would read. The slot does not exist on a multi-select (section 3.2), so the op is refused with SlotNotFound whatever the binding (section 3.4, ruled 2026-12-03, Phase 2954); the tree is unchanged.",
+      "input": {
+        "tree": "{\"id\":\"tags\",\"kind\":{\"$type\":\"Select\",\"label\":\"Tags\",\"multiple\":true,\"source\":{\"$type\":\"State\",\"key\":\"tagOptions\"},\"values\":{\"$type\":\"State\",\"key\":\"tags\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":\"urgent\"},\"slot\":\"Value\",\"target\":\"tags\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "SlotNotFound"
+      }
+    },
+    {
+      "id": "slot-reach-multiselect-value-static-array",
+      "case": "ReplaceBinding",
+      "description": "ReplaceBinding at Select.Value on a multi-select, with a Static array of strings, the value its Values slot would read. The slot is decided before the value (section 3.4): Value does not exist on a multi-select (section 3.2), so the op is refused with SlotNotFound, not KindMismatch (ruled 2026-12-03, Phase 2954); the tree is unchanged.",
+      "input": {
+        "tree": "{\"id\":\"tags\",\"kind\":{\"$type\":\"Select\",\"label\":\"Tags\",\"multiple\":true,\"source\":{\"$type\":\"State\",\"key\":\"tagOptions\"},\"values\":{\"$type\":\"State\",\"key\":\"tags\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":[\"urgent\",\"billing\"]},\"slot\":\"Value\",\"target\":\"tags\"}"
       },
       "expected": {
         "verdict": "reject",

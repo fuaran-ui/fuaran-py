@@ -15,6 +15,15 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### breaking (op appliers) — a multi-select has no `Value` slot (Phase 2954)
+
+No reader, type or signature moves. A `ReplaceBinding` of `Value` on a `Select` with `multiple` true is refused with
+`SlotNotFound`, whatever the binding, and the tree is unchanged (WIRE_FORMAT 3.4, ruled 2026-12-03): a multi-select
+carries `values` and no `value` (3.2). It was applied for a `State` or a scalar `Static` binding, writing a `value`
+member beside `values` that the decoder then drops, and refused with `KindMismatch` for a `Static` array. A stored op of
+that shape that applied before is now refused. A single-select's `Value` slot is unchanged. The bundled corpus snapshot
+gains three `slotReachApply` vectors, which `tests/test_update_prop_apply.py` certifies.
+
 ### behavioural (server-rendered HTML) — a character above U+FFFF is two `-` in a class fragment (Phase 2947)
 
 A patch to rendered output; no reader, type or signature moves. `sanitise_class_fragment` replaces one `-` per UTF-16

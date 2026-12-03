@@ -764,6 +764,10 @@ def _replace_binding(slot: str, binding: Value, kind: Obj) -> Obj | None:
     camel = _BINDING_SLOTS.get((kind.tag or "", slot))
     if camel is None:
         return None
+    if kind.tag == "Select" and slot == "Value" and kind.fields.get("multiple") is True:
+        # A multi-select carries `values` and no `value` (3.2), so it has no
+        # `Value` slot, whatever the binding (3.4, ruled 2026-12-03, Phase 2954).
+        return None
     fields = dict(kind.fields)
     fields[camel] = binding
     if kind.tag == "Switch":

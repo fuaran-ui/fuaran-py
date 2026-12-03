@@ -33,6 +33,17 @@ it; the capability manifest declares it covered. The bundled snapshot is re-sync
 family, and only its sentinel and the manifest's authority line move: the family is read from the workspace corpus, as
 `kept-member` is, and the snapshot does not bundle it.
 
+### behavioural (op appliers) — a `ReplaceBinding`'s `Static` value the slot cannot read is refused (Phase 2943)
+
+No reader, type or signature moves. Applying a `ReplaceBinding` reads a `Static` binding's value by the slot's own
+decode rule (WIRE_FORMAT 5, *Inside an op*, as 3.4 says of `UpdateProp`), with the same member reader the node decoder
+uses. A value it cannot read is refused with `KindMismatch` and the tree is unchanged: a string or an object at a
+boolean or float slot, a fraction at an integer slot, a number at a string slot, a non-array at a row, option or marker
+slot, and an array whose elements the slot cannot read. It was written as given. A `State`, `Filter`, `Selection` or
+`Query` binding is not re-read, so an unreadable default is still carried (Phase 2926). The bundled corpus snapshot
+gains the `apply/replace-binding-value-apply.json` family (`replaceBindingValueApply`), which
+`tests/test_update_prop_apply.py` certifies, and the capability manifest declares it covered.
+
 ### behavioural (op appliers) — `ReplaceBinding` reaches every binding-typed field (Phase 2942)
 
 No reader, type or signature moves. A kind's `ReplaceBinding` slots are exactly its binding-typed fields, named by the

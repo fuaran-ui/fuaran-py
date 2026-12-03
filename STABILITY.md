@@ -29,7 +29,9 @@ types a value (a `json` position, a member no row declares) the walk stays struc
 the same rule: `resolve_scalar_text`, `resolve_scalar_number` and `resolve_scalar_bool` resolve an unwritten binding's
 unreadable declared default to nothing (`resolve_scalar_text` used to print it). `Binding.Format.source` is covered.
 The corpus `default-resolution/` family pins the seeding half and `tests/test_default_resolution_corpus.py` certifies
-it; the capability manifest declares it covered.
+it; the capability manifest declares it covered. The bundled snapshot is re-synced to the corpus commit that adds the
+family, and only its sentinel and the manifest's authority line move: the family is read from the workspace corpus, as
+`kept-member` is, and the snapshot does not bundle it.
 
 ### behavioural (op appliers) — `ReplaceBinding` reaches every binding-typed field (Phase 2942)
 

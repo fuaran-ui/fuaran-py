@@ -5081,6 +5081,16 @@
       "description": "Range value carrying only its min end — an untyped object is the bare pair only with both ends (Phase 2928)"
     },
     {
+      "id": "reject-2951-updateprop-closure-value",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "op",
+      "inputFile": "reject/reject-2951-updateprop-closure-value.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.value",
+      "description": "UpdateProp value that is the closure placeholder: a structured JSON position, not a closure slot (Phase 2951)"
+    },
+    {
       "id": "reject-a11y-hidden-nonbool",
       "kind": "reject",
       "since": "0.39.0",

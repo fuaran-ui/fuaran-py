@@ -15,6 +15,14 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### conformance (bundled corpus) — a ReplaceBinding's State default still holding a `null` is not written (Phase 2953)
+
+No reader, type or signature moves: `encode_op` already wrote a `ReplaceBinding` whose `State` default still holds a
+`null` array element (`[1,null]`, `[null]`, `[[1,null]]`) with no default, and one rule 3 leaves something of as what
+remains, measured before the corpus change. The bundled corpus snapshot names the corpus commit that adds the
+`kept-member` family's six `state-default-op-*` op vectors, which this host's suite runs from the corpus; no bundled
+family moves. The capability manifest's `corpusAuthority` names the same commit.
+
 ### breaking (op appliers) — a multi-select has no `Value` slot (Phase 2954)
 
 No reader, type or signature moves. A `ReplaceBinding` of `Value` on a `Select` with `multiple` true is refused with

@@ -5091,6 +5091,216 @@
       "description": "UpdateProp value that is the closure placeholder: a structured JSON position, not a closure slot (Phase 2951)"
     },
     {
+      "id": "reject-2967-box-layout-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-box-layout-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.layout",
+      "description": "a Box whose `layout` is a JSON boolean where the member is a BoxLayout object. The reader that refuses it is the one an UpdateProp at `Layout` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-button-affordance-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-button-affordance-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.affordance",
+      "description": "a Button whose `affordance` is a JSON boolean where the member is an Affordance object. The reader that refuses it is the one an UpdateProp at `Affordance` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-chart-annotations-not-list",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-chart-annotations-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.annotations",
+      "description": "a Chart whose `annotations` is a JSON boolean where the member is a list of ChartAnnotation. The reader that refuses it is the one an UpdateProp at `Annotations` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-chart-interval-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-chart-interval-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.interval",
+      "description": "a Chart whose `interval` is a JSON boolean where the member is a ChartInterval object. The reader that refuses it is the one an UpdateProp at `Interval` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-chart-scale-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-chart-scale-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.scale",
+      "description": "a Chart whose `scale` is a JSON boolean where the member is a ChartScale object. The reader that refuses it is the one an UpdateProp at `Scale` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-chart-sort-by-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-chart-sort-by-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.sortBy",
+      "description": "a Chart whose `sortBy` is a JSON boolean where the member is a ChartSort object. The reader that refuses it is the one an UpdateProp at `SortBy` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-chart-value-format-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-chart-value-format-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.valueFormat",
+      "description": "a Chart whose `valueFormat` is a JSON boolean where the member is a Format object. The reader that refuses it is the one an UpdateProp at `ValueFormat` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-data-grid-default-sort-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-data-grid-default-sort-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.defaultSort",
+      "description": "a DataGrid whose `defaultSort` is a JSON boolean where the member is a DefaultSort object. The reader that refuses it is the one an UpdateProp at `DefaultSort` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-drawing-shapes-not-list",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-drawing-shapes-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.shapes",
+      "description": "a Drawing whose `shapes` is a JSON boolean where the member is a list of Shape. The reader that refuses it is the one an UpdateProp at `Shapes` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-drawing-style-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-drawing-style-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.style",
+      "description": "a Drawing whose `style` is a JSON boolean where the member is a DrawStyle object. The reader that refuses it is the one an UpdateProp at `Style` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-drawing-view-box-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-drawing-view-box-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.viewBox",
+      "description": "a Drawing whose `viewBox` is a JSON boolean where the member is a ViewBox object. The reader that refuses it is the one an UpdateProp at `ViewBox` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-image-src-set-not-list",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-image-src-set-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.srcSet",
+      "description": "a Image whose `srcSet` is a JSON boolean where the member is a list of SrcSetEntry. The reader that refuses it is the one an UpdateProp at `SrcSet` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-markdown-citations-not-list",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-markdown-citations-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.citations",
+      "description": "a Markdown whose `citations` is a JSON boolean where the member is a list of MarkdownCitation. The reader that refuses it is the one an UpdateProp at `Citations` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-media-kind-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-media-kind-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.kind",
+      "description": "a Media whose `kind` is a JSON boolean where the member is a MediaKind object. The reader that refuses it is the one an UpdateProp at `Kind` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-media-tracks-not-list",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-media-tracks-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.tracks",
+      "description": "a Media whose `tracks` is a JSON boolean where the member is a list of TrackEntry. The reader that refuses it is the one an UpdateProp at `Tracks` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-metric-comparisons-not-list",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-metric-comparisons-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.comparisons",
+      "description": "a Metric whose `comparisons` is a JSON boolean where the member is a list of MetricComparison. The reader that refuses it is the one an UpdateProp at `Comparisons` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-mount-channel-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-mount-channel-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.channel",
+      "description": "a Mount whose `channel` is a JSON boolean where the member is a GuestChannel object. The reader that refuses it is the one an UpdateProp at `Channel` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-select-affordance-not-object",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-select-affordance-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.affordance",
+      "description": "a Select whose `affordance` is a JSON boolean where the member is an Affordance object. The reader that refuses it is the one an UpdateProp at `Affordance` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-select-groups-not-list",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-select-groups-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.groups",
+      "description": "a Select whose `groups` is a JSON boolean where the member is a list of SelectOptionGroup. The reader that refuses it is the one an UpdateProp at `Groups` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-tabs-tab-headers-not-list",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-tabs-tab-headers-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.tabHeaders",
+      "description": "a Tabs whose `tabHeaders` is a JSON boolean where the member is a list of TabHeader. The reader that refuses it is the one an UpdateProp at `TabHeaders` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-tree-items-not-list",
+      "kind": "reject",
+      "since": "0.112.1",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-tree-items-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.items",
+      "description": "a Tree whose `items` is a JSON boolean where the member is a list of TreeItem. The reader that refuses it is the one an UpdateProp at `Items` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
       "id": "reject-a11y-hidden-nonbool",
       "kind": "reject",
       "since": "0.39.0",

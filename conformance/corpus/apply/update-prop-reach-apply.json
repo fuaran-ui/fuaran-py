@@ -1,6 +1,6 @@
 {
   "family": "updatePropReachApply",
-  "description": "Which members UpdateProp reaches (WIRE_FORMAT section 3.4, ruled in Phase 2948): a top-level path reaches every member the addressed kind declares, by its PascalCase field name, except a closure-typed member and one that holds a node, and a binding-typed member applies as ReplaceBinding at that slot. AUTHORED from the specification, not emitted by a host: one accepting vector per reached member, its value read by the member's own decode rule; at each binding-typed member the expected tree is that of the ReplaceBinding naming the member as its slot, with a `State` binding or a scalar `Static`; one refusing vector per excluded member; one per kind at an undeclared name; one per retired Box field name, which stays reached; three at scalar members (Icon.Icon, Progress.Indeterminate, SplitPanel.Weight) whose value is spelled as a `Static` envelope, which applies as its bare value; and the DataGrid Columns[i].Field nested leg. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. `expected.verdict` is `reject` or `accept`. A `reject` vector requires apply to refuse with `expected.code` (ruled 2026-12-04, Phase 2950): `PathNotSupportedYet` at a closure-typed member and at a member that holds a node, `FieldNotFound` at an undeclared name. An `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
+  "description": "Which members UpdateProp reaches (WIRE_FORMAT section 3.4, ruled in Phase 2948): a top-level path reaches every member the addressed kind declares, by its PascalCase field name, except a closure-typed member and one that holds a node, and a binding-typed member applies as ReplaceBinding at that slot. AUTHORED from the specification, not emitted by a host: one accepting vector per reached member, its value read by the member's own decode rule; at each binding-typed member the expected tree is that of the ReplaceBinding naming the member as its slot, with a `State` binding or a scalar `Static`; one refusing vector per excluded member; one per kind at an undeclared name; one per retired Box field name, which stays reached; three at scalar members (Icon.Icon, Progress.Indeterminate, SplitPanel.Weight) whose value is spelled as a `Static` envelope, which applies as its bare value; three at members typed by the reference host's message type whose value holds an in-process message or a handler (a `Dispatch` at Button.OnClick, a `Call`'s `onResult` at Form.OnSubmit, an `Editable` cell's `onEdit` in DataGrid.Columns), written on a wire tree as the placeholder it decodes to (ruled 2026-12-04, Phase 2968); and the DataGrid Columns[i].Field nested leg. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. `expected.verdict` is `reject` or `accept`. A `reject` vector requires apply to refuse with `expected.code` (ruled 2026-12-04, Phase 2950): `PathNotSupportedYet` at a closure-typed member and at a member that holds a node, `FieldNotFound` at an undeclared name. An `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
   "vectors": [
     {
       "id": "update-prop-reach-badge-label",
@@ -3757,6 +3757,45 @@
       "expected": {
         "verdict": "accept",
         "tree": "{\"id\":\"grid-repeat-header-1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"region\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"repeatHeader\":true,\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-button-on-click-dispatch",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Button.OnClick whose value is a `Dispatch`, an action holding an in-process message, which the wire carries only as its placeholder (ruled 2026-12-04, Phase 2968). On a wire tree the action's decoded form is written as it is, so `onClick` holds the `Dispatch`; nothing else changes. A host whose typed tree's message type cannot hold the placeholder refuses it there (section 3.4); these vectors are wire trees.",
+      "input": {
+        "tree": "{\"id\":\"action-navigate-target\",\"kind\":{\"$type\":\"Button\",\"label\":\"Read the documentation\",\"onClick\":{\"$type\":\"Navigate\",\"route\":\"/docs/orders\",\"target\":\"Blank\"}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnClick\",\"target\":\"action-navigate-target\",\"value\":{\"$type\":\"Dispatch\"}}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"action-navigate-target\",\"kind\":{\"$type\":\"Button\",\"label\":\"Read the documentation\",\"onClick\":{\"$type\":\"Dispatch\"}}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-form-on-submit-on-result",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Form.OnSubmit whose value is a `Call` carrying an `onResult` continuation, the `\"<closure>\"` placeholder of an in-process message (ruled 2026-12-04, Phase 2968). The decoded form is written as it is, the placeholder kept; nothing else changes.",
+      "input": {
+        "tree": "{\"id\":\"form-tokens-freetext\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"labels\",\"kind\":{\"$type\":\"Tokens\"},\"label\":\"Labels\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Save\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnSubmit\",\"target\":\"form-tokens-freetext\",\"value\":{\"$type\":\"Call\",\"endpoint\":\"/api/x\",\"onResult\":\"<closure>\"}}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"form-tokens-freetext\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"labels\",\"kind\":{\"$type\":\"Tokens\"},\"label\":\"Labels\"}],\"onSubmit\":{\"$type\":\"Call\",\"endpoint\":\"/api/x\",\"onResult\":\"<closure>\"},\"submitLabel\":\"Save\"}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-data-grid-columns-handler",
+      "case": "UpdateProp",
+      "description": "UpdateProp at DataGrid.Columns whose column carries an `Editable` cell with an `onEdit` handler, written as the `\"<closure>\"` placeholder (ruled 2026-12-04, Phase 2968). A handler in a column, form field or filter is read as present and inert, so the list's decoded form holds no message and is written as it is on every tree; nothing else changes.",
+      "input": {
+        "tree": "{\"id\":\"grid-repeat-header-1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"repeatHeader\":true,\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Columns\",\"target\":\"grid-repeat-header-1\",\"value\":[{\"field\":\"line\",\"label\":\"Line\",\"kind\":{\"$type\":\"Editable\",\"onEdit\":\"<closure>\"}}]}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"grid-repeat-header-1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Editable\",\"onEdit\":\"<closure>\"},\"label\":\"Line\"}],\"repeatHeader\":true,\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}"
       }
     }
   ]

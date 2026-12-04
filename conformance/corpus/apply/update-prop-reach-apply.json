@@ -1,6 +1,6 @@
 {
   "family": "updatePropReachApply",
-  "description": "Which members UpdateProp reaches (WIRE_FORMAT section 3.4, ruled in Phase 2948): a top-level path reaches every member the addressed kind declares, by its PascalCase field name, except a closure-typed member and one that holds a node, and a binding-typed member applies as ReplaceBinding at that slot. AUTHORED from the specification, not emitted by a host: one accepting vector per reached member, its value read by the member's own decode rule; at each binding-typed member the expected tree is that of the ReplaceBinding naming the member as its slot, with a `State` binding or a scalar `Static`; one refusing vector per excluded member; one per kind at an undeclared name; one per retired Box field name, which stays reached; and the DataGrid Columns[i].Field nested leg. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. `expected.verdict` is `reject` or `accept`. A `reject` vector requires apply to refuse with `expected.code` (ruled 2026-12-04, Phase 2950): `PathNotSupportedYet` at a closure-typed member and at a member that holds a node, `FieldNotFound` at an undeclared name. A `reject` vector that carries no `expected.code` requires a refusal whatever its code: Button.Tooltip, which the reference host does not refuse yet. An `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
+  "description": "Which members UpdateProp reaches (WIRE_FORMAT section 3.4, ruled in Phase 2948): a top-level path reaches every member the addressed kind declares, by its PascalCase field name, except a closure-typed member and one that holds a node, and a binding-typed member applies as ReplaceBinding at that slot. AUTHORED from the specification, not emitted by a host: one accepting vector per reached member, its value read by the member's own decode rule; at each binding-typed member the expected tree is that of the ReplaceBinding naming the member as its slot, with a `State` binding or a scalar `Static`; one refusing vector per excluded member; one per kind at an undeclared name; one per retired Box field name, which stays reached; three at scalar members (Icon.Icon, Progress.Indeterminate, SplitPanel.Weight) whose value is spelled as a `Static` envelope, which applies as its bare value; and the DataGrid Columns[i].Field nested leg. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. `expected.verdict` is `reject` or `accept`. A `reject` vector requires apply to refuse with `expected.code` (ruled 2026-12-04, Phase 2950): `PathNotSupportedYet` at a closure-typed member and at a member that holds a node, `FieldNotFound` at an undeclared name. An `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
   "vectors": [
     {
       "id": "update-prop-reach-badge-label",
@@ -1420,6 +1420,19 @@
       }
     },
     {
+      "id": "update-prop-reach-icon-icon-static",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Icon.Icon, a str member that is not binding-typed, with its value spelled as a Static envelope: the section 3.4 rule reads the value by the member's own decode rule, which accepts the envelope at a scalar slot as its bare value, so it applies exactly as update-prop-reach-icon-icon does, written at `icon`.",
+      "input": {
+        "tree": "{\"id\":\"icon-1\",\"kind\":{\"$type\":\"Icon\",\"icon\":\"sparkles\",\"size\":\"Large\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Icon\",\"target\":\"icon-1\",\"value\":{\"$type\":\"Static\",\"value\":\"probe\"}}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"icon-1\",\"kind\":{\"$type\":\"Icon\",\"icon\":\"probe\",\"size\":\"Large\"}}"
+      }
+    },
+    {
       "id": "update-prop-reach-icon-size",
       "case": "UpdateProp",
       "description": "UpdateProp at Icon.Size, a declared member of the kind (IconSize, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `size`; nothing else changes.",
@@ -2239,6 +2252,19 @@
       }
     },
     {
+      "id": "update-prop-reach-progress-indeterminate-static",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Progress.Indeterminate, a bool member that is not binding-typed, with its value spelled as a Static envelope: the section 3.4 rule reads the value by the member's own decode rule, which accepts the envelope at a scalar slot as its bare value, so it applies exactly as update-prop-reach-progress-indeterminate does, written at `indeterminate`.",
+      "input": {
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Brand\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Indeterminate\",\"target\":\"progress-1\",\"value\":{\"$type\":\"Static\",\"value\":true}}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"indeterminate\":true,\"label\":\"Loading...\",\"tone\":\"Brand\"}}"
+      }
+    },
+    {
       "id": "update-prop-reach-progress-tone",
       "case": "UpdateProp",
       "description": "UpdateProp at Progress.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes.",
@@ -2466,6 +2492,19 @@
       "input": {
         "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Weight\",\"target\":\"split-1\",\"value\":0.5}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.5}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-split-panel-weight-static",
+      "case": "UpdateProp",
+      "description": "UpdateProp at SplitPanel.Weight, a float member that is not binding-typed, with its value spelled as a Static envelope: the section 3.4 rule reads the value by the member's own decode rule, which accepts the envelope at a scalar slot as its bare value, so it applies exactly as update-prop-reach-split-panel-weight does, written at `weight`.",
+      "input": {
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Weight\",\"target\":\"split-1\",\"value\":{\"$type\":\"Static\",\"value\":0.5}}"
       },
       "expected": {
         "verdict": "accept",
@@ -2722,13 +2761,14 @@
     {
       "id": "update-prop-reach-refused-button-tooltip",
       "case": "UpdateProp",
-      "description": "UpdateProp at Button.Tooltip is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code: a code is pinned only where every codec host refuses, and the reference host does not refuse this member yet (its corpus-producers.json `proposed` entry).",
+      "description": "UpdateProp at Button.Tooltip is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"action-navigate-target\",\"kind\":{\"$type\":\"Button\",\"label\":\"Read the documentation\",\"onClick\":{\"$type\":\"Navigate\",\"route\":\"/docs/orders\",\"target\":\"Blank\"}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Tooltip\",\"target\":\"action-navigate-target\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {

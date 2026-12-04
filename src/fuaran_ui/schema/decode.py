@@ -1063,9 +1063,14 @@ def _from_json_strict(value: object, path: str) -> Value:
 
 
 def _decode_json_value(value: object, path: str) -> Value:
-    # Custom props / contentHash / exposedNodeIds — structured JVal positions,
-    # null-strict per rule 12.
+    # A structured JVal position, null-strict per rule 12.
     return _from_json_strict(value, path)
+
+
+def _decode_json_map(value: object, path: str) -> Value:
+    """A ``map<json>`` member (``Custom.props``): an object, its values null-strict per rule 12.
+    Any other JSON shape is WRONG_TYPE at the member (Phase 2967 finding F1)."""
+    return _from_json_strict(_expect_object(value, path), path)
 
 
 def _decode_string(value: object, path: str) -> Value:
@@ -2797,7 +2802,7 @@ _RECORD_DECODERS: dict[str, FieldDecoder] = {
     "ViewBox": _decode_view_box,
     "DrawStyle": _decode_draw_style,
     "GuestChannel": _decode_guest_channel,
-    "ContentHash": lambda value, path: _structural(value, _g.T("record", "ContentHash"), path),
+    "ContentHash": lambda value, path: _structural(_expect_object(value, path), _g.T("record", "ContentHash"), path),
     "Affordance": _decode_affordance_set,
 }
 _UNION_DECODERS: dict[str, FieldDecoder] = {
@@ -2869,7 +2874,7 @@ def _generic_decoder(t: _g.T, field: str) -> FieldDecoder | None:
         if t.of.kind == "union" and t.of.name == "FragmentArg":
             return _decode_fragment_args
         if t.of.kind in ("json", "hosted"):
-            return _decode_json_value
+            return _decode_json_map
         return None
     return _SCALAR_DECODERS.get(t.kind)
 
@@ -3638,7 +3643,7 @@ def _decode_column(value: object, path: str) -> Value:
 _SORT_DIRECTIONS = _g.ENUM_SETS["SortDirection"]
 
 
-def _validate_static_rows(raw: object, path: str) -> None:
+def _validate_static_rows(raw: dict, path: str) -> None:
     """Phase 801 — check the two declarative sort-intent slots on ``staticRows``.
 
     ``staticRows`` itself still passes through structurally (``from_json``), which is
@@ -3648,8 +3653,6 @@ def _validate_static_rows(raw: object, path: str) -> None:
     reject fixtures would pass as accepts. Validation only — nothing is rewritten, so
     the passthrough encoding is untouched.
     """
-    if not isinstance(raw, dict):
-        return
     sortable = raw.get("sortable")
     if sortable is not None and not isinstance(sortable, bool):
         _fail(WRONG_TYPE, f"{path}.sortable", "sortable must be a boolean")
@@ -3730,8 +3733,9 @@ def _decode_grid_columns(value: object, path: str) -> Value:
 
 
 def _decode_static_rows(value: object, path: str) -> Value:
-    """``DataGrid.staticRows`` — carried structurally, with the Phase 801 sort-intent slots validated."""
-    _validate_static_rows(value, path)
+    """``DataGrid.staticRows`` — an object (any other shape is WRONG_TYPE, Phase 2967 finding F1),
+    carried structurally, with the Phase 801 sort-intent slots validated."""
+    _validate_static_rows(_expect_object(value, path), path)
     return _structural(value, _g.T("record", "StaticRows"))
 
 

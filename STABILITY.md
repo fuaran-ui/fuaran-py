@@ -15,6 +15,20 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (op appliers) — `UpdateProp` refuses with one code on every host (Phase 2950)
+
+No reader, type or signature moves, and no op moves between applied and refused: a refused top-level `UpdateProp`
+now carries the code WIRE_FORMAT 3.4's error mapping names (two rows ruled 2026-12-04, Phase 2950). A member the kind
+declares and the rule does not reach (a closure-typed member, or one that holds a node) answers `PathNotSupportedYet`,
+where this host answered `FieldNotFound` at `Disclosure.OnToggle`, `FragmentDecl.Body`, `FragmentRef.Args`,
+`Stepper.OnSelect`, `Tabs.OnSelect` and `Tabs.OnSelectTag`. A name the kind does not declare answers `FieldNotFound`,
+where this host answered `PathNotSupportedYet` at 22 kinds (Button, Chart, CodeBlock, Custom, DataGrid, Drawing,
+Embed, ErrorBoundary, FileUpload, Filters, Form, List, Map, Math, Modal, Mount, ScrollArea, Select, Sparkline, Switch,
+Toast, Tree). The code is read from the generated `KIND_FIELDS` table (a declared member), not listed. A consumer that
+branches on the code meets the new one at exactly these paths. Certified by the coded refusal vectors of the
+`updatePropReachApply` family (28 excluded members, an undeclared name at each of the 44 kinds; 28 were red here
+before the change); the bundled snapshot and the capability manifest's `corpusAuthority` name the corpus commit.
+
 ### conformance (bundled corpus) — a ReplaceBinding's State default still holding a `null` is not written (Phase 2953)
 
 No reader, type or signature moves: `encode_op` already wrote a `ReplaceBinding` whose `State` default still holds a

@@ -572,10 +572,15 @@ def _reaches(f: _g.F) -> bool:
     return f.on_wire and f.type.kind != "fn" and not _holds_node(f.type, set())
 
 
-#: (kind tag, PascalCase path) -> the member's IDL row, for every member the rule reaches.
-_UPDATE_PROP_REACH: dict[tuple[str, str], _g.F] = {
-    (kind, f.name[:1].upper() + f.name[1:]): f for kind, rows in _g.KIND_FIELDS.items() for f in rows if _reaches(f)
+#: (kind tag, PascalCase path) -> the member's IDL row, for every member the kind declares.
+#: A refusal at a declared member is PathNotSupportedYet, and at any other name
+#: FieldNotFound (ruled Phase 2950).
+_UPDATE_PROP_DECLARED: dict[tuple[str, str], _g.F] = {
+    (kind, f.name[:1].upper() + f.name[1:]): f for kind, rows in _g.KIND_FIELDS.items() for f in rows
 }
+
+#: The declared members the rule reaches.
+_UPDATE_PROP_REACH: dict[tuple[str, str], _g.F] = {k: f for k, f in _UPDATE_PROP_DECLARED.items() if _reaches(f)}
 
 
 def _is_binding(t: _g.T) -> bool:
@@ -904,8 +909,13 @@ def _apply_one(op: Obj, root: Node) -> ApplyResult:
         if len(segs) == 1 and segs[0].index is None:
             # Top-level path — the per-kind field dispatch, then the derived reach.
             outcome = _update_field(path, value, node.kind)
-            row = _UPDATE_PROP_REACH.get((node.kind.tag or "", path))
-            if outcome.tag in ("unknownField", "notSupported") and row is not None:
+            member = (node.kind.tag or "", path)
+            row = _UPDATE_PROP_REACH.get(member)
+            if outcome.tag in ("unknownField", "notSupported") and row is None:
+                # Refused: a declared member the rule does not reach (a closure, or one
+                # that holds a node) is PathNotSupportedYet, an undeclared name FieldNotFound.
+                outcome = _Outcome("notSupported" if member in _UPDATE_PROP_DECLARED else "unknownField")
+            elif outcome.tag in ("unknownField", "notSupported") and row is not None:
                 if _is_binding(row.type) and value is not None:
                     # A binding-typed member applies as ReplaceBinding at that slot (3.4):
                     # a binding object, or a bare value read as Static.

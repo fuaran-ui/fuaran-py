@@ -1,6 +1,6 @@
 {
   "family": "updatePropReachApply",
-  "description": "Which members UpdateProp reaches (WIRE_FORMAT section 3.4, ruled in Phase 2948): a top-level path reaches every member the addressed kind declares, by its PascalCase field name, except a closure-typed member and one that holds a node, and a binding-typed member applies as ReplaceBinding at that slot. AUTHORED from the specification, not emitted by a host: one accepting vector per reached member, its value read by the member's own decode rule; at each binding-typed member the expected tree is that of the ReplaceBinding naming the member as its slot, with a `State` binding or a scalar `Static`; one refusing vector per excluded member; one per retired Box field name, which stays reached; and the DataGrid Columns[i].Field nested leg. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. `expected.verdict` is `reject` or `accept`. A `reject` vector carries no `expected.code`: it requires apply to refuse, whatever the code, and the codes of these refusals are not asserted here. An `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
+  "description": "Which members UpdateProp reaches (WIRE_FORMAT section 3.4, ruled in Phase 2948): a top-level path reaches every member the addressed kind declares, by its PascalCase field name, except a closure-typed member and one that holds a node, and a binding-typed member applies as ReplaceBinding at that slot. AUTHORED from the specification, not emitted by a host: one accepting vector per reached member, its value read by the member's own decode rule; at each binding-typed member the expected tree is that of the ReplaceBinding naming the member as its slot, with a `State` binding or a scalar `Static`; one refusing vector per excluded member; one per kind at an undeclared name; one per retired Box field name, which stays reached; and the DataGrid Columns[i].Field nested leg. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. `expected.verdict` is `reject` or `accept`. A `reject` vector requires apply to refuse with `expected.code` (ruled 2026-12-04, Phase 2950): `PathNotSupportedYet` at a closure-typed member and at a member that holds a node, `FieldNotFound` at an undeclared name. A `reject` vector that carries no `expected.code` requires a refusal whatever its code: Button.Tooltip, which the reference host does not refuse yet. An `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
   "vectors": [
     {
       "id": "update-prop-reach-badge-label",
@@ -2709,19 +2709,20 @@
     {
       "id": "update-prop-reach-refused-box-children",
       "case": "UpdateProp",
-      "description": "UpdateProp at Box.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Box.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"dash-empty\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-button-tooltip",
       "case": "UpdateProp",
-      "description": "UpdateProp at Button.Tooltip is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Button.Tooltip is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code: a code is pinned only where every codec host refuses, and the reference host does not refuse this member yet (its corpus-producers.json `proposed` entry).",
       "input": {
         "tree": "{\"id\":\"action-navigate-target\",\"kind\":{\"$type\":\"Button\",\"label\":\"Read the documentation\",\"onClick\":{\"$type\":\"Navigate\",\"route\":\"/docs/orders\",\"target\":\"Blank\"}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Tooltip\",\"target\":\"action-navigate-target\",\"value\":\"probe\"}"
@@ -2733,325 +2734,924 @@
     {
       "id": "update-prop-reach-refused-chart-on-point-click",
       "case": "UpdateProp",
-      "description": "UpdateProp at Chart.OnPointClick is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Chart.OnPointClick is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"chart-state-rows\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Bar\",\"source\":{\"$type\":\"State\",\"defaultValue\":[{\"month\":\"Jan\",\"revenue\":980},{\"month\":\"Feb\",\"revenue\":1105}],\"key\":\"planRows\"},\"xField\":\"month\",\"yFields\":[\"revenue\"]}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnPointClick\",\"target\":\"chart-state-rows\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-data-grid-row-key",
       "case": "UpdateProp",
-      "description": "UpdateProp at DataGrid.RowKey is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at DataGrid.RowKey is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"grid-repeat-header-1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"repeatHeader\":true,\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"RowKey\",\"target\":\"grid-repeat-header-1\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-data-grid-on-row-click",
       "case": "UpdateProp",
-      "description": "UpdateProp at DataGrid.OnRowClick is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at DataGrid.OnRowClick is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"grid-repeat-header-1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"repeatHeader\":true,\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnRowClick\",\"target\":\"grid-repeat-header-1\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-disclosure-children",
       "case": "UpdateProp",
-      "description": "UpdateProp at Disclosure.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Disclosure.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"discl-1\",\"kind\":{\"$type\":\"Disclosure\",\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"defaultOpen\":true,\"heading\":\"Additional entitlements\",\"open\":{\"$type\":\"Static\",\"value\":false}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"discl-1\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-disclosure-on-toggle",
       "case": "UpdateProp",
-      "description": "UpdateProp at Disclosure.OnToggle is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Disclosure.OnToggle is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"discl-1\",\"kind\":{\"$type\":\"Disclosure\",\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"defaultOpen\":true,\"heading\":\"Additional entitlements\",\"open\":{\"$type\":\"Static\",\"value\":false}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnToggle\",\"target\":\"discl-1\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-error-boundary-child",
       "case": "UpdateProp",
-      "description": "UpdateProp at ErrorBoundary.Child is refused and the tree is unchanged: the member is node-holding (node): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at ErrorBoundary.Child is refused and the tree is unchanged: the member is node-holding (node): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"boundary-1\",\"kind\":{\"$type\":\"ErrorBoundary\",\"child\":{\"id\":\"boundary-child\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child body\"}},\"fallback\":{\"id\":\"boundary-fallback\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Fallback rendered\",\"heading\":\"Couldn't render\",\"tone\":\"Warning\"}}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Child\",\"target\":\"boundary-1\",\"value\":{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-error-boundary-fallback",
       "case": "UpdateProp",
-      "description": "UpdateProp at ErrorBoundary.Fallback is refused and the tree is unchanged: the member is node-holding (node): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at ErrorBoundary.Fallback is refused and the tree is unchanged: the member is node-holding (node): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"boundary-1\",\"kind\":{\"$type\":\"ErrorBoundary\",\"child\":{\"id\":\"boundary-child\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child body\"}},\"fallback\":{\"id\":\"boundary-fallback\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Fallback rendered\",\"heading\":\"Couldn't render\",\"tone\":\"Warning\"}}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Fallback\",\"target\":\"boundary-1\",\"value\":{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-file-upload-on-select",
       "case": "UpdateProp",
-      "description": "UpdateProp at FileUpload.OnSelect is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at FileUpload.OnSelect is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"upload-no-onselect\",\"kind\":{\"$type\":\"FileUpload\",\"accept\":[\".csv\",\"text/csv\"],\"label\":\"Upload CSV\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnSelect\",\"target\":\"upload-no-onselect\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-fragment-decl-body",
       "case": "UpdateProp",
-      "description": "UpdateProp at FragmentDecl.Body is refused and the tree is unchanged: the member is node-holding (node): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at FragmentDecl.Body is refused and the tree is unchanged: the member is node-holding (node): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"frag-decl-1\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"frag-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Template body\"}},\"name\":\"card-template\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Body\",\"target\":\"frag-decl-1\",\"value\":{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-fragment-ref-args",
       "case": "UpdateProp",
-      "description": "UpdateProp at FragmentRef.Args is refused and the tree is unchanged: the member is node-holding (map<FragmentArg>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at FragmentRef.Args is refused and the tree is unchanged: the member is node-holding (map<FragmentArg>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"frag-ref-1\",\"kind\":{\"$type\":\"FragmentRef\",\"name\":\"card-template\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Args\",\"target\":\"frag-ref-1\",\"value\":{\"content\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"slot-tree\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Bound slot\"}}},\"count\":{\"$type\":\"Int\",\"value\":7}}}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-map-on-marker-click",
       "case": "UpdateProp",
-      "description": "UpdateProp at Map.OnMarkerClick is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Map.OnMarkerClick is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"map-1\",\"kind\":{\"$type\":\"Map\",\"centreLatitude\":51.5,\"centreLongitude\":-0.12,\"source\":{\"$type\":\"Static\",\"value\":[{\"label\":\"London\",\"latitude\":51.5,\"longitude\":-0.12}]},\"zoom\":6}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnMarkerClick\",\"target\":\"map-1\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-modal-children",
       "case": "UpdateProp",
-      "description": "UpdateProp at Modal.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Modal.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"popover-open-1\",\"kind\":{\"$type\":\"Modal\",\"anchor\":\"help-trigger\",\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"modality\":\"Popover\",\"open\":{\"$type\":\"Static\",\"value\":true}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"popover-open-1\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-mount-inputs",
       "case": "UpdateProp",
-      "description": "UpdateProp at Mount.Inputs is refused and the tree is unchanged: the member is node-holding (map<FragmentArg>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Mount.Inputs is refused and the tree is unchanged: the member is node-holding (map<FragmentArg>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"mount-no-onbubble\",\"kind\":{\"$type\":\"Mount\",\"capabilities\":[],\"channel\":{\"direction\":\"OutOnly\"},\"scopeId\":\"guest-sidebar\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Inputs\",\"target\":\"mount-no-onbubble\",\"value\":{\"seed\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"seed-tree\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Initial guest state\"}}},\"title\":{\"$type\":\"Str\",\"value\":\"Metrics\"}}}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-mount-on-bubble",
       "case": "UpdateProp",
-      "description": "UpdateProp at Mount.OnBubble is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Mount.OnBubble is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"mount-no-onbubble\",\"kind\":{\"$type\":\"Mount\",\"capabilities\":[],\"channel\":{\"direction\":\"OutOnly\"},\"scopeId\":\"guest-sidebar\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnBubble\",\"target\":\"mount-no-onbubble\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-scroll-area-children",
       "case": "UpdateProp",
-      "description": "UpdateProp at ScrollArea.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at ScrollArea.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"scroll-1\",\"kind\":{\"$type\":\"ScrollArea\",\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"maxHeight\":320,\"orientation\":\"Vertical\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"scroll-1\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-select-on-change",
       "case": "UpdateProp",
-      "description": "UpdateProp at Select.OnChange is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Select.OnChange is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"multiselect-1\",\"kind\":{\"$type\":\"Select\",\"label\":\"Tags\",\"multiple\":true,\"onChange\":\"<closure>\",\"source\":{\"$type\":\"Static\",\"value\":[{\"label\":\"Red\",\"value\":\"red\"},{\"label\":\"Green\",\"value\":\"green\"}]},\"values\":{\"$type\":\"Static\",\"value\":[\"red\",\"green\"]}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnChange\",\"target\":\"multiselect-1\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-select-on-change-multi",
       "case": "UpdateProp",
-      "description": "UpdateProp at Select.OnChangeMulti is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Select.OnChangeMulti is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"multiselect-1\",\"kind\":{\"$type\":\"Select\",\"label\":\"Tags\",\"multiple\":true,\"onChange\":\"<closure>\",\"source\":{\"$type\":\"Static\",\"value\":[{\"label\":\"Red\",\"value\":\"red\"},{\"label\":\"Green\",\"value\":\"green\"}]},\"values\":{\"$type\":\"Static\",\"value\":[\"red\",\"green\"]}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnChangeMulti\",\"target\":\"multiselect-1\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-split-panel-children",
       "case": "UpdateProp",
-      "description": "UpdateProp at SplitPanel.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at SplitPanel.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"split-1\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-stepper-children",
       "case": "UpdateProp",
-      "description": "UpdateProp at Stepper.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Stepper.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"stepper-no-onselect\",\"kind\":{\"$type\":\"Stepper\",\"activeStep\":{\"$type\":\"Static\",\"value\":1},\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}},{\"id\":\"markdown-2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}]}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"stepper-no-onselect\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-stepper-on-select",
       "case": "UpdateProp",
-      "description": "UpdateProp at Stepper.OnSelect is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Stepper.OnSelect is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"stepper-no-onselect\",\"kind\":{\"$type\":\"Stepper\",\"activeStep\":{\"$type\":\"Static\",\"value\":1},\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}},{\"id\":\"markdown-2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}]}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnSelect\",\"target\":\"stepper-no-onselect\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-summary-list-children",
       "case": "UpdateProp",
-      "description": "UpdateProp at SummaryList.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at SummaryList.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"summary-1\",\"kind\":{\"$type\":\"SummaryList\",\"children\":[{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}],\"heading\":\"Stats\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"summary-1\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-switch-cases",
       "case": "UpdateProp",
-      "description": "UpdateProp at Switch.Cases is refused and the tree is unchanged: the member is node-holding (list<SwitchCase>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Switch.Cases is refused and the tree is unchanged: the member is node-holding (list<SwitchCase>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"switch-predicate-only\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"switch-predicate-only-ready\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Ready to send\"}},\"when\":{\"$type\":\"State\",\"key\":\"form.valid\"}}],\"default\":{\"id\":\"switch-predicate-only-default\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Fill in the form to continue\"}},\"stateKey\":\"\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Cases\",\"target\":\"switch-predicate-only\",\"value\":[{\"child\":{\"id\":\"sw-n0\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n2\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n3\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n4\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n5\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n6\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n7\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n8\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n9\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n10\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n11\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n12\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n13\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n14\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n15\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n16\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n17\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n18\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n19\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-n20\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw-leaf\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}},\"match\":\"a\"}]}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-switch-default",
       "case": "UpdateProp",
-      "description": "UpdateProp at Switch.Default is refused and the tree is unchanged: the member is node-holding (node): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Switch.Default is refused and the tree is unchanged: the member is node-holding (node): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"switch-predicate-only\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"switch-predicate-only-ready\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Ready to send\"}},\"when\":{\"$type\":\"State\",\"key\":\"form.valid\"}}],\"default\":{\"id\":\"switch-predicate-only-default\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Fill in the form to continue\"}},\"stateKey\":\"\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Default\",\"target\":\"switch-predicate-only\",\"value\":{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-tabs-children",
       "case": "UpdateProp",
-      "description": "UpdateProp at Tabs.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Tabs.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
         "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"tabs-1\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-tabs-on-select",
       "case": "UpdateProp",
-      "description": "UpdateProp at Tabs.OnSelect is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Tabs.OnSelect is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnSelect\",\"target\":\"tabs-1\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-tabs-on-select-tag",
       "case": "UpdateProp",
-      "description": "UpdateProp at Tabs.OnSelectTag is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Tabs.OnSelectTag is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnSelectTag\",\"target\":\"tabs-1\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
       }
     },
     {
       "id": "update-prop-reach-refused-tree-on-select",
       "case": "UpdateProp",
-      "description": "UpdateProp at Tree.OnSelect is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. Only the refusal is asserted, not its code.",
+      "description": "UpdateProp at Tree.OnSelect is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
         "tree": "{\"id\":\"tree-selection-1\",\"kind\":{\"$type\":\"Tree\",\"items\":[{\"id\":\"harbour\",\"label\":\"Harbour\"},{\"id\":\"quay\",\"label\":\"Quay\"}],\"onSelect\":\"<closure>\",\"selectionStateKey\":\"selectedRow\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnSelect\",\"target\":\"tree-selection-1\",\"value\":\"probe\"}"
       },
       "expected": {
-        "verdict": "reject"
+        "verdict": "reject",
+        "code": "PathNotSupportedYet"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-badge",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Badge.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"badge-1\",\"kind\":{\"$type\":\"Badge\",\"label\":\"Beta\",\"variant\":\"Info\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"badge-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-box",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Box.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"dash-empty\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-button",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Button.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"action-navigate-target\",\"kind\":{\"$type\":\"Button\",\"label\":\"Read the documentation\",\"onClick\":{\"$type\":\"Navigate\",\"route\":\"/docs/orders\",\"target\":\"Blank\"}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"action-navigate-target\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-callout",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Callout.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\",\"tone\":\"Warning\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"callout-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-chart",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Chart.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"chart-state-rows\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Bar\",\"source\":{\"$type\":\"State\",\"defaultValue\":[{\"month\":\"Jan\",\"revenue\":980},{\"month\":\"Feb\",\"revenue\":1105}],\"key\":\"planRows\"},\"xField\":\"month\",\"yFields\":[\"revenue\"]}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"chart-state-rows\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-code-block",
+      "case": "UpdateProp",
+      "description": "UpdateProp at CodeBlock.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"code-1\",\"kind\":{\"$type\":\"CodeBlock\",\"code\":\"let x = 1\\nlet y = 2\",\"highlightLines\":[1,2],\"language\":\"fsharp\",\"lineNumbers\":true}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"code-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-custom",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Custom.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"custom-1\",\"kind\":{\"$type\":\"Custom\",\"componentId\":\"trend-card\",\"moduleId\":\"analytics\",\"props\":{}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"custom-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-data-grid",
+      "case": "UpdateProp",
+      "description": "UpdateProp at DataGrid.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"grid-repeat-header-1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"repeatHeader\":true,\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"grid-repeat-header-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-disclosure",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Disclosure.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"discl-1\",\"kind\":{\"$type\":\"Disclosure\",\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"defaultOpen\":true,\"heading\":\"Additional entitlements\",\"open\":{\"$type\":\"Static\",\"value\":false}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"discl-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-drawing",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Drawing.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"drawing-empty\",\"kind\":{\"$type\":\"Drawing\",\"shapes\":[],\"style\":{},\"viewBox\":{\"height\":100,\"minX\":0,\"minY\":0,\"width\":100}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"drawing-empty\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-embed",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Embed.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"embed-1\",\"kind\":{\"$type\":\"Embed\",\"src\":{\"$type\":\"Static\",\"value\":\"https://player.example/embed/harbour\"},\"title\":\"Harbour restoration, part two\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"embed-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-error-boundary",
+      "case": "UpdateProp",
+      "description": "UpdateProp at ErrorBoundary.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"boundary-1\",\"kind\":{\"$type\":\"ErrorBoundary\",\"child\":{\"id\":\"boundary-child\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child body\"}},\"fallback\":{\"id\":\"boundary-fallback\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Fallback rendered\",\"heading\":\"Couldn't render\",\"tone\":\"Warning\"}}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"boundary-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-fact",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Fact.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"fact-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-file-upload",
+      "case": "UpdateProp",
+      "description": "UpdateProp at FileUpload.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"upload-no-onselect\",\"kind\":{\"$type\":\"FileUpload\",\"accept\":[\".csv\",\"text/csv\"],\"label\":\"Upload CSV\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"upload-no-onselect\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-filters",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Filters.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"filters-date-range\",\"kind\":{\"$type\":\"Filters\",\"items\":[{\"kind\":{\"$type\":\"DateTimeRange\",\"variant\":\"Date\"},\"label\":\"Stay\",\"name\":\"stay\"}]}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"filters-date-range\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-form",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Form.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"form-tokens-freetext\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"labels\",\"kind\":{\"$type\":\"Tokens\"},\"label\":\"Labels\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Save\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"form-tokens-freetext\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-fragment-decl",
+      "case": "UpdateProp",
+      "description": "UpdateProp at FragmentDecl.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"frag-decl-1\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"frag-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Template body\"}},\"name\":\"card-template\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"frag-decl-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-fragment-ref",
+      "case": "UpdateProp",
+      "description": "UpdateProp at FragmentRef.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"frag-ref-1\",\"kind\":{\"$type\":\"FragmentRef\",\"name\":\"card-template\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"frag-ref-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-heading",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Heading.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"heading-1\",\"kind\":{\"$type\":\"Heading\",\"level\":2,\"text\":\"Channel performance\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"heading-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-icon",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Icon.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"icon-1\",\"kind\":{\"$type\":\"Icon\",\"icon\":\"sparkles\",\"size\":\"Large\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"icon-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-image",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Image.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"image-1\",\"kind\":{\"$type\":\"Image\",\"alt\":\"User avatar\",\"src\":{\"$type\":\"Static\",\"value\":\"/avatar.png\"},\"variant\":\"Avatar\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"image-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-label-value-row",
+      "case": "UpdateProp",
+      "description": "UpdateProp at LabelValueRow.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"lvr-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-link",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Link.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"link-1\",\"kind\":{\"$type\":\"Link\",\"href\":{\"$type\":\"Static\",\"value\":\"/about\"},\"label\":\"About us\",\"rel\":\"noopener\",\"target\":\"_blank\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"link-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-list",
+      "case": "UpdateProp",
+      "description": "UpdateProp at List.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"list-1\",\"kind\":{\"$type\":\"List\",\"items\":[\"First\",\"Second\"],\"ordered\":true}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"list-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-map",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Map.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"map-1\",\"kind\":{\"$type\":\"Map\",\"centreLatitude\":51.5,\"centreLongitude\":-0.12,\"source\":{\"$type\":\"Static\",\"value\":[{\"label\":\"London\",\"latitude\":51.5,\"longitude\":-0.12}]},\"zoom\":6}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"map-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-markdown",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Markdown.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"markdown-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-math",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Math.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"math-1\",\"kind\":{\"$type\":\"Math\",\"display\":\"Block\",\"source\":\"x^2 + y^2 = z^2\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"math-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-media",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Media.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"media-video-1\",\"kind\":{\"$type\":\"Media\",\"kind\":{\"$type\":\"Video\"},\"label\":\"Studio walkthrough\",\"src\":{\"$type\":\"Static\",\"value\":\"/walkthrough.mp4\"}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"media-video-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-metric",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Metric.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"tooltip-metric-1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Median latency\",\"trendPolarity\":\"LowerIsBetter\",\"value\":{\"$type\":\"Static\",\"value\":128}},\"tooltip\":{\"$type\":\"I18n\",\"args\":{},\"key\":\"metric.latency.hint\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"tooltip-metric-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-modal",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Modal.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"popover-open-1\",\"kind\":{\"$type\":\"Modal\",\"anchor\":\"help-trigger\",\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"modality\":\"Popover\",\"open\":{\"$type\":\"Static\",\"value\":true}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"popover-open-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-mount",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Mount.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"mount-no-onbubble\",\"kind\":{\"$type\":\"Mount\",\"capabilities\":[],\"channel\":{\"direction\":\"OutOnly\"},\"scopeId\":\"guest-sidebar\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"mount-no-onbubble\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-progress",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Progress.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Brand\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"progress-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-scroll-area",
+      "case": "UpdateProp",
+      "description": "UpdateProp at ScrollArea.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"scroll-1\",\"kind\":{\"$type\":\"ScrollArea\",\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"maxHeight\":320,\"orientation\":\"Vertical\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"scroll-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-select",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Select.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"multiselect-1\",\"kind\":{\"$type\":\"Select\",\"label\":\"Tags\",\"multiple\":true,\"onChange\":\"<closure>\",\"source\":{\"$type\":\"Static\",\"value\":[{\"label\":\"Red\",\"value\":\"red\"},{\"label\":\"Green\",\"value\":\"green\"}]},\"values\":{\"$type\":\"Static\",\"value\":[\"red\",\"green\"]}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"multiselect-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-skeleton",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Skeleton.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"s\",\"kind\":{\"$type\":\"Skeleton\",\"rows\":10000}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"s\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-sparkline",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Sparkline.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"spark-1\",\"kind\":{\"$type\":\"Sparkline\",\"source\":{\"$type\":\"Static\",\"value\":[1,2,3,2,4]}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"spark-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-split-panel",
+      "case": "UpdateProp",
+      "description": "UpdateProp at SplitPanel.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"split-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-stepper",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Stepper.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"stepper-no-onselect\",\"kind\":{\"$type\":\"Stepper\",\"activeStep\":{\"$type\":\"Static\",\"value\":1},\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}},{\"id\":\"markdown-2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}]}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"stepper-no-onselect\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-summary-list",
+      "case": "UpdateProp",
+      "description": "UpdateProp at SummaryList.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"summary-1\",\"kind\":{\"$type\":\"SummaryList\",\"children\":[{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}],\"heading\":\"Stats\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"summary-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-switch",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Switch.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"switch-predicate-only\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"switch-predicate-only-ready\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Ready to send\"}},\"when\":{\"$type\":\"State\",\"key\":\"form.valid\"}}],\"default\":{\"id\":\"switch-predicate-only-default\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Fill in the form to continue\"}},\"stateKey\":\"\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"switch-predicate-only\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-tabs",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Tabs.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"tabs-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-text",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Text.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"text-1\",\"kind\":{\"$type\":\"Text\",\"text\":\"Revenue rose *4%* to [£412k](cite:rev) & <b>held</b> - `q3`, \\\"_net_\\\".\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"text-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-toast",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Toast.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true},\"tone\":\"Success\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"toast-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-tree",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Tree.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
+      "input": {
+        "tree": "{\"id\":\"tree-selection-1\",\"kind\":{\"$type\":\"Tree\",\"items\":[{\"id\":\"harbour\",\"label\":\"Harbour\"},{\"id\":\"quay\",\"label\":\"Quay\"}],\"onSelect\":\"<closure>\",\"selectionStateKey\":\"selectedRow\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"tree-selection-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {

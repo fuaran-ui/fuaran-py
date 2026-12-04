@@ -12336,9 +12336,18 @@
               "type": "string"
             },
             "value": {
-              "not": {
-                "type": "null"
-              }
+              "allOf": [
+                {
+                  "not": {
+                    "type": "null"
+                  }
+                },
+                {
+                  "not": {
+                    "const": "<closure>"
+                  }
+                }
+              ]
             }
           },
           "required": [

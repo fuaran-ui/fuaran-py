@@ -33,7 +33,8 @@ from typing import cast
 from ..limits import MAX_NODE_DEPTH, MAX_NODES
 from ..model import Arr, Node, Obj, Value
 from ..result import LIMIT_EXCEEDED as DECODE_LIMIT_EXCEEDED
-from ..result import Ok
+from ..result import Err, Ok
+from ..schema import generated as _g
 from ..schema.decode import (
     _DROP,
     _STYLE_DEFAULTS,
@@ -47,7 +48,9 @@ from ..schema.decode import (
     _expect_string,
     _Fail,
     _unpack_schema,
+    decode_node,
 )
+from ..schema.encode import encode_node
 from .enumeration import KEYED, children, find_node, map_children, ordered_children, walk, with_ordered_children
 
 # ── Error + result surface ──────────────────────────────────────────────────
@@ -535,6 +538,71 @@ def _update_field(field: str, value: Value, kind: Obj) -> _Outcome:
     return _Outcome("updated", Obj(kind.tag, fields))
 
 
+# ── The members UpdateProp reaches (WIRE_FORMAT 3.4, Phase 2948's rule) ──────
+#
+# A top-level path reaches every member its kind declares except a closure-typed
+# one and one that holds a node. The rule is one predicate over the generated IDL
+# tables, so a member a later revision declares is reached on regeneration. The
+# hand table above answers first (it is also the tree diff's addressable surface,
+# ``diff._reverse_fields``); a member it does not name and the rule reaches is
+# written here, and every other name keeps the answer the table gives it.
+
+
+def _holds_node(t: _g.T, seen: set[str]) -> bool:
+    """Whether a value of ``t`` can carry a node: a node, or a list, map, record or
+    union whose members can (transitively through the generated tables)."""
+    if t.kind == "node":
+        return True
+    if t.of is not None and _holds_node(t.of, seen):
+        return True
+    if any(_holds_node(a, seen) for a in t.args):
+        return True
+    if t.kind not in ("record", "union") or t.name is None or t.name in seen:
+        return False
+    seen.add(t.name)
+    rows = (
+        _g.RECORD_FIELDS.get(t.name, ())
+        if t.kind == "record"
+        else tuple(f for fs in _g.UNION_CASE_FIELDS.get(t.name, {}).values() for f in fs)
+    )
+    return any(f.on_wire and _holds_node(f.type, seen) for f in rows)
+
+
+def _reaches(f: _g.F) -> bool:
+    return f.on_wire and f.type.kind != "fn" and not _holds_node(f.type, set())
+
+
+#: (kind tag, PascalCase path) -> the member's IDL row, for every member the rule reaches.
+_UPDATE_PROP_REACH: dict[tuple[str, str], _g.F] = {
+    (kind, f.name[:1].upper() + f.name[1:]): f for kind, rows in _g.KIND_FIELDS.items() for f in rows if _reaches(f)
+}
+
+
+def _is_binding(t: _g.T) -> bool:
+    return t.kind == "union" and t.name == "Binding"
+
+
+def _write_reached(row: _g.F, value: Value, node: Node) -> _Outcome:
+    """Write a reached member the hand table does not name, through the decoder.
+
+    The node, holding the op's value at the member (``null`` clears it), is encoded
+    and decoded by this host's node decoder, and the decoded kind is the result: the
+    value is read by the member's own decode rule, a relational rule of the kind (such
+    as ``multiple`` beside a ``value``) is applied, and an omitted default is dropped,
+    so the tree holds only what a decode could have produced.
+    """
+    fields = dict(node.kind.fields)
+    if value is None:
+        fields.pop(row.name, None)
+    else:
+        fields[row.name] = value
+    whole = decode_node(encode_node(Node(node.id, Obj(node.kind.tag, fields), node.extras)))
+    if isinstance(whole, Err):
+        tag = "overLimit" if whole.error.code == DECODE_LIMIT_EXCEEDED else "typeMismatch"
+        return _Outcome(tag, detail=whole.error.message)
+    return _Outcome("updated", whole.value.kind)
+
+
 # ── UpdateProp path parser (WIRE_FORMAT.md §3.4 grammar — Phase-364 parity) ──
 #
 #   path     := segment ( "." segment )*
@@ -596,7 +664,7 @@ def _parse_path(path: str) -> list[_PathSeg] | str:
 
 # ── UpdateProp nested surface (Phase-364 parity) ─────────────────────────────
 #
-# Mirrors the F#/TS nested legs: grid ``Columns[i].{Label,Format,Width}``,
+# Mirrors the F#/TS nested legs: grid ``Columns[i].{Label,Field,Format,Width}``,
 # chart ``YFields[i]`` (indexed scalar leaf), tabs
 # ``TabHeaders[i].{Label,Icon,Disabled}``, form
 # ``Fields[i].{Label,Required,Help}``. Closure-bearing sub-fields
@@ -631,6 +699,7 @@ _NESTED_RECORD_LISTS: dict[str, dict[str, tuple[str, dict[str, tuple[str, _Coerc
             "columns",
             {
                 "Label": ("label", _coerce_string),
+                "Field": ("field", _coerce_string),
                 "Format": ("format", _coerce_cell_format),
                 "Width": ("width", _coerce_column_width),
             },
@@ -833,8 +902,25 @@ def _apply_one(op: Obj, root: Node) -> ApplyResult:
             return _ok(tree)
 
         if len(segs) == 1 and segs[0].index is None:
-            # Top-level path — the original per-kind field dispatch.
+            # Top-level path — the per-kind field dispatch, then the derived reach.
             outcome = _update_field(path, value, node.kind)
+            row = _UPDATE_PROP_REACH.get((node.kind.tag or "", path))
+            if outcome.tag in ("unknownField", "notSupported") and row is not None:
+                if _is_binding(row.type) and value is not None:
+                    # A binding-typed member applies as ReplaceBinding at that slot (3.4):
+                    # a binding object, or a bare value read as Static.
+                    binding = (
+                        value
+                        if isinstance(value, Obj) and value.tag in BINDING_CASES
+                        else Obj("Static", {"value": value})
+                    )
+                    rb = _apply_one(Obj("ReplaceBinding", {"binding": binding, "slot": path, "target": target}), root)
+                    if isinstance(rb, ApplyErr) and rb.error.code == SLOT_NOT_FOUND:
+                        return _fail(
+                            FIELD_NOT_FOUND, f"Field '{path}' not found on node '{target}': {rb.error.message}"
+                        )
+                    return rb
+                outcome = _write_reached(row, value, node)
             if outcome.tag == "updated":
                 assert outcome.kind is not None
                 return _finish(outcome.kind)

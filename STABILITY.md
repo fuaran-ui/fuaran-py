@@ -15,6 +15,36 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (op appliers) — `UpdateProp` reaches every declared member but a closure or a node (Phase 2949)
+
+No reader, type or signature moves. `apply` now applies a top-level `UpdateProp` at every member the target's kind
+declares, except a closure-typed member and one that holds a node (WIRE_FORMAT 3.4, ruled in Phase 2948), where before
+it refused all but 70 with `FieldNotFound` or `PathNotSupportedYet`. The reach is derived from the generated
+`KIND_FIELDS` table, not listed, and the per-kind dispatch (`_FIELDS`, also the tree diff's addressable surface) still
+answers first, so no refusal code it gave moves. A member it does not name is written through the decoder: the value
+is read by the member's own decode rule (a value it refuses is `KindMismatch`, or `LimitExceeded` past a 21 bound) and
+an omitted default dropped. At a binding-typed member the op applies as the `ReplaceBinding` naming the member as its
+slot, a bare value read as `Static`. The retired `Box` names stay reached. `UpdateProp` at `DataGrid`
+`Columns[i].Field` now writes the column's `field`. No op that applied before is refused. The 138 members now applied:
+`Box` (BreakBefore, KeepTogether, Layout, Role); `Button` (Affordance, Disabled, Icon, Label, OnClick, Variant);
+`Chart` (Annotations, DataLabels, Interval, Kind, LegendPosition, PathField, Scale, SizeField, SortBy, Source,
+Stacked, Subtitle, Title, ValueFormat, WithheldField, XField, XScale, XTitle, YFields, YTitle); `CodeBlock` (Code,
+Copyable, HighlightLines, Language, LineNumbers); `Custom` (ComponentId, ContentHash, ExposedNodeIds, ModuleId,
+Props); `DataGrid` (Columns, DefaultSort, EditOpKey, EditStateKey, Editable, Exportable, KeepRowsTogether, PageSize,
+PageStateKey, Reorderable, RepeatHeader, RowKeyField, RowTotal, SortStateKey, Source, StaticRows, TransferInKey,
+TransferOutKey, WindowStateKey); `Drawing` (Description, Shapes, Style, Title, ViewBox); `Embed` (AspectRatio,
+Permissions, Src, Title); `FileUpload` (Accept, AcceptPaste, Capture, Destination, Disabled, DropTarget, Label,
+MaxBytes, MaxFiles, Multiple); `Filters` (Items); `Form` (Disabled, Fields, OnSubmit, SubmitLabel); `FragmentDecl`
+(Effect, Holes); `Image` (Src, SrcSet); `Link` (Protection); `List` (Items, Ordered); `Map` (CentreLatitude,
+CentreLongitude, Source, Zoom); `Markdown` (Citations); `Math` (Display, Source); `Media` (Kind, Src, Tracks,
+Transcript); `Metric` (Comparisons); `Modal` (Anchor, Dismissable, Heading, Modality, OnDismiss, Open); `Mount`
+(Capabilities, Channel, ScopeId); `ScrollArea` (MaxHeight, MaxWidth, Orientation); `Select` (Affordance, Disabled,
+Groups, Label, Multiple, Placeholder, Source, Value, Values); `Sparkline` (Source); `Switch` (AutoAdvanceMs, On,
+StateKey); `Tabs` (ActiveIndex, ActiveTag, TabHeaders, TabTags); `Toast` (Dismissable, Message, Open, Tone); `Tree`
+(ExpandedStateKey, Items, SelectionStateKey). The bundled corpus snapshot gains `apply/update-prop-reach-apply.json`,
+which `tests/test_update_prop_apply.py` certifies (a refusal vector there names no code), and the capability manifest
+claims it.
+
 ### breaking (op appliers) — a multi-select has no `Value` slot (Phase 2954)
 
 No reader, type or signature moves. A `ReplaceBinding` of `Value` on a `Select` with `multiple` true is refused with

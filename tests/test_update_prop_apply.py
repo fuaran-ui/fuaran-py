@@ -4,10 +4,12 @@ Certifies this host against the shared ``apply/update-prop-apply.json`` family,
 (Phase 2942) against ``apply/slot-reach-apply.json``, the slots
 ``ReplaceBinding`` reaches, and (Phase 2943) against
 ``apply/replace-binding-value-apply.json``, a ``Static`` value the slot cannot
-read refused, which share its vector shape:
+read refused, and (Phase 2949) against ``apply/update-prop-reach-apply.json``,
+the members ``UpdateProp`` reaches, which share its vector shape:
 each vector's tree and op are decoded by this host's own decoders and applied.
 A ``reject`` vector requires the named refusal code (``LimitExceeded`` for a
-WIRE_FORMAT 21 bound, ``KindMismatch`` for a value the slot cannot hold); an
+WIRE_FORMAT 21 bound, ``KindMismatch`` for a value the slot cannot hold), or any
+refusal where it names no code (an excluded member, whose code is not pinned); an
 ``accept`` vector requires the canonical re-encoding of the applied tree to
 equal ``expected.tree`` byte for byte — so a field set to its declared default
 is omitted exactly as a decode omits it.
@@ -26,7 +28,7 @@ from fuaran_ui.ops.apply import ApplyErr, Ok
 from fuaran_ui.schema.encode import encode_node
 
 APPLY_CORPUS_ROOT = CORPUS_ROOT / "apply"
-_FAMILY_IDS = ("updatePropApply", "slotReachApply", "replaceBindingValueApply")
+_FAMILY_IDS = ("updatePropApply", "slotReachApply", "replaceBindingValueApply", "updatePropReachApply")
 
 
 def _family(family_id: str) -> tuple[dict, list[dict]]:
@@ -68,7 +70,8 @@ def test_update_prop_apply_vector(vector: dict) -> None:
         assert isinstance(result, Ok), f"expected accept, refused: {result}"
         assert encode_node(result.value) == expected["tree"]
     elif expected["verdict"] == "reject":
-        assert isinstance(result, ApplyErr), f"expected a {expected['code']} refusal, the op applied"
-        assert result.error.code == expected["code"]
+        assert isinstance(result, ApplyErr), f"expected a {expected.get('code', 'any')} refusal, the op applied"
+        if "code" in expected:
+            assert result.error.code == expected["code"]
     else:
         raise AssertionError(f"unknown verdict {expected['verdict']!r}")

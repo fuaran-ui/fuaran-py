@@ -858,6 +858,7 @@ def _read_binding(binding: Value, kind: Obj, camel: str) -> _Coerced:
     """
     if not (isinstance(binding, Obj) and binding.tag == "Static"):
         return _Coerced(True, binding)
+    read: Callable[[object, str], object]
     if kind.tag == "Switch" and camel == "on":
         # `Switch` decodes through its own function, not a KIND_SCHEMAS entry (Phase 2956).
         read = _decode_switch_on

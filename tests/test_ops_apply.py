@@ -466,6 +466,46 @@ def test_replace_binding_unreadable_static_is_kind_mismatch() -> None:
     assert _err(result) == "KindMismatch"
 
 
+# fuaran#2956 finding F3: a ReplaceBinding at Switch.On whose State carries no default (null
+# or absent) re-encodes in the compact `stateKey` spelling, as the node path does (3.4, 5);
+# a State that carries a default is still written at `on`.
+_SWITCH = {
+    "$type": "Switch",
+    "cases": [{"child": {"id": "a", "kind": {"$type": "Markdown", "text": "A"}}, "match": "x"}],
+    "default": {"id": "d", "kind": {"$type": "Markdown", "text": "D"}},
+    "stateKey": "old",
+}
+
+
+def _replace_switch_on(binding: dict) -> object:
+    base = decode_node(json.dumps({"id": "w", "kind": _SWITCH}))
+    op = decode_op(json.dumps({"$type": "ReplaceBinding", "binding": binding, "slot": "On", "target": "w"}))
+    assert isinstance(base, Ok) and isinstance(op, Ok)
+    return apply(op.value, base.value)
+
+
+@pytest.mark.parametrize(
+    "binding",
+    [{"$type": "State", "key": "k"}, {"$type": "State", "defaultValue": None, "key": "k"}],
+    ids=["absent-default", "null-default"],
+)
+def test_replace_binding_switch_on_default_free_state_writes_state_key(binding: dict) -> None:
+    result = _replace_switch_on(binding)
+    assert isinstance(result, Ok), f"refused: {result}"
+    decoded = decode_node(json.dumps({"id": "w", "kind": {**_SWITCH, "stateKey": "k"}}))
+    assert isinstance(decoded, Ok)
+    assert encode_node(result.value) == encode_node(decoded.value)
+    assert '"stateKey":"k"' in encode_node(result.value)
+
+
+def test_replace_binding_switch_on_state_with_default_writes_on() -> None:
+    result = _replace_switch_on({"$type": "State", "defaultValue": "a", "key": "k"})
+    assert isinstance(result, Ok), f"refused: {result}"
+    written = encode_node(result.value)
+    assert '"on":{"$type":"State","defaultValue":"a","key":"k"}' in written
+    assert '"stateKey"' not in written
+
+
 def test_reorder_mismatch() -> None:
     base = fuaran.stack("s", children=[fuaran.markdown("a", "x"), fuaran.markdown("b", "y")])
     op = Obj("ReorderChildren", {"newOrder": Arr(["a", "z"]), "parentId": "s"})

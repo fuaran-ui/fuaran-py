@@ -1,6 +1,6 @@
 {
   "family": "replaceBindingValueApply",
-  "description": "ReplaceBinding with a Static value of the wrong type for the slot is refused with KindMismatch (WIRE_FORMAT section 3.4's apply-time mapping, the value read by the slot's own decode rule as section 5 says for an op; idl.json: the binding's value type is checked against the slot when the op is applied). One vector per slot type: a boolean, a float, an integer and a string slot, the rows slot, and the float-list, option-list, marker-list and string-list slots, plus a pair-shaped object and an object at Metric.Value. Two accepting vectors tell a wrongly-typed VALUE apart from an unreadable DEFAULT, which is carried (Phase 2926). AUTHORED from the specification (Phase 2943), not emitted by a host. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. A `reject` vector requires apply to refuse with `expected.code`; an `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
+  "description": "ReplaceBinding with a Static value of the wrong type for the slot is refused with KindMismatch (WIRE_FORMAT section 3.4's apply-time mapping, the value read by the slot's own decode rule as section 5 says for an op; idl.json: the binding's value type is checked against the slot when the op is applied). One vector per slot type: a boolean, a float, an integer and a string slot, the rows slot, and the float-list, option-list, marker-list and string-list slots, plus a pair-shaped object and an object at Metric.Value. Two accepting vectors tell a wrongly-typed VALUE apart from an unreadable DEFAULT, which is carried (Phase 2926). Eleven accepting vectors pin the other half of the rule (Phase 2955): a Static value the slot CAN read is applied, and the typed value the slot's decode rule reads is written - an integer at the three integer slots, a non-finite sentinel at the four float slots, and an array at the option-list, marker-list, string-list and float-list slots. AUTHORED from the specification (Phases 2943 and 2955), not emitted by a host. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. A `reject` vector requires apply to refuse with `expected.code`; an `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
   "vectors": [
     {
       "id": "replace-binding-value-bool-slot-string",
@@ -169,6 +169,149 @@
       "expected": {
         "verdict": "accept",
         "tree": "{\"id\":\"temp\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Temperature\",\"value\":{\"$type\":\"State\",\"defaultValue\":{\"a\":1},\"key\":\"temp.value\"}}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-int-slot-integer",
+      "case": "ReplaceBinding",
+      "description": "A Static 2 at Stepper.ActiveStep, a Binding<int>. The integer rule (section 7.1) reads it, so the op applies and the integer is written. The reference host refused it before Phase 2955, casting the decoded number to an integer.",
+      "input": {
+        "tree": "{\"id\":\"steps\",\"kind\":{\"$type\":\"Stepper\",\"activeStep\":{\"$type\":\"Static\",\"value\":1},\"children\":[{\"id\":\"s1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"One\"}},{\"id\":\"s2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Two\"}},{\"id\":\"s3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Three\"}}]}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":2},\"slot\":\"ActiveStep\",\"target\":\"steps\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"steps\",\"kind\":{\"$type\":\"Stepper\",\"activeStep\":{\"$type\":\"Static\",\"value\":2},\"children\":[{\"id\":\"s1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"One\"}},{\"id\":\"s2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Two\"}},{\"id\":\"s3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Three\"}}]}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-int-slot-integral-number",
+      "case": "ReplaceBinding",
+      "description": "A Static 1.0 at Tabs.ActiveIndex, a Binding<int>. An integral number spelled with a fraction part is an integer to the integer rule (section 7.1), so the op applies and the value is written as 1.",
+      "input": {
+        "tree": "{\"id\":\"tabs\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"t1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"First\"}},{\"id\":\"t2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Second\"}}],\"tabHeaders\":[{\"label\":\"First\"},{\"label\":\"Second\"}]}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":1.0},\"slot\":\"ActiveIndex\",\"target\":\"tabs\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"tabs\",\"kind\":{\"$type\":\"Tabs\",\"activeIndex\":{\"$type\":\"Static\",\"value\":1},\"children\":[{\"id\":\"t1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"First\"}},{\"id\":\"t2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Second\"}}],\"tabHeaders\":[{\"label\":\"First\"},{\"label\":\"Second\"}]}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-int-slot-row-total",
+      "case": "ReplaceBinding",
+      "description": "A Static 2 at DataGrid.RowTotal, an optional Binding<int>. The integer rule reads it, so the op applies and the member is written.",
+      "input": {
+        "tree": "{\"id\":\"grid\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":2},\"slot\":\"RowTotal\",\"target\":\"grid\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"grid\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"rowKeyField\":\"line\",\"rowTotal\":{\"$type\":\"Static\",\"value\":2},\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-string-list-slot-strings",
+      "case": "ReplaceBinding",
+      "description": "A Static array of strings at Select.Values on a multi-select, a Binding<list<string>>. The slot reads each element as a string, so the op applies and the list is written.",
+      "input": {
+        "tree": "{\"id\":\"tags\",\"kind\":{\"$type\":\"Select\",\"label\":\"Tags\",\"multiple\":true,\"source\":{\"$type\":\"State\",\"key\":\"tagOptions\"},\"values\":{\"$type\":\"State\",\"key\":\"tags\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":[\"north\",\"south\"]},\"slot\":\"Values\",\"target\":\"tags\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"tags\",\"kind\":{\"$type\":\"Select\",\"label\":\"Tags\",\"multiple\":true,\"source\":{\"$type\":\"State\",\"key\":\"tagOptions\"},\"values\":{\"$type\":\"Static\",\"value\":[\"north\",\"south\"]}}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-option-slot-options",
+      "case": "ReplaceBinding",
+      "description": "A Static array of label/value options at Select.Source. The slot reads each element as an option, so the op applies and the options are written.",
+      "input": {
+        "tree": "{\"id\":\"region\",\"kind\":{\"$type\":\"Select\",\"label\":\"Region\",\"source\":{\"$type\":\"State\",\"key\":\"regionOptions\"},\"value\":{\"$type\":\"State\",\"key\":\"region\"}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":[{\"label\":\"North\",\"value\":\"n\"},{\"label\":\"South\",\"value\":\"s\"}]},\"slot\":\"Source\",\"target\":\"region\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"region\",\"kind\":{\"$type\":\"Select\",\"label\":\"Region\",\"source\":{\"$type\":\"Static\",\"value\":[{\"label\":\"North\",\"value\":\"n\"},{\"label\":\"South\",\"value\":\"s\"}]},\"value\":{\"$type\":\"State\",\"key\":\"region\"}}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-marker-slot-markers",
+      "case": "ReplaceBinding",
+      "description": "A Static array of markers at Map.Source, a Binding<list<MapMarker>>. The slot reads each element as a marker, so the op applies and the markers are written.",
+      "input": {
+        "tree": "{\"id\":\"depots\",\"kind\":{\"$type\":\"Map\",\"centreLatitude\":51.5,\"centreLongitude\":-0.12,\"source\":{\"$type\":\"State\",\"key\":\"depots\"},\"zoom\":6}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":[{\"label\":\"Depot\",\"latitude\":51.5,\"longitude\":-0.12}]},\"slot\":\"Source\",\"target\":\"depots\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"depots\",\"kind\":{\"$type\":\"Map\",\"centreLatitude\":51.5,\"centreLongitude\":-0.12,\"source\":{\"$type\":\"Static\",\"value\":[{\"label\":\"Depot\",\"latitude\":51.5,\"longitude\":-0.12}]},\"zoom\":6}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-float-list-slot-numbers",
+      "case": "ReplaceBinding",
+      "description": "A Static array at Sparkline.Source, a Binding<list<float>>, holding numbers and a non-finite sentinel. The slot reads each element as a float, so the op applies and the series is written.",
+      "input": {
+        "tree": "{\"id\":\"spark\",\"kind\":{\"$type\":\"Sparkline\",\"source\":{\"$type\":\"Static\",\"value\":[1,2,3]}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":[1,2.5,\"NaN\"]},\"slot\":\"Source\",\"target\":\"spark\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"spark\",\"kind\":{\"$type\":\"Sparkline\",\"source\":{\"$type\":\"Static\",\"value\":[1,2.5,\"NaN\"]}}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-float-slot-nan",
+      "case": "ReplaceBinding",
+      "description": "A Static \"NaN\" at Metric.Value, a Binding<float>. The float rule reads the three non-finite sentinels (section 2), so the op applies and the sentinel is written; it is not a string at a float slot.",
+      "input": {
+        "tree": "{\"id\":\"temp\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Temperature\",\"value\":{\"$type\":\"Static\",\"value\":4}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":\"NaN\"},\"slot\":\"Value\",\"target\":\"temp\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"temp\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Temperature\",\"value\":{\"$type\":\"Static\",\"value\":\"NaN\"}}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-float-slot-infinity",
+      "case": "ReplaceBinding",
+      "description": "A Static \"Infinity\" at Metric.Trend, an optional Binding<float>. The float rule reads the sentinel, so the op applies and the member is written.",
+      "input": {
+        "tree": "{\"id\":\"temp\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Temperature\",\"value\":{\"$type\":\"Static\",\"value\":4}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":\"Infinity\"},\"slot\":\"Trend\",\"target\":\"temp\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"temp\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Temperature\",\"trend\":{\"$type\":\"Static\",\"value\":\"Infinity\"},\"value\":{\"$type\":\"Static\",\"value\":4}}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-float-slot-negative-infinity",
+      "case": "ReplaceBinding",
+      "description": "A Static \"-Infinity\" at LabelValueRow.Value, a Binding<float>. The float rule reads the sentinel, so the op applies and the sentinel is written.",
+      "input": {
+        "tree": "{\"id\":\"total\",\"kind\":{\"$type\":\"LabelValueRow\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":12}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":\"-Infinity\"},\"slot\":\"Value\",\"target\":\"total\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"total\",\"kind\":{\"$type\":\"LabelValueRow\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":\"-Infinity\"}}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-fraction-slot-nan",
+      "case": "ReplaceBinding",
+      "description": "A Static \"NaN\" at Progress.Fraction, a Binding<float>. The float rule reads the sentinel, so the op applies and the sentinel is written.",
+      "input": {
+        "tree": "{\"id\":\"load\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.5}}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":\"NaN\"},\"slot\":\"Fraction\",\"target\":\"load\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"load\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":\"NaN\"}}}"
       }
     }
   ]

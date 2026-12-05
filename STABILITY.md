@@ -15,6 +15,18 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### conformance (bundled corpus) — a ReplaceBinding's readable `Static` value is applied (Phase 2955)
+
+No reader, applier, type or signature moves: `apply` already applied each value the corpus's eleven new
+`replaceBindingValueApply` accepting vectors carry (an integer at `Stepper.ActiveStep`, `Tabs.ActiveIndex` and
+`DataGrid.RowTotal`; a non-finite sentinel at the four float slots; an array at `Select.Values`, `Select.Source`,
+`Map.Source` and `Sparkline.Source`) and wrote the bytes they pin, measured before the corpus change. The bundled
+snapshot carries the family's new vectors and names the corpus commit that adds them; the capability manifest's
+`corpusAuthority` names the same commit. Measured beside it and not changed here: where the slot's decode rule reads a
+value otherwise than the op carried it, this host writes the value as carried — a `Static` equal to an omit-default
+slot's declared default (`0` at `Stepper.ActiveStep` / `Tabs.ActiveIndex`, which this host's own node codec omits), a
+bare option string at `Select.Source`, and a row cell holding an array or object — so no vector pins those yet.
+
 ### behavioural (op appliers) — `UpdateProp` refuses with one code on every host (Phase 2950)
 
 No reader, type or signature moves, and no op moves between applied and refused: a refused top-level `UpdateProp`

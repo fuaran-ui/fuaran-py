@@ -3262,6 +3262,17 @@ def _decode_box_layout(value: object, path: str) -> Obj:
 KIND_SCHEMAS["Box"] = _kind_schema("Box", {"layout": _decode_box_layout, "heading": (_decode_text_source, ("title",))})
 
 
+def _decode_switch_on(value: object, path: str) -> Value:
+    """``Switch.on`` — a ``Binding<string>``, read as every other one is (ruled 2026-12-03, Phase 2956).
+
+    A ``Static`` holding anything but a string (``null`` and no value included) is WRONG_TYPE at ``on.value``, as at
+    ``Link.href``, never kept; a default the string reading refuses is carried (WIRE_FORMAT §5). ``Switch`` decodes
+    through :func:`_decode_switch`, not a ``KIND_SCHEMAS`` entry, so the apply engine reads a ``ReplaceBinding``'s
+    ``Static`` value at ``Switch.On`` by this reader (§3.4).
+    """
+    return _decode_binding_string(value, path)
+
+
 def _decode_switch(obj: dict, path: str) -> Obj:
     """Switch — the binding-selected conditional child (Phase 392; the selector
     widened to any Binding by Phase 768).
@@ -3281,7 +3292,7 @@ def _decode_switch(obj: dict, path: str) -> Obj:
         "default": _decode_single_node(_require(obj, "default", path), f"{path}.default"),
     }
     if "on" in obj:
-        selector = _decode_binding(obj["on"], f"{path}.on")
+        selector = _decode_switch_on(obj["on"], f"{path}.on")
         if isinstance(selector, Obj) and selector.tag == "State" and "defaultValue" not in selector.fields:
             fields["stateKey"] = selector.fields["key"]
         else:

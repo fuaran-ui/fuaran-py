@@ -15,6 +15,19 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### breaking (decoder, op appliers) — `Switch.on` is read as a `Binding<string>` (Phase 2956)
+
+No type or signature moves. `Switch.on` is a `Binding<string>`, decoded as every other one is (ruled 2026-12-03,
+WIRE_FORMAT §3.2): a `Static` whose value is not a string (a number, a boolean, an object, an array, `null`, or no
+value) is refused by `decode_node` with `WRONG_TYPE` at `$.kind.on.value`, as at `Link.href`. This host read `on`
+through the reader a `Binding<JSON>` takes and kept such a value, so a document the reference host refuses decoded
+here. `apply` reads a `ReplaceBinding`'s (or a binding-typed `UpdateProp`'s) `Static` value at `Switch.On` by the same
+reader, `_decode_switch_on`, so such a value is now refused with `KindMismatch` where it applied (`Switch` decodes
+through its own function, not a `KIND_SCHEMAS` entry, so the value was written unread). A `State` whose default the
+string reading refuses is not refused: its default is carried (§5), as before. The bundled snapshot carries the six
+`reject-2956-switch-on-static-*` fixtures and names the corpus commit that adds them; the capability manifest's
+`corpusAuthority` names the same commit.
+
 ### behavioural (op appliers) — a ReplaceBinding's `Static` value is written as the slot decodes it (Phase 2955)
 
 No type, signature or refusal moves. When `ReplaceBinding` carries a `Static` binding at a binding-typed member, the

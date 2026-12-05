@@ -43,6 +43,7 @@ from ..schema.decode import (
     KIND_SCHEMAS,
     ORIENTATION,
     TEXT_SOURCE_CASES,
+    _decode_switch_on,
     _expect_bool,
     _expect_int,
     _expect_string,
@@ -857,11 +858,18 @@ def _read_binding(binding: Value, kind: Obj, camel: str) -> _Coerced:
     """
     if not (isinstance(binding, Obj) and binding.tag == "Static"):
         return _Coerced(True, binding)
-    entry = next((e for e in (_unpack_schema(x) for x in KIND_SCHEMAS.get(kind.tag or "", [])) if e[0] == camel), None)
-    if entry is None:
-        return _Coerced(True, binding)
+    if kind.tag == "Switch" and camel == "on":
+        # `Switch` decodes through its own function, not a KIND_SCHEMAS entry (Phase 2956).
+        read = _decode_switch_on
+    else:
+        entry = next(
+            (e for e in (_unpack_schema(x) for x in KIND_SCHEMAS.get(kind.tag or "", [])) if e[0] == camel), None
+        )
+        if entry is None:
+            return _Coerced(True, binding)
+        read = entry[2]
     try:
-        return _Coerced(True, cast(Value, entry[2](_to_raw(binding), "$value")))
+        return _Coerced(True, cast(Value, read(_to_raw(binding), "$value")))
     except _Fail as f:
         return _Coerced(False, detail=f.error.message)
 

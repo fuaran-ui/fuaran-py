@@ -5091,6 +5091,66 @@
       "description": "UpdateProp value that is the closure placeholder: a structured JSON position, not a closure slot (Phase 2951)"
     },
     {
+      "id": "reject-2956-switch-on-static-number",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2956-switch-on-static-number.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.on.value",
+      "description": "a Switch whose `on` is a `Static` holding a JSON number. `Switch.on` is a `Binding<string>` and is decoded as every other `Binding<string>` slot is (`Link.href` refuses the same value at `$.kind.href.value` on every host), so a `Static` whose value is not a string is refused, never kept, coerced or written as a stand-in (ruled 2026-12-03, Phase 2956)"
+    },
+    {
+      "id": "reject-2956-switch-on-static-boolean",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2956-switch-on-static-boolean.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.on.value",
+      "description": "a Switch whose `on` is a `Static` holding a JSON boolean. `Switch.on` is a `Binding<string>` and is decoded as every other `Binding<string>` slot is (`Link.href` refuses the same value at `$.kind.href.value` on every host), so a `Static` whose value is not a string is refused, never kept, coerced or written as a stand-in (ruled 2026-12-03, Phase 2956)"
+    },
+    {
+      "id": "reject-2956-switch-on-static-null",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2956-switch-on-static-null.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.on.value",
+      "description": "a Switch whose `on` is a `Static` holding JSON null. `Switch.on` is a `Binding<string>` and is decoded as every other `Binding<string>` slot is (`Link.href` refuses the same value at `$.kind.href.value` on every host), so a `Static` whose value is not a string is refused, never kept, coerced or written as a stand-in (ruled 2026-12-03, Phase 2956)"
+    },
+    {
+      "id": "reject-2956-switch-on-static-no-value",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2956-switch-on-static-no-value.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.on.value",
+      "description": "a Switch whose `on` is a `Static` holding no `value` member at all. `Switch.on` is a `Binding<string>` and is decoded as every other `Binding<string>` slot is (`Link.href` refuses the same value at `$.kind.href.value` on every host), so a `Static` whose value is not a string is refused, never kept, coerced or written as a stand-in (ruled 2026-12-03, Phase 2956)"
+    },
+    {
+      "id": "reject-2956-switch-on-static-object",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2956-switch-on-static-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.on.value",
+      "description": "a Switch whose `on` is a `Static` holding a JSON object. `Switch.on` is a `Binding<string>` and is decoded as every other `Binding<string>` slot is (`Link.href` refuses the same value at `$.kind.href.value` on every host), so a `Static` whose value is not a string is refused, never kept, coerced or written as a stand-in (ruled 2026-12-03, Phase 2956)"
+    },
+    {
+      "id": "reject-2956-switch-on-static-array",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2956-switch-on-static-array.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.on.value",
+      "description": "a Switch whose `on` is a `Static` holding a JSON array (of strings). `Switch.on` is a `Binding<string>` and is decoded as every other `Binding<string>` slot is (`Link.href` refuses the same value at `$.kind.href.value` on every host), so a `Static` whose value is not a string is refused, never kept, coerced or written as a stand-in (ruled 2026-12-03, Phase 2956)"
+    },
+    {
       "id": "reject-2967-box-layout-not-object",
       "kind": "reject",
       "since": "0.112.1",

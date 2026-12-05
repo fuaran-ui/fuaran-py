@@ -10,6 +10,8 @@ F#/TS engines); no apply path throws.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from _corpus import CORPUS_ROOT, corpus_required
@@ -368,6 +370,100 @@ def test_slot_not_found() -> None:
     base = fuaran.markdown("md", "x")
     op = Obj("ReplaceBinding", {"binding": Obj("Static", {"value": 1}), "slot": "Source", "target": "md"})
     assert _err(_apply_op(op, base)) == "SlotNotFound"
+
+
+# Phase 2955 (findings F1, F2): a ReplaceBinding's Static value is read by the slot's own
+# decode rule and the typed value it reads is written, so re-encoding the applied tree
+# gives the bytes a decode of the same tree with the value at the member gives.
+_STEPS = [
+    {"id": "a", "kind": {"$type": "Markdown", "text": "A"}},
+    {"id": "b", "kind": {"$type": "Markdown", "text": "B"}},
+]
+_STATIC_READ_CASES = {
+    "stepper-active-step-default": (
+        {"$type": "Stepper", "activeStep": {"$type": "Static", "value": 1}, "children": _STEPS},
+        "ActiveStep",
+        "activeStep",
+        0,
+    ),
+    "tabs-active-index-default": (
+        {
+            "$type": "Tabs",
+            "activeIndex": {"$type": "Static", "value": 1},
+            "children": _STEPS,
+            "tabHeaders": [{"label": "A"}, {"label": "B"}],
+        },
+        "ActiveIndex",
+        "activeIndex",
+        0,
+    ),
+    "data-grid-nested-cell": (
+        {
+            "$type": "DataGrid",
+            "columns": [{"field": "line", "kind": {"$type": "Text"}, "label": "Line"}],
+            "rowKeyField": "line",
+            "source": {"$type": "Query", "name": "lines"},
+        },
+        "Source",
+        "source",
+        [{"cell": {"deep": [1, 2]}, "line": "x"}],
+    ),
+    "select-bare-option": (
+        {
+            "$type": "Select",
+            "label": "Region",
+            "source": {"$type": "State", "key": "options"},
+            "value": {"$type": "State", "key": "region"},
+        },
+        "Source",
+        "source",
+        ["a"],
+    ),
+}
+
+
+def _replace_static(kind: dict, slot: str, value: object) -> object:
+    base = decode_node(json.dumps({"id": "n", "kind": kind}))
+    op = decode_op(
+        json.dumps(
+            {"$type": "ReplaceBinding", "binding": {"$type": "Static", "value": value}, "slot": slot, "target": "n"}
+        )
+    )
+    assert isinstance(base, Ok) and isinstance(op, Ok)
+    return apply(op.value, base.value)
+
+
+@pytest.mark.parametrize("case", list(_STATIC_READ_CASES), ids=str)
+def test_replace_binding_static_is_written_as_the_slot_decodes_it(case: str) -> None:
+    kind, slot, member, value = _STATIC_READ_CASES[case]
+    result = _replace_static(kind, slot, value)
+    assert isinstance(result, Ok), f"refused: {result}"
+    decoded = decode_node(json.dumps({"id": "n", "kind": {**kind, member: {"$type": "Static", "value": value}}}))
+    assert isinstance(decoded, Ok)
+    assert encode_node(result.value) == encode_node(decoded.value)
+
+
+def test_replace_binding_static_default_omits_the_member() -> None:
+    kind, slot, member, value = _STATIC_READ_CASES["stepper-active-step-default"]
+    result = _replace_static(kind, slot, value)
+    assert isinstance(result, Ok)
+    assert f'"{member}"' not in encode_node(result.value)
+
+
+def test_replace_binding_static_cells_and_options_are_normalised() -> None:
+    grid_kind, grid_slot, _, grid_value = _STATIC_READ_CASES["data-grid-nested-cell"]
+    select_kind, select_slot, _, select_value = _STATIC_READ_CASES["select-bare-option"]
+    grid = _replace_static(grid_kind, grid_slot, grid_value)
+    select = _replace_static(select_kind, select_slot, select_value)
+    assert isinstance(grid, Ok) and isinstance(select, Ok)
+    assert '"source":{"$type":"Static","value":[{"cell":"<opaque>","line":"x"}]}' in encode_node(grid.value)
+    assert '"source":{"$type":"Static","value":[{"label":"a","value":"a"}]}' in encode_node(select.value)
+
+
+def test_replace_binding_unreadable_static_is_kind_mismatch() -> None:
+    kind, slot, _, _ = _STATIC_READ_CASES["tabs-active-index-default"]
+    result = _replace_static(kind, slot, "first")
+    assert _err(result) == "KindMismatch"
 
 
 def test_reorder_mismatch() -> None:

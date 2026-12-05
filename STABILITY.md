@@ -15,6 +15,17 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (op appliers) — a ReplaceBinding's `Static` value is written as the slot decodes it (Phase 2955)
+
+No type, signature or refusal moves. When `ReplaceBinding` carries a `Static` binding at a binding-typed member, the
+`Static` value is read by the slot's own decode rule and the typed value it reads is written; an unreadable value is
+refused with `KindMismatch` (the rule a `State` default already follows, Phase 2926). `apply` wrote the value as
+carried, so the applied tree re-encoded otherwise than a decode of the same tree: a `Static` `0` at the omit-default
+slots `Stepper.ActiveStep` and `Tabs.ActiveIndex` is now omitted, a row cell holding an array or object at
+`DataGrid.Source` is written `"<opaque>"`, and a bare option string at `Select.Source` is written as its
+`{"label","value"}` option, each as this host's node decoder writes it. A consumer reading the applied tree meets the
+decoded form at exactly these values.
+
 ### conformance (bundled corpus) — a ReplaceBinding's readable `Static` value is applied (Phase 2955)
 
 No reader, applier, type or signature moves: `apply` already applied each value the corpus's eleven new
@@ -22,10 +33,9 @@ No reader, applier, type or signature moves: `apply` already applied each value 
 `DataGrid.RowTotal`; a non-finite sentinel at the four float slots; an array at `Select.Values`, `Select.Source`,
 `Map.Source` and `Sparkline.Source`) and wrote the bytes they pin, measured before the corpus change. The bundled
 snapshot carries the family's new vectors and names the corpus commit that adds them; the capability manifest's
-`corpusAuthority` names the same commit. Measured beside it and not changed here: where the slot's decode rule reads a
-value otherwise than the op carried it, this host writes the value as carried — a `Static` equal to an omit-default
-slot's declared default (`0` at `Stepper.ActiveStep` / `Tabs.ActiveIndex`, which this host's own node codec omits), a
-bare option string at `Select.Source`, and a row cell holding an array or object — so no vector pins those yet.
+`corpusAuthority` names the same commit. Where the slot's decode rule reads a value otherwise than the op carried it
+(an omit-default `0`, a bare option string, a row cell holding an array or object), this host wrote the value as
+carried; the entry above changes that, and no vector pins those yet.
 
 ### behavioural (op appliers) — `UpdateProp` refuses with one code on every host (Phase 2950)
 

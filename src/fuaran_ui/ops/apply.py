@@ -834,42 +834,49 @@ _BINDING_SLOTS: dict[tuple[str, str], str] = {
 }
 
 
-def _replace_binding(slot: str, binding: Value, kind: Obj) -> Obj | None:
+def _binding_slot(slot: str, kind: Obj) -> str | None:
+    """The camelCase member ``slot`` names on ``kind``, or None (SlotNotFound)."""
     camel = _BINDING_SLOTS.get((kind.tag or "", slot))
-    if camel is None:
-        return None
     if kind.tag == "Select" and slot == "Value" and kind.fields.get("multiple") is True:
         # A multi-select carries `values` and no `value` (3.2), so it has no
         # `Value` slot, whatever the binding (3.4, ruled 2026-12-03, Phase 2954).
         return None
+    return camel
+
+
+def _read_binding(binding: Value, kind: Obj, camel: str) -> _Coerced:
+    """A ``ReplaceBinding``'s binding as the slot ``camel`` holds it, or why it cannot.
+
+    The op carries its binding untyped (WIRE_FORMAT 5), so applying it reads a
+    ``Static`` value by the slot's own decode rule (3.4, Phases 2943 and 2955): the
+    member's decoder in ``KIND_SCHEMAS``, the one a node holding the value there is
+    decoded by, and the typed value it reads is what is written - ``_DROP`` at a
+    declared default, the nested-cell and option normalisations as the decoder
+    writes them. A value it cannot read is refused. Any other binding is carried,
+    so a default the slot cannot read is carried.
+    """
+    if not (isinstance(binding, Obj) and binding.tag == "Static"):
+        return _Coerced(True, binding)
+    entry = next((e for e in (_unpack_schema(x) for x in KIND_SCHEMAS.get(kind.tag or "", [])) if e[0] == camel), None)
+    if entry is None:
+        return _Coerced(True, binding)
+    try:
+        return _Coerced(True, cast(Value, entry[2](_to_raw(binding), "$value")))
+    except _Fail as f:
+        return _Coerced(False, detail=f.error.message)
+
+
+def _replace_binding(camel: str, binding: Value, kind: Obj) -> Obj:
     fields = dict(kind.fields)
-    fields[camel] = binding
+    if binding is _DROP:
+        fields.pop(camel, None)
+    else:
+        fields[camel] = binding
     if kind.tag == "Switch":
         # `stateKey` is the compact spelling of the same selector: the op
         # replaces it, so the switch holds exactly one of the two (3.2).
         fields.pop("stateKey", None)
     return Obj(kind.tag, fields)
-
-
-def _static_unreadable(binding: Value, kind: Obj, camel: str) -> str | None:
-    """Why a ``ReplaceBinding``'s ``Static`` value cannot be read at ``camel``, or None.
-
-    The op carries its binding untyped (WIRE_FORMAT 5), so applying it reads the
-    value by the slot's own decode rule (3.4, Phase 2943): the member's decoder in
-    ``KIND_SCHEMAS``, the one a node holding the value there is decoded by. Only a
-    ``Static`` is read: a default the slot cannot read is carried.
-    """
-    if not (isinstance(binding, Obj) and binding.tag == "Static"):
-        return None
-    schema = KIND_SCHEMAS.get(kind.tag or "", [])
-    entry = next((e for e in (_unpack_schema(x) for x in schema) if e[0] == camel), None)
-    if entry is None:
-        return None
-    try:
-        entry[2](_to_raw(binding), "$value")
-    except _Fail as f:
-        return f.error.message
-    return None
 
 
 # ── Single-op apply ──────────────────────────────────────────────────────────
@@ -991,15 +998,16 @@ def _apply_one(op: Obj, root: Node) -> ApplyResult:
         node = find_node(root, target)
         if node is None:
             return _fail(NODE_NOT_FOUND, f"Node '{target}' not found in tree.")
-        new_kind = _replace_binding(slot, fields["binding"], node.kind)
-        if new_kind is None:
+        camel = _binding_slot(slot, node.kind)
+        if camel is None:
             return _fail(SLOT_NOT_FOUND, f"Binding slot '{slot}' not found on node '{target}'.")
-        why = _static_unreadable(fields["binding"], node.kind, _BINDING_SLOTS[(node.kind.tag or "", slot)])
-        if why is not None:
+        read = _read_binding(fields["binding"], node.kind, camel)
+        if not read.ok:
             return _fail(
                 KIND_MISMATCH,
-                f"Binding inner value does not match {node.kind.tag}.{slot} expected type: {why}",
+                f"Binding inner value does not match {node.kind.tag}.{slot} expected type: {read.detail}",
             )
+        new_kind = _replace_binding(camel, read.value, node.kind)
         tree = _map(target, lambda n: Node(n.id, new_kind, n.extras), root)
         assert tree is not None
         return _ok(tree)

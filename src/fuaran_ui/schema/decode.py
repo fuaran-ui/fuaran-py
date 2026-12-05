@@ -1791,6 +1791,18 @@ def _normalise_binding_obj(
         return _decode_transform_binding(obj, path)
     if tag == "Expr":
         return _decode_expr_binding(obj, path)
+    if tag == "I18n":
+        # Phase 2959 — a ``State`` argument decodes as a ``State`` binding does anywhere else, so its
+        # ``defaultValue`` is carried by ``_carried_default`` (WIRE_FORMAT §5, rule 4): a default still
+        # holding a ``null`` array element is no default, never written. The structural pass kept that
+        # ``null`` and wrote it, where every other host drops it. Every other argument is unchanged.
+        out = cast(Obj, _structural(obj, _BINDING))
+        args_raw, args = obj.get("args"), out.fields.get("args")
+        if isinstance(args_raw, dict) and isinstance(args, Obj):
+            for name, arg in args_raw.items():
+                if isinstance(arg, dict) and arg.get("$type") == "State":
+                    args.fields[name] = _decode_binding(arg, f"{path}.args.{name}")
+        return out
     if tag == "Filter" and "defaultValue" in obj:
         # Phase 2911 — the Filter's default is carried as State's and Selection's are.
         out = cast(Obj, _structural(obj, _BINDING))

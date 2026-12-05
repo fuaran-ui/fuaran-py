@@ -15,6 +15,16 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural (decoder) — a State default at a `Binding.I18n` argument still holding a `null` is no default (Phase 2959)
+
+No type or signature moves. A `State` argument of a `Binding.I18n` is now decoded as a `State` binding is anywhere
+else, so its `defaultValue` follows WIRE_FORMAT §5 rule 4: a member that is or holds a `null` is not written, and a
+default that still holds a `null` (an array element) is no default: it seeds nothing and is not written. This host
+carried a `Binding.I18n` argument structurally and kept the `null`, so `"defaultValue":[null]` seeded `[null]` and
+`encode_node` wrote it back, a `null` in canonical output; the `TextSource.I18n` form already read it this way. Every
+other argument decodes as before. The bundled snapshot carries the new `default-resolution/` and `kept-member/`
+vectors and names the corpus commit that adds them; the capability manifest's `corpusAuthority` names the same commit.
+
 ### breaking (decoder, op appliers) — `Switch.on` is read as a `Binding<string>` (Phase 2956)
 
 No type or signature moves. `Switch.on` is a `Binding<string>`, decoded as every other one is (ruled 2026-12-03,

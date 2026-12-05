@@ -877,14 +877,25 @@ def _read_binding(binding: Value, kind: Obj, camel: str) -> _Coerced:
 
 def _replace_binding(camel: str, binding: Value, kind: Obj) -> Obj:
     fields = dict(kind.fields)
-    if binding is _DROP:
-        fields.pop(camel, None)
-    else:
-        fields[camel] = binding
     if kind.tag == "Switch":
         # `stateKey` is the compact spelling of the same selector: the op
         # replaces it, so the switch holds exactly one of the two (3.2).
         fields.pop("stateKey", None)
+        if (
+            camel == "on"
+            and isinstance(binding, Obj)
+            and binding.tag == "State"
+            and binding.fields.get("defaultValue") is None
+        ):
+            # A `State` carrying no default (absent or null) is written in the
+            # compact spelling, as the node path writes it (3.4, 5; fuaran#2956 F3).
+            fields.pop("on", None)
+            fields["stateKey"] = binding.fields["key"]
+            return Obj(kind.tag, fields)
+    if binding is _DROP:
+        fields.pop(camel, None)
+    else:
+        fields[camel] = binding
     return Obj(kind.tag, fields)
 
 

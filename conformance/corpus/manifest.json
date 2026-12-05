@@ -5161,6 +5161,46 @@
       "description": "a Chart whose `valueFormat` is a JSON boolean where the member is a Format object. The reader that refuses it is the one an UpdateProp at `ValueFormat` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
     },
     {
+      "id": "reject-2967-custom-content-hash-not-object",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-custom-content-hash-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.contentHash",
+      "description": "a Custom whose `contentHash` is a JSON boolean where the member is a ContentHash object. The reader that refuses it is the one an UpdateProp at `ContentHash` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-custom-exposed-node-ids-element-not-string",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-custom-exposed-node-ids-element-not-string.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.exposedNodeIds[1]",
+      "description": "a Custom whose `exposedNodeIds` list holds a JSON boolean where each element is a node id string. The path carries the element's index, below the member, so a host that refused at the member alone, or accepted the list because it is a list, would disagree with the reference host on decode and on an UpdateProp at `ExposedNodeIds` (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-custom-exposed-node-ids-not-list",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-custom-exposed-node-ids-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.exposedNodeIds",
+      "description": "a Custom whose `exposedNodeIds` is a JSON boolean where the member is a list of node ids. The reader that refuses it is the one an UpdateProp at `ExposedNodeIds` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-custom-props-not-object",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-custom-props-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.props",
+      "description": "a Custom whose `props` is a JSON boolean where the member is a map of JSON values. The reader that refuses it is the one an UpdateProp at `Props` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
       "id": "reject-2967-data-grid-default-sort-not-object",
       "kind": "reject",
       "since": "0.112.1",
@@ -5169,6 +5209,16 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.defaultSort",
       "description": "a DataGrid whose `defaultSort` is a JSON boolean where the member is a DefaultSort object. The reader that refuses it is the one an UpdateProp at `DefaultSort` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-data-grid-static-rows-not-object",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-data-grid-static-rows-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.staticRows",
+      "description": "a DataGrid whose `staticRows` is a JSON boolean where the member is a StaticRows object. The reader that refuses it is the one an UpdateProp at `StaticRows` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
     },
     {
       "id": "reject-2967-drawing-shapes-not-list",
@@ -5199,6 +5249,26 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.viewBox",
       "description": "a Drawing whose `viewBox` is a JSON boolean where the member is a ViewBox object. The reader that refuses it is the one an UpdateProp at `ViewBox` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-fragment-decl-effect-not-object",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-fragment-decl-effect-not-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.effect",
+      "description": "a FragmentDecl whose `effect` is a JSON boolean where the member is an EffectClass object. The reader that refuses it is the one an UpdateProp at `Effect` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-fragment-decl-holes-not-list",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-fragment-decl-holes-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.holes",
+      "description": "a FragmentDecl whose `holes` is a JSON boolean where the member is a list of HoleDecl. The reader that refuses it is the one an UpdateProp at `Holes` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
     },
     {
       "id": "reject-2967-image-src-set-not-list",
@@ -5249,6 +5319,26 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.comparisons",
       "description": "a Metric whose `comparisons` is a JSON boolean where the member is a list of MetricComparison. The reader that refuses it is the one an UpdateProp at `Comparisons` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-mount-capabilities-element-not-string",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-mount-capabilities-element-not-string.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.capabilities[1]",
+      "description": "a Mount whose `capabilities` list holds a JSON number where each element is a capability name string. The path carries the element's index, below the member (WIRE_FORMAT §29, an array element's path carries its index), on decode and on an UpdateProp at `Capabilities` (Phase 2967)"
+    },
+    {
+      "id": "reject-2967-mount-capabilities-not-list",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2967-mount-capabilities-not-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.capabilities",
+      "description": "a Mount whose `capabilities` is a JSON boolean where the member is a list of capability names. The reader that refuses it is the one an UpdateProp at `Capabilities` reads its value by on the reference host, so a wrongly shaped value there is refused by one rule on decode and on apply (Phase 2967)"
     },
     {
       "id": "reject-2967-mount-channel-not-object",

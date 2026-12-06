@@ -1,6 +1,6 @@
 {
   "family": "replaceBindingValueApply",
-  "description": "ReplaceBinding with a Static value of the wrong type for the slot is refused with KindMismatch (WIRE_FORMAT section 3.4's apply-time mapping, the value read by the slot's own decode rule as section 5 says for an op; idl.json: the binding's value type is checked against the slot when the op is applied). One vector per slot type: a boolean, a float, an integer and a string slot, the rows slot, and the float-list, option-list, marker-list and string-list slots, plus a pair-shaped object and an object at Metric.Value. Two accepting vectors tell a wrongly-typed VALUE apart from an unreadable DEFAULT, which is carried (Phase 2926). Eleven accepting vectors pin the other half of the rule (Phase 2955): a Static value the slot CAN read is applied, and the typed value the slot's decode rule reads is written - an integer at the three integer slots, a non-finite sentinel at the four float slots, and an array at the option-list, marker-list, string-list and float-list slots. AUTHORED from the specification (Phases 2943 and 2955), not emitted by a host. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. A `reject` vector requires apply to refuse with `expected.code`; an `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
+  "description": "ReplaceBinding with a Static value of the wrong type for the slot is refused with KindMismatch (WIRE_FORMAT section 3.4's apply-time mapping, the value read by the slot's own decode rule as section 5 says for an op; idl.json: the binding's value type is checked against the slot when the op is applied). One vector per slot type: a boolean, a float, an integer and a string slot, the rows slot, and the float-list, option-list, marker-list and string-list slots, plus a pair-shaped object and an object at Metric.Value. Two accepting vectors tell a wrongly-typed VALUE apart from an unreadable DEFAULT, which is carried (Phase 2926). Eleven accepting vectors pin the other half of the rule (Phase 2955): a Static value the slot CAN read is applied, and the typed value the slot's decode rule reads is written - an integer at the three integer slots, a non-finite sentinel at the four float slots, and an array at the option-list, marker-list, string-list and float-list slots. Two accepting vectors pin the declared-default half (Phase 2962): a Static 0 at Tabs.ActiveIndex and Stepper.ActiveStep, the two binding-typed fields with a declared default (Static 0), is applied and the member is omitted, as a decode of the node holding that default re-encodes (section 3.6 rule 1). AUTHORED from the specification (Phases 2943 and 2955), not emitted by a host. Each vector carries `input.tree` (a wire node) and `input.op` (a wire op) as canonical JSON STRINGS, decoded by the host's own wire decoder. A `reject` vector requires apply to refuse with `expected.code`; an `accept` vector requires apply to succeed AND the host's canonical re-encoding of the applied tree to equal `expected.tree` byte for byte.",
   "vectors": [
     {
       "id": "replace-binding-value-bool-slot-string",
@@ -208,6 +208,32 @@
       "expected": {
         "verdict": "accept",
         "tree": "{\"id\":\"grid\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"rowKeyField\":\"line\",\"rowTotal\":{\"$type\":\"Static\",\"value\":2},\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-int-slot-declared-default-active-step",
+      "case": "ReplaceBinding",
+      "description": "A Static 0 at Stepper.ActiveStep, a Binding<int> whose declared default is Static 0 (omitDefault). The integer rule reads it, so the op applies, and the value equals the field's declared default, so the applied tree encodes with `activeStep` ABSENT (section 3.6 rule 1), byte-identical to a stepper that never set it, exactly as a decode of the node holding Static 0 there re-encodes. Ruled 2026-12-03 (Phase 2962): one host wrote the member after the op until fuaran#2955's follow-up.",
+      "input": {
+        "tree": "{\"id\":\"steps\",\"kind\":{\"$type\":\"Stepper\",\"activeStep\":{\"$type\":\"Static\",\"value\":1},\"children\":[{\"id\":\"s1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"One\"}},{\"id\":\"s2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Two\"}},{\"id\":\"s3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Three\"}}]}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":0},\"slot\":\"ActiveStep\",\"target\":\"steps\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"steps\",\"kind\":{\"$type\":\"Stepper\",\"children\":[{\"id\":\"s1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"One\"}},{\"id\":\"s2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Two\"}},{\"id\":\"s3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Three\"}}]}}"
+      }
+    },
+    {
+      "id": "replace-binding-value-int-slot-declared-default-active-index",
+      "case": "ReplaceBinding",
+      "description": "A Static 0 at Tabs.ActiveIndex, a Binding<int> whose declared default is Static 0 (omitDefault). The integer rule reads it, so the op applies, and the value equals the field's declared default, so the applied tree encodes with `activeIndex` ABSENT (section 3.6 rule 1), byte-identical to a tab set that never set it, exactly as a decode of the node holding Static 0 there re-encodes. Ruled 2026-12-03 (Phase 2962).",
+      "input": {
+        "tree": "{\"id\":\"tabs\",\"kind\":{\"$type\":\"Tabs\",\"activeIndex\":{\"$type\":\"Static\",\"value\":1},\"children\":[{\"id\":\"t1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"First\"}},{\"id\":\"t2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Second\"}}],\"tabHeaders\":[{\"label\":\"First\"},{\"label\":\"Second\"}]}}",
+        "op": "{\"$type\":\"ReplaceBinding\",\"binding\":{\"$type\":\"Static\",\"value\":0},\"slot\":\"ActiveIndex\",\"target\":\"tabs\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"tabs\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"t1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"First\"}},{\"id\":\"t2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Second\"}}],\"tabHeaders\":[{\"label\":\"First\"},{\"label\":\"Second\"}]}}"
       }
     },
     {

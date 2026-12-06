@@ -15,6 +15,18 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### conformance (bundled corpus) — a binding equal to its field's declared default is omitted after an op (Phase 2962)
+
+No reader, applier, type or signature moves. **A binding equal to its field's declared default is omitted after an op,
+as on the node path (ruled 2026-12-03, Phase 2962).** A `ReplaceBinding`, or an `UpdateProp` at a binding-typed member,
+whose binding equals the field's declared default leaves the member ABSENT from the applied tree, so it encodes
+byte-identical to a node that never set it (WIRE_FORMAT §3.6 rule 1): a `Static` `0` at `Tabs.activeIndex` or
+`Stepper.activeStep`, the two binding-typed fields with a declared default. This host has done so since the Phase 2955
+applier entry below (it wrote `{"$type":"Static","value":0}` before it); measured on this commit's parent, every
+case agrees with the other four hosts. The bundled snapshot carries the two new `replaceBindingValueApply`
+`declared-default` vectors and names the corpus commit that adds them; the capability manifest's `corpusAuthority`
+names the same commit.
+
 ### breaking (decoder) — a `Binding.Format` locale is read as a `LocaleSource` (Phase 2961)
 
 No type or signature moves. **A `Binding.Format` locale is `Ambient` or `Explicit` with a string `tag`, and anything else is refused (ruled 2026-12-03, Phase 2961):** another discriminator is `UNKNOWN_DU_CASE` at `locale.$type`, a value that is not an object (`null` included) is `WRONG_TYPE` at `locale`, an absent `locale`, `$type` or `tag` is `MISSING_FIELD` at that member, and a `tag` that is not a string is `WRONG_TYPE` at `locale.tag`. This host passed the locale through structurally, so any value but an absent one
@@ -81,7 +93,8 @@ No reader, applier, type or signature moves: `apply` already applied each value 
 snapshot carries the family's new vectors and names the corpus commit that adds them; the capability manifest's
 `corpusAuthority` names the same commit. Where the slot's decode rule reads a value otherwise than the op carried it
 (an omit-default `0`, a bare option string, a row cell holding an array or object), this host wrote the value as
-carried; the entry above changes that, and no vector pins those yet.
+carried; the entry above changes that. The omit-default `0` is pinned since Phase 2962; no vector pins the other two
+yet.
 
 ### behavioural (op appliers) — `UpdateProp` refuses with one code on every host (Phase 2950)
 

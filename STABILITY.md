@@ -15,6 +15,15 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### breaking (decoder) — a `Binding.Format` locale is read as a `LocaleSource` (Phase 2961)
+
+No type or signature moves. **A `Binding.Format` locale is `Ambient` or `Explicit` with a string `tag`, and anything else is refused (ruled 2026-12-03, Phase 2961):** another discriminator is `UNKNOWN_DU_CASE` at `locale.$type`, a value that is not an object (`null` included) is `WRONG_TYPE` at `locale`, an absent `locale`, `$type` or `tag` is `MISSING_FIELD` at that member, and a `tag` that is not a string is `WRONG_TYPE` at `locale.tag`. This host passed the locale through structurally, so any value but an absent one
+decoded (a bare string, a number, an array, an unknown case such as `Invariant`, an object without `$type`, an
+`Explicit` without a string `tag`), and `null` was refused as `MISSING_FIELD` rather than `WRONG_TYPE`. **A stored
+tree carrying such a locale stops decoding.** Every well-formed locale decodes and re-encodes as before. **A member `idl.json` declares required, with no default, is refused with `MISSING_FIELD` at its own path when absent (ruled 2026-12-03, Phase 2961).** No host reads its absence as a value: the declared-default rule (§3.6) applies only to a member that declares a default. `Disclosure.defaultOpen`, `Disclosure.open` and `Drawing.style` are such members (an empty `DrawStyle` is written `{}`), and a stored tree lacking one of them does not decode. This host
+already refused all three absent members. The bundled snapshot carries the nine `reject-2961-*` fixtures and names the
+corpus commit that adds them; the capability manifest's `corpusAuthority` names the same commit.
+
 ### breaking (seeding) — a `Static`-envelope State default seeds the value it wraps, never the envelope (Phase 2960)
 
 No type or signature moves. A `State` default written as a `Static` envelope, `{"$type":"Static","value":v}`, seeds

@@ -5151,6 +5151,96 @@
       "description": "a Switch whose `on` is a `Static` holding a JSON object. `Switch.on` is a `Binding<string>` and is decoded as every other `Binding<string>` slot is (`Link.href` refuses the same value at `$.kind.href.value` on every host), so a `Static` whose value is not a string is refused, never kept, coerced or written as a stand-in (ruled 2026-12-03, Phase 2956)"
     },
     {
+      "id": "reject-2961-disclosure-missing-defaultopen",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2961-disclosure-missing-defaultopen.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.defaultOpen",
+      "description": "the required `Disclosure.defaultOpen` absent from an otherwise canonical document (`discl-1` less that member): MISSING_FIELD at the member's own path. idl.json declares the member required with no default, so its absence is refused on every host and never read as a default (ruled 2026-12-03, Phase 2961)"
+    },
+    {
+      "id": "reject-2961-disclosure-missing-open",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2961-disclosure-missing-open.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.open",
+      "description": "the required `Disclosure.open` absent from an otherwise canonical document (`discl-1` less that member): MISSING_FIELD at the member's own path. idl.json declares the member required with no default, so its absence is refused on every host and never read as a default (ruled 2026-12-03, Phase 2961)"
+    },
+    {
+      "id": "reject-2961-drawing-missing-style",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2961-drawing-missing-style.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.style",
+      "description": "the required `Drawing.style` absent from an otherwise canonical document (`drawing-empty` less that member; an empty style is written `{}`): MISSING_FIELD at the member's own path. idl.json declares the member required with no default, so its absence is refused on every host and never read as a default (ruled 2026-12-03, Phase 2961)"
+    },
+    {
+      "id": "reject-2961-format-locale-explicit-missing-tag",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2961-format-locale-explicit-missing-tag.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.children[0].kind.text.binding.locale.tag",
+      "description": "a `Format` binding whose `locale` is `Explicit` with no `tag`: MISSING_FIELD at the case's required member. A `Binding.Format` locale is a `LocaleSource`: `Ambient`, or `Explicit` with a string `tag`, and nothing else (ruled 2026-12-03, Phase 2961)"
+    },
+    {
+      "id": "reject-2961-format-locale-explicit-tag-not-string",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2961-format-locale-explicit-tag-not-string.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.children[0].kind.text.binding.locale.tag",
+      "description": "a `Format` binding whose `locale` is `Explicit` with a JSON number for its `tag`: WRONG_TYPE at the member. A `Binding.Format` locale is a `LocaleSource`: `Ambient`, or `Explicit` with a string `tag`, and nothing else (ruled 2026-12-03, Phase 2961)"
+    },
+    {
+      "id": "reject-2961-format-locale-missing-type",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2961-format-locale-missing-type.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.children[0].kind.text.binding.locale.$type",
+      "description": "a `Format` binding whose `locale` object carries a `tag` and no `$type`: MISSING_FIELD at the discriminator. A `Binding.Format` locale is a `LocaleSource`: `Ambient`, or `Explicit` with a string `tag`, and nothing else (ruled 2026-12-03, Phase 2961)"
+    },
+    {
+      "id": "reject-2961-format-locale-null",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2961-format-locale-null.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.children[0].kind.text.binding.locale",
+      "description": "a `Format` binding whose `locale` is JSON null: WRONG_TYPE at the member, not read as absent and not passed through (a host that kept it wrote a tree it then refused). A `Binding.Format` locale is a `LocaleSource`: `Ambient`, or `Explicit` with a string `tag`, and nothing else (ruled 2026-12-03, Phase 2961)"
+    },
+    {
+      "id": "reject-2961-format-locale-string",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2961-format-locale-string.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.children[0].kind.text.binding.locale",
+      "description": "a `Format` binding whose `locale` is a bare JSON string (a BCP-47 tag written without its `Explicit` case): WRONG_TYPE at the member. A `Binding.Format` locale is a `LocaleSource`: `Ambient`, or `Explicit` with a string `tag`, and nothing else (ruled 2026-12-03, Phase 2961)"
+    },
+    {
+      "id": "reject-2961-format-locale-unknown-case",
+      "kind": "reject",
+      "since": "0.113.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-2961-format-locale-unknown-case.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.children[0].kind.text.binding.locale.$type",
+      "description": "a `Format` binding whose `locale` names a case `LocaleSource` does not have (`Invariant`, in `format-since`): UNKNOWN_DU_CASE at the discriminator. A `Binding.Format` locale is a `LocaleSource`: `Ambient`, or `Explicit` with a string `tag`, and nothing else (ruled 2026-12-03, Phase 2961)"
+    },
+    {
       "id": "reject-2967-box-layout-not-object",
       "kind": "reject",
       "since": "0.112.1",

@@ -1706,6 +1706,17 @@ def _decode_local_binding(obj: dict, path: str) -> Value:
     return _structural(obj, _BINDING)
 
 
+def _check_locale_source(value: object, path: str) -> None:
+    """A ``LocaleSource`` (``Binding.Format``'s ``locale``): ``Ambient``, or ``Explicit`` with a
+    string ``tag``, and nothing else (ruled 2026-12-03, Phase 2961). A value that is not an object,
+    ``null`` included, is ``WRONG_TYPE``; another discriminator is ``UNKNOWN_DU_CASE`` at
+    ``$type``; an absent ``$type`` or ``tag`` is ``MISSING_FIELD``."""
+    obj = _expect_object(value, path)
+    if _dispatch(obj, path, frozenset(_g.UNION_CASES["LocaleSource"])) == "Explicit":
+        if not isinstance(_require(obj, "tag", path), str):
+            _fail(WRONG_TYPE, f"{path}.tag", f"expected a BCP-47 locale tag string at {path}.tag")
+
+
 def _normalise_binding_obj(
     obj: dict,
     path: str,
@@ -1735,6 +1746,8 @@ def _normalise_binding_obj(
         # Structural pass-through, except the `format` case tag: Phase 1811 made
         # `DateTime` canonical there and kept `Date` (the pre-rename spelling) as a
         # §16 lenient alias, so the alias normalises here and re-encodes canonical.
+        # The `locale` is read as the `LocaleSource` it is declared (Phase 2961).
+        _check_locale_source(_require(obj, "locale", path), f"{path}.locale")
         format_fields = cast(Obj, _structural(obj, _BINDING)).fields
         fmt = format_fields.get("format")
         if isinstance(fmt, Obj) and fmt.tag == "Date":

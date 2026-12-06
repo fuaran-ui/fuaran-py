@@ -882,3 +882,50 @@ def test_a_switch_does_not_select_on_its_unreadable_default() -> None:
     )
     html = render_html(decode(doc))
     assert "FIVE" not in html and "OTHER" in html
+
+
+# Phase 2960 — a State default written as a Static envelope seeds the value it wraps where the slot
+# can read that value, and nothing otherwise, at every position, the options slot and Switch.on
+# included; the envelope object is never a seed (WIRE_FORMAT §24.9, ruled 2026-12-03). At the options
+# slot the wrapped list is read as the same list written bare is, so a bare-string row is the option.
+_ENVELOPE_TEXT = (
+    '{"id":"t","kind":{"$type":"Form","fields":[{"id":"f","kind":{"$type":"Text","value":'
+    '{"$type":"State","defaultValue":@D@,"key":"k"}},"label":"F"}],'
+    '"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Go"}}'
+)
+_ENVELOPE_OPTIONS = (
+    '{"id":"s","kind":{"$type":"Select","label":"L","source":{"$type":"State","defaultValue":@D@,"key":"k"},'
+    '"value":{"$type":"State","key":"v"}}}'
+)
+_ENVELOPE_SWITCH = (
+    '{"id":"w","kind":{"$type":"Switch","cases":[{"child":{"id":"a","kind":{"$type":"Markdown","text":"A"}},'
+    '"match":"a"}],"default":{"id":"b","kind":{"$type":"Markdown","text":"B"}},'
+    '"on":{"$type":"State","defaultValue":@D@,"key":"k"}}}'
+)
+
+
+@pytest.mark.parametrize(
+    ("template", "wrapped", "seed"),
+    [
+        (_ENVELOPE_TEXT, '"x"', '"x"'),
+        (_ENVELOPE_TEXT, "5", None),
+        (_ENVELOPE_TEXT, '{"a":"x"}', None),
+        (_ENVELOPE_TEXT, "[1,2]", None),
+        (_ENVELOPE_OPTIONS, '[{"label":"A","value":"a"}]', '[{"label":"A","value":"a"}]'),
+        (_ENVELOPE_OPTIONS, '["a","b"]', '[{"label":"a","value":"a"},{"label":"b","value":"b"}]'),
+        (_ENVELOPE_OPTIONS, '"x"', None),
+        (_ENVELOPE_OPTIONS, "5", None),
+        (_ENVELOPE_OPTIONS, "true", None),
+        (_ENVELOPE_OPTIONS, '{"a":"x"}', None),
+        (_ENVELOPE_SWITCH, '"a"', '"a"'),
+        (_ENVELOPE_SWITCH, '{"a":"x"}', None),
+        (_ENVELOPE_SWITCH, '["a"]', None),
+    ],
+)
+def test_a_static_envelope_default_seeds_the_value_it_wraps(template: str, wrapped: str, seed: str | None) -> None:
+    doc = template.replace("@D@", '{"$type":"Static","value":' + wrapped + "}", 1)
+    seeds = collect_state_seeds(decode(doc))
+    if seed is None:
+        assert seeds == {}
+    else:
+        assert {k: encode_value(cast(Value, v)) for k, v in seeds.items()} == {"k": seed}

@@ -49,10 +49,13 @@ and no hand-kept list of slots exists for a new binding-bearing field to miss.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from typing import cast
 
+from ..canonical import encode_value
 from ..model import Arr, Node, Obj, Value
+from ..schema.decode import _decode_select_option_array, _Fail
 from ..schema.generated import KIND_FIELDS, NODE_FIELDS, RECORD_FIELDS, UNION_CASE_FIELDS, F, T
 from .bindings import BindingSources, BindingSourcesLike, _read_default, as_sources
 
@@ -183,10 +186,35 @@ def _walk_state(obj: Obj, arg: T | None, seeds: BindingSeeds) -> None:
         _record(obj, declared, seeds)
         _walk(declared, seeds)
         return
-    readable, read = _read_default(arg.kind, declared)
+    readable, read = _read_seed(arg, declared)
     if readable:
         _record(obj, cast(Value, read), seeds)
         _walk_typed(cast(Value, read), arg, seeds)
+
+
+def _read_seed(slot: T, declared: Value) -> tuple[bool, object]:
+    """A declared default as a typed slot reads it: the scalar slots by :func:`_read_default`,
+    and the options slot (a ``Binding<SelectOption list>``) by the decoder's own option-list
+    reader when the default is a ``Static`` envelope (§24.9, Phase 2960).
+
+    The decoder carries such a default as written, because its parser reads a bare list there.
+    The envelope seeds the list it wraps, in the typed form the same list written bare decodes
+    to (a bare-string row is the option object), and nothing when the wrapped value is not an
+    option list. The envelope object itself is never a seed.
+    """
+    if _is_select_option_list(slot) and isinstance(declared, Obj) and declared.tag == "Static":
+        if "value" not in declared.fields:
+            return False, None
+        try:
+            raw = json.loads(encode_value(declared.fields["value"]))
+            return True, _decode_select_option_array(raw, "$.defaultValue.value")
+        except _Fail:
+            return False, None
+    return _read_default(slot.kind, declared)
+
+
+def _is_select_option_list(t: T) -> bool:
+    return t.kind == "list" and t.of is not None and t.of.kind == "record" and t.of.name == "SelectOption"
 
 
 def _bind(t: T, arg: T | None) -> T:

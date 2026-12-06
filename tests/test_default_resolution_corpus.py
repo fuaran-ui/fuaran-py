@@ -17,7 +17,7 @@ from _corpus import CORPUS_ROOT
 from fuaran_ui import decode_node
 from fuaran_ui.canonical import encode_value
 from fuaran_ui.conformance.host_capability import CORPUS_FAMILIES
-from fuaran_ui.model import Value
+from fuaran_ui.model import Value, from_json
 from fuaran_ui.renderer.seeds import collect_state_seeds
 from fuaran_ui.result import Ok
 
@@ -47,5 +47,5 @@ def test_each_vector_seeds_its_map(vector: dict[str, Any]) -> None:
     result = decode_node(vector["input"])
     assert isinstance(result, Ok), f"{vector['id']}: decode refused: {result.error}"  # type: ignore[union-attr]
     got = {key: encode_value(cast(Value, value)) for key, value in collect_state_seeds(result.value).items()}
-    want = {key: encode_value(cast(Value, value)) for key, value in vector["seeds"].items()}
+    want = {key: encode_value(from_json(value)) for key, value in vector["seeds"].items()}
     assert got == want

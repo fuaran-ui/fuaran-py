@@ -15,6 +15,20 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### breaking (seeding) — a `Static`-envelope State default seeds the value it wraps, never the envelope (Phase 2960)
+
+No type or signature moves. A `State` default written as a `Static` envelope, `{"$type":"Static","value":v}`, seeds
+the unwrapped `v` where its slot can read `v`, and nothing otherwise, at every position (ruled 2026-12-03, WIRE_FORMAT
+§24.9); the envelope object is never seeded. This host already did so at every scalar slot and at `Switch.on`. At the
+options slot (a `SelectOption`-list binding: `Select.source`, a form `Choice`'s `options`) `collect_state_seeds`
+seeded the envelope object itself for every wrapped shape; it now reads the wrapped value with the decoder's own
+option-list reader, so a list of option objects or bare strings seeds that typed option list (a bare-string row as
+its option) and a wrapped string, number, boolean or object seeds nothing. **Bytes: none move**: the decoder still
+carries the default as the document wrote it and `encode_node` writes it back unchanged. The corpus runner for the
+`default-resolution/` family (19 new `static-envelope-*` vectors, read from the workspace corpus) compares an expected
+option list by its canonical bytes. The bundled snapshot and the capability manifest's `corpusAuthority` name the
+corpus commit that adds the vectors.
+
 ### behavioural (decoder) — a State default at a `Binding.I18n` argument still holding a `null` is no default (Phase 2959)
 
 No type or signature moves. A `State` argument of a `Binding.I18n` is now decoded as a `State` binding is anywhere

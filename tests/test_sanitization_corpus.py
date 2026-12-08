@@ -34,7 +34,13 @@ from fuaran_ui.renderer.sanitize import (
 # Groups whose seam does not exist on this host. Declared rather than omitted: a
 # group this host silently skipped would read as covered in the family, which is
 # the shape §22.2 refuses.
-NOT_APPLICABLE: dict[str, str] = {}
+NOT_APPLICABLE: dict[str, str] = {
+    "theme-css": (
+        "This host has no theme-to-CSS projection: its theme module decodes, validates and "
+        "encodes a theme manifest and projects one FROM a stylesheet, and no code path writes a "
+        "theme token into a <style> element, so the seam this group gates does not exist here."
+    ),
+}
 
 
 def _manifest_path() -> Path | None:

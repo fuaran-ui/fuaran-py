@@ -1,0 +1,1 @@
+{"id":"drawing-empty","kind":{"$type":"Drawing","manipulation":{"x":{"initial":20,"max":10,"min":-10,"stateKey":"canvas.x"}},"shapes":[],"style":{},"viewBox":{"height":100,"minX":0,"minY":0,"width":100}}}

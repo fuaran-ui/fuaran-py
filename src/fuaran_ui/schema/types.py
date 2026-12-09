@@ -2613,13 +2613,67 @@ Shape = Group | Rectangle | Line | Polyline | Polygon | Curve | Circle | Ellipse
 
 
 @dataclass(frozen=True)
+class DrawingAxisBinding:
+    """One delta- or factor-driven numeric manipulation channel bound to a reactive state key (WIRE_FORMAT §3.6.40)."""
+
+    state_key: str
+    initial: float | None = None
+    min: float | None = None
+    max: float | None = None
+    sensitivity: float | None = None
+    step: float | None = None
+
+    def to_wire(self) -> Value:
+        return _obj(
+            None,
+            {
+                "initial": self.initial,
+                "max": self.max,
+                "min": self.min,
+                "sensitivity": self.sensitivity,
+                "stateKey": self.state_key,
+                "step": self.step,
+            },
+        )
+
+
+@dataclass(frozen=True)
+class DrawingManipulation:
+    """Declarative 2D drag, pan, zoom, and reset capability slot on a :class:`Drawing` (WIRE_FORMAT §3.6.40).
+
+    All channel fields are optional and omitted when absent; ``reset`` omits at its default ``False``.
+    """
+
+    x: DrawingAxisBinding | None = None
+    y: DrawingAxisBinding | None = None
+    pan_x: DrawingAxisBinding | None = None
+    pan_y: DrawingAxisBinding | None = None
+    zoom: DrawingAxisBinding | None = None
+    reset: bool = False
+
+    def to_wire(self) -> Value:
+        return _obj(
+            None,
+            {
+                "panX": self.pan_x,
+                "panY": self.pan_y,
+                "reset": True if self.reset else None,
+                "x": self.x,
+                "y": self.y,
+                "zoom": self.zoom,
+            },
+        )
+
+
+@dataclass(frozen=True)
 class Drawing:
     """``Drawing`` — the placed-geometry kind (WIRE_FORMAT §4b).
 
     ``shapes`` / ``style`` / ``view_box`` are required and always emitted — an
     empty shape list and an all-default style are the ``drawing-empty`` document,
     not an absence — while ``title`` and ``description`` are the accessible name
-    and long description, omitted when unnamed.
+    and long description, omitted when unnamed, and ``manipulation`` is the
+    optional 2D surface manipulation slot (Phase 3076), omitted when unset.
     """
 
     view_box: ViewBox
@@ -2627,12 +2681,14 @@ class Drawing:
     style: DrawStyle = field(default_factory=lambda: DrawStyle())
     title: TextSource | None = None
     description: TextSource | None = None
+    manipulation: DrawingManipulation | None = None
 
     def to_wire(self) -> Obj:
         return _obj(
             "Drawing",
             {
                 "description": self.description,
+                "manipulation": self.manipulation,
                 "shapes": Arr([_lower(s) for s in self.shapes]),
                 "style": self.style,
                 "title": self.title,

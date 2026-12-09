@@ -1705,6 +1705,25 @@ def _authored() -> dict[str, t.UiNode]:
             ],
         ),
         "drawing-empty": fuaran.drawing("drawing-empty", view_box=t.ViewBox(0, 0, 100, 100)),
+        "drawing-manipulation": fuaran.drawing(
+            "drawing-manipulation",
+            view_box=t.ViewBox(0, 0, 100, 68),
+            title="Interactive 2D surface",
+            shapes=[t.Circle(50, 34, 12, style=_mark_style("#3366cc", "#102040"))],
+            manipulation=t.DrawingManipulation(
+                x=t.DrawingAxisBinding("canvas.x", initial=0, sensitivity=0.0314, step=0.05),
+                y=t.DrawingAxisBinding("canvas.y", initial=0.4, min=-1.48, max=1.48, sensitivity=-0.0314, step=0.05),
+                pan_x=t.DrawingAxisBinding("canvas.panX", initial=0, min=-50, max=50),
+                pan_y=t.DrawingAxisBinding("canvas.panY", initial=0, min=-50, max=50),
+                zoom=t.DrawingAxisBinding("canvas.zoom", initial=1, min=0.25, max=4),
+                reset=True,
+            ),
+        ),
+        "drawing-manipulation-minimal": fuaran.drawing(
+            "drawing-manipulation-minimal",
+            view_box=t.ViewBox(0, 0, 100, 100),
+            manipulation=t.DrawingManipulation(x=t.DrawingAxisBinding("canvas.x")),
+        ),
         "drawing-nonfinite-sentinels": fuaran.drawing(
             "drawing-nonfinite-sentinels",
             # The §7 sentinels reach the typed float slots as ordinary Python

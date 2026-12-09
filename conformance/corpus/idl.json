@@ -2438,6 +2438,19 @@
         },
         {
           "annotations": {
+            "doc": "Optional declarative 2D surface manipulation binding drag, pan, zoom and reset gestures to numeric state keys; omitted when absent."
+          },
+          "name": "manipulation",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "DrawingManipulation"
+          }
+        },
+        {
+          "annotations": {
             "doc": "The shapes to draw, in painter's order (later shapes paint over earlier ones)."
           },
           "name": "shapes",
@@ -6694,6 +6707,175 @@
         }
       ],
       "name": "DrawStyle"
+    },
+    {
+      "annotations": {
+        "doc": "One delta- or factor-driven numeric manipulation channel on a `Drawing` bound to a reactive state key."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "Optional finite numeric baseline used when state is unset and as the target written on reset."
+          },
+          "name": "initial",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional finite inclusive upper clamp bound; defaults to 4.0 for `zoom` and unbounded for drag or pan channels."
+          },
+          "name": "max",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional finite inclusive lower clamp bound; defaults to 0.25 (strictly positive) for `zoom` and unbounded for drag or pan channels."
+          },
+          "name": "min",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional finite non-zero conversion factor from input movement to channel units (default 1.0; negative values invert polarity)."
+          },
+          "name": "sensitivity",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Required non-empty reactive state key outside the host-reserved prefix (`host.`) read for current value and written via `SetState`."
+          },
+          "name": "stateKey",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional finite strictly-positive keyboard increment per press."
+          },
+          "name": "step",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        }
+      ],
+      "name": "DrawingAxisBinding"
+    },
+    {
+      "annotations": {
+        "doc": "Declarative 2D surface manipulation capability on a `Drawing`, binding primary drag (`x`, `y`), secondary pan (`panX`, `panY`), bounded scalar `zoom` and optional `reset`."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "Optional secondary horizontal 2D pan channel."
+          },
+          "name": "panX",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "DrawingAxisBinding"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional secondary vertical 2D pan channel."
+          },
+          "name": "panY",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "DrawingAxisBinding"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "When true, enables double-click and `0`/`Home` reset of all declared channels to their resolved initial values (omitted when false)."
+          },
+          "name": "reset",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "bool",
+              "value": false
+            }
+          },
+          "type": {
+            "$type": "bool"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional primary horizontal 2D drag channel."
+          },
+          "name": "x",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "DrawingAxisBinding"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional primary vertical 2D drag channel."
+          },
+          "name": "y",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "DrawingAxisBinding"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional bounded strictly-positive scalar zoom channel (effective bounds default to [0.25, 4.0])."
+          },
+          "name": "zoom",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "DrawingAxisBinding"
+          }
+        }
+      ],
+      "name": "DrawingManipulation"
     },
     {
       "annotations": {

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import TypeGuard
 
 from ..charts import _string_of, _try_parse_day
 from ..model import Arr, Node, Obj, Value
@@ -80,6 +81,9 @@ def _walk(node: Node, path: str, findings: list[Finding], seen_ids: set[str]) ->
 
     if node.kind.tag == "Media":
         _check_media_label(node, node.kind, f"{path}.kind", findings)
+
+    if node.kind.tag == "Drawing":
+        _check_drawing(node, node.kind, f"{path}.kind", findings)
 
     _check_inert_control(node, node.kind, f"{path}.kind", findings)
 
@@ -162,6 +166,247 @@ def _check_media_label(node: Node, kind: Obj, path: str, findings: list[Finding]
                         "choices. Give the track's 'label' the text a reader needs to pick it",
                     )
                 )
+
+
+def _check_drawing(node: Node, kind: Obj, path: str, findings: list[Finding]) -> None:
+    """Phase 3076 — ``DrawingSpec.manipulation`` pre-emit invariants (FUARAN184–FUARAN189)."""
+    manip = kind.fields.get("manipulation")
+    if not isinstance(manip, Obj):
+        return
+
+    def _is_finite_num(v: object) -> TypeGuard[int | float]:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
+
+    vb = kind.fields.get("viewBox")
+    if isinstance(vb, Obj):
+        min_x = vb.fields.get("minX")
+        min_y = vb.fields.get("minY")
+        width = vb.fields.get("width")
+        height = vb.fields.get("height")
+        if (
+            not _is_finite_num(min_x)
+            or not _is_finite_num(min_y)
+            or not _is_finite_num(width)
+            or not _is_finite_num(height)
+            or float(width) <= 0.0
+            or float(height) <= 0.0
+        ):
+            findings.append(
+                Finding(
+                    "FUARAN189",
+                    f"{path}.viewBox",
+                    f"drawing '{node.id}' declares manipulation over a degenerate viewBox "
+                    f"(width={width}, height={height}) — coordinate inversion requires a finite viewBox "
+                    "with strictly positive width and height (Phase 3076)",
+                )
+            )
+
+    channels: list[tuple[str, Obj]] = [
+        (name, item) for name in ("x", "y", "panX", "panY", "zoom") if isinstance((item := manip.fields.get(name)), Obj)
+    ]
+
+    if not channels:
+        findings.append(
+            Finding(
+                "FUARAN184",
+                f"{path}.manipulation",
+                f"drawing '{node.id}' declares manipulation with no active channels "
+                "(x, y, panX, panY and zoom are all absent) — declare at least one channel or omit manipulation "
+                "(Phase 3076)",
+            )
+        )
+        return
+
+    seen_keys: dict[str, list[str]] = {}
+    for channel, binding in channels:
+        ch_path = f"{path}.manipulation.{channel}"
+        key = binding.fields.get("stateKey")
+        if not isinstance(key, str) or key.strip() == "":
+            bad_key = key if isinstance(key, str) else ""
+            findings.append(
+                Finding(
+                    "FUARAN185",
+                    f"{ch_path}.stateKey",
+                    f"drawing '{node.id}' manipulation.{channel} has invalid stateKey '{bad_key}': "
+                    "stateKey must be non-empty — supply a non-empty state key outside the host-reserved "
+                    "'host.' prefix (Phase 3076)",
+                )
+            )
+        elif key.startswith("host."):
+            findings.append(
+                Finding(
+                    "FUARAN185",
+                    f"{ch_path}.stateKey",
+                    f"drawing '{node.id}' manipulation.{channel} has invalid stateKey '{key}': "
+                    "stateKey must not start with 'host.' — supply a non-empty state key outside the "
+                    "host-reserved 'host.' prefix (Phase 3076)",
+                )
+            )
+        else:
+            seen_keys.setdefault(key, []).append(channel)
+
+        is_zoom = channel == "zoom"
+
+        def _check_finite_bound(
+            field_name: str,
+            ch: str = channel,
+            bp: str = ch_path,
+            b: Obj = binding,
+        ) -> tuple[bool, float | None]:
+            if field_name not in b.fields:
+                return True, None
+            raw = b.fields[field_name]
+            if not _is_finite_num(raw):
+                findings.append(
+                    Finding(
+                        "FUARAN186",
+                        f"{bp}.{field_name}",
+                        f"drawing '{node.id}' manipulation.{ch} has invalid bounds: "
+                        f"{field_name} must be a finite number — supply finite ordered bounds "
+                        "(strictly positive for zoom) containing any explicit initial value (Phase 3076)",
+                    )
+                )
+                return False, None
+            return True, float(raw)
+
+        min_finite, min_val = _check_finite_bound("min")
+        max_finite, max_val = _check_finite_bound("max")
+        init_finite, init_val = _check_finite_bound("initial")
+
+        if is_zoom:
+            min_pos_ok = True
+            if min_val is not None and min_val <= 0.0:
+                findings.append(
+                    Finding(
+                        "FUARAN186",
+                        f"{ch_path}.min",
+                        f"drawing '{node.id}' manipulation.{channel} has invalid bounds: "
+                        f"zoom min ({min_val:g}) must be strictly positive — supply finite ordered bounds "
+                        "(strictly positive for zoom) containing any explicit initial value (Phase 3076)",
+                    )
+                )
+                min_pos_ok = False
+            max_pos_ok = True
+            if max_val is not None and max_val <= 0.0:
+                findings.append(
+                    Finding(
+                        "FUARAN186",
+                        f"{ch_path}.max",
+                        f"drawing '{node.id}' manipulation.{channel} has invalid bounds: "
+                        f"zoom max ({max_val:g}) must be strictly positive — supply finite ordered bounds "
+                        "(strictly positive for zoom) containing any explicit initial value (Phase 3076)",
+                    )
+                )
+                max_pos_ok = False
+            if min_finite and max_finite and min_pos_ok and max_pos_ok:
+                eff_min = min_val if min_val is not None else 0.25
+                eff_max = max_val if max_val is not None else 4.0
+                if eff_min > eff_max:
+                    findings.append(
+                        Finding(
+                            "FUARAN186",
+                            ch_path,
+                            f"drawing '{node.id}' manipulation.{channel} has invalid bounds: "
+                            f"effective zoom bounds [{eff_min:g}, {eff_max:g}] have min > max — supply finite "
+                            "ordered bounds (strictly positive for zoom) containing any explicit initial value "
+                            "(Phase 3076)",
+                        )
+                    )
+                elif init_val is not None and init_finite and (init_val < eff_min or init_val > eff_max):
+                    findings.append(
+                        Finding(
+                            "FUARAN186",
+                            f"{ch_path}.initial",
+                            f"drawing '{node.id}' manipulation.{channel} has invalid bounds: "
+                            f"initial ({init_val:g}) lies outside effective zoom bounds [{eff_min:g}, {eff_max:g}] "
+                            "— supply finite ordered bounds (strictly positive for zoom) containing any explicit "
+                            "initial value (Phase 3076)",
+                        )
+                    )
+        else:
+            order_ok = True
+            if min_val is not None and max_val is not None and min_finite and max_finite and min_val > max_val:
+                findings.append(
+                    Finding(
+                        "FUARAN186",
+                        ch_path,
+                        f"drawing '{node.id}' manipulation.{channel} has invalid bounds: "
+                        f"min ({min_val:g}) is greater than max ({max_val:g}) — supply finite ordered bounds "
+                        "(strictly positive for zoom) containing any explicit initial value (Phase 3076)",
+                    )
+                )
+                order_ok = False
+            if order_ok and init_finite and init_val is not None:
+                below_min = min_val is not None and min_finite and init_val < min_val
+                above_max = max_val is not None and max_finite and init_val > max_val
+                if below_min or above_max:
+                    findings.append(
+                        Finding(
+                            "FUARAN186",
+                            f"{ch_path}.initial",
+                            f"drawing '{node.id}' manipulation.{channel} has invalid bounds: "
+                            f"initial ({init_val:g}) lies outside declared bounds — supply finite ordered bounds "
+                            "(strictly positive for zoom) containing any explicit initial value (Phase 3076)",
+                        )
+                    )
+
+        if "sensitivity" in binding.fields:
+            sens = binding.fields["sensitivity"]
+            if not _is_finite_num(sens):
+                findings.append(
+                    Finding(
+                        "FUARAN187",
+                        f"{ch_path}.sensitivity",
+                        f"drawing '{node.id}' manipulation.{channel} has invalid parameter: "
+                        "sensitivity must be a finite non-zero number — sensitivity must be finite and non-zero, "
+                        "and step must be finite and strictly positive (Phase 3076)",
+                    )
+                )
+            elif float(sens) == 0.0:
+                findings.append(
+                    Finding(
+                        "FUARAN187",
+                        f"{ch_path}.sensitivity",
+                        f"drawing '{node.id}' manipulation.{channel} has invalid parameter: "
+                        "sensitivity must be non-zero — sensitivity must be finite and non-zero, "
+                        "and step must be finite and strictly positive (Phase 3076)",
+                    )
+                )
+
+        if "step" in binding.fields:
+            step = binding.fields["step"]
+            if not _is_finite_num(step):
+                findings.append(
+                    Finding(
+                        "FUARAN187",
+                        f"{ch_path}.step",
+                        f"drawing '{node.id}' manipulation.{channel} has invalid parameter: "
+                        "step must be a finite strictly positive number — sensitivity must be finite and non-zero, "
+                        "and step must be finite and strictly positive (Phase 3076)",
+                    )
+                )
+            elif float(step) <= 0.0:
+                findings.append(
+                    Finding(
+                        "FUARAN187",
+                        f"{ch_path}.step",
+                        f"drawing '{node.id}' manipulation.{channel} has invalid parameter: "
+                        f"step ({float(step):g}) must be strictly positive — sensitivity must be finite and "
+                        "non-zero, and step must be finite and strictly positive (Phase 3076)",
+                    )
+                )
+
+    for dup_key, dup_channels in seen_keys.items():
+        if len(dup_channels) > 1:
+            findings.append(
+                Finding(
+                    "FUARAN188",
+                    f"{path}.manipulation",
+                    f"drawing '{node.id}' manipulation binds stateKey '{dup_key}' on multiple channels "
+                    f"({', '.join(dup_channels)}) — each manipulation channel on a drawing must target a "
+                    "distinct state key (Phase 3076)",
+                )
+            )
 
 
 def _check_switch(kind: Obj, path: str, findings: list[Finding]) -> None:

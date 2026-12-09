@@ -15,6 +15,27 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### additive (wire readers, authors, validator and reference CSS) — declarative 2D surface manipulation on `Drawing` (Phase 3076)
+
+- `Drawing` gains the optional `manipulation` slot (`WIRE_FORMAT` §3.6.40, strictly omitted when `None`):
+  `fuaran_ui.schema.types.DrawingAxisBinding`, `DrawingManipulation`, `Drawing.manipulation`, and the optional
+  `manipulation` keyword parameter on `fuaran.drawing(...)`. All unset optional fields and `reset=False` omit cleanly,
+  so every pre-3076 `Drawing` document (including all five existing `drawing-*.json` corpus fixtures) encodes
+  byte-for-byte identically.
+- `decode_node` enforces the cross-host manipulation invariants R1–R6 and R10 (`WRONG_TYPE` at the pinned paths for
+  empty `manipulation`, empty/whitespace or `host.`-prefixed `stateKey`, non-finite parameters, inverted bounds,
+  out-of-bounds `initial`, non-positive or inverted effective `zoom` bounds against `[0.25, 4.0]`, zero `sensitivity`,
+  non-positive `step`, and duplicate `stateKey` across channels) while keeping undeclared members per §15.8.
+- `validate_node` enforces `FUARAN184`–`FUARAN189` (declared in `validator-coverage.json`), covering in-process
+  constructed trees as well as degenerate `viewBox` dimensions (`FUARAN189`).
+- `render_html` / `bare_drawing_svg` degrades inert: a `Drawing` with `manipulation` renders byte-identically to the
+  same `Drawing` without it, with zero fake `tabindex`/`role` affordances and zero `data-*` state-key disclosure.
+  `src/fuaran_ui/renderer/content/fuaran-reference.css` syncs byte-identically with the reference stylesheet
+  (`vocabularyFingerprint` `fv1:4fd8ef5c259c1597`).
+- The bundled corpus snapshot (`conformance/corpus/`), regenerated structural layer (`src/fuaran_ui/schema/generated.py`),
+  and capability manifest (`conformance/host-capability-manifest.json`) advance to the Phase 3076 corpus commit
+  (two valid `drawing-manipulation*` node fixtures and eleven `reject-3076-drawing-manipulation-*` reject vectors).
+
 ### conformance (bundled corpus) — a binding equal to its field's declared default is omitted after an op (Phase 2962)
 
 No reader, applier, type or signature moves. **A binding equal to its field's declared default is omitted after an op,

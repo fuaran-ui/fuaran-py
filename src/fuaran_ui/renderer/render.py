@@ -1925,6 +1925,10 @@ class Renderer:
         return f' aria-label="{_draw_escape(composed)}"'
 
     def _drawing(self, node: Node, fields: dict[str, Value]) -> str:
+        # Phase 3076 — inert SSR degradation: `Drawing.manipulation` is deliberately
+        # unread server-side so static HTML stays byte-identical to a non-interactive
+        # Drawing, emitting zero fake `tabindex`/`role` affordances and zero `data-*`
+        # state-key disclosure.
         return element("div", [], self._drawing_svg(fields))
 
     def bare_drawing_svg(self, fields: dict[str, Value]) -> str:

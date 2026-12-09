@@ -9244,9 +9244,93 @@
         }
       ]
     },
+    "DrawingAxisBinding": {
+      "type": "object",
+      "properties": {
+        "initial": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "sensitivity": {
+          "type": "number"
+        },
+        "stateKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "stateKey"
+      ]
+    },
+    "DrawingManipulation": {
+      "type": "object",
+      "properties": {
+        "panX": {
+          "$ref": "#/$defs/DrawingAxisBinding"
+        },
+        "panY": {
+          "$ref": "#/$defs/DrawingAxisBinding"
+        },
+        "reset": {
+          "type": "boolean"
+        },
+        "x": {
+          "$ref": "#/$defs/DrawingAxisBinding"
+        },
+        "y": {
+          "$ref": "#/$defs/DrawingAxisBinding"
+        },
+        "zoom": {
+          "$ref": "#/$defs/DrawingAxisBinding"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "x"
+          ]
+        },
+        {
+          "required": [
+            "y"
+          ]
+        },
+        {
+          "required": [
+            "panX"
+          ]
+        },
+        {
+          "required": [
+            "panY"
+          ]
+        },
+        {
+          "required": [
+            "zoom"
+          ]
+        }
+      ]
+    },
     "DrawingSpec": {
       "type": "object",
       "properties": {
+        "description": {
+          "$ref": "#/$defs/TextSource"
+        },
+        "manipulation": {
+          "$ref": "#/$defs/DrawingManipulation"
+        },
         "shapes": {
           "type": "array",
           "items": {
@@ -9256,14 +9340,11 @@
         "style": {
           "$ref": "#/$defs/DrawStyle"
         },
-        "viewBox": {
-          "$ref": "#/$defs/ViewBox"
-        },
         "title": {
           "$ref": "#/$defs/TextSource"
         },
-        "description": {
-          "$ref": "#/$defs/TextSource"
+        "viewBox": {
+          "$ref": "#/$defs/ViewBox"
         }
       },
       "required": [

@@ -2785,6 +2785,141 @@ def _decode_shape_array(value: object, path: str) -> Value:
     return Arr([_decode_shape(item, f"{path}[{i}]") for i, item in enumerate(arr)])
 
 
+def _decode_finite_number(value: object, path: str) -> int | float:
+    """Decode a JSON number that MUST be finite (NaN / ±Infinity sentinels are refused)."""
+    num = _decode_number(value, path)
+    if not isinstance(num, (int, float)) or isinstance(num, bool) or not math.isfinite(float(num)):
+        _fail(
+            WRONG_TYPE,
+            path,
+            f"expected a finite JSON number at {path} (NaN and Infinity are not valid manipulation parameters)",
+        )
+    return cast("int | float", num)
+
+
+def _decode_drawing_axis_binding(value: object, path: str, *, is_zoom: bool = False) -> Obj:
+    """Decode one ``DrawingAxisBinding`` channel (Phase 3076, WIRE_FORMAT §3.6.40)."""
+    obj = _expect_object(value, path)
+    key = _expect_string(_require(obj, "stateKey", path), f"{path}.stateKey")
+    if key.strip() == "":
+        _fail(WRONG_TYPE, f"{path}.stateKey", "expected a non-empty stateKey string")
+    if key.startswith("host."):
+        _fail(WRONG_TYPE, f"{path}.stateKey", "expected a stateKey outside the host-reserved 'host.' prefix")
+
+    fields: dict[str, Value] = {"stateKey": key}
+
+    initial: int | float | None = None
+    if "initial" in obj:
+        initial = _decode_finite_number(obj["initial"], f"{path}.initial")
+        fields["initial"] = initial
+
+    min_val: int | float | None = None
+    if "min" in obj:
+        min_val = _decode_finite_number(obj["min"], f"{path}.min")
+        fields["min"] = min_val
+
+    max_val: int | float | None = None
+    if "max" in obj:
+        max_val = _decode_finite_number(obj["max"], f"{path}.max")
+        fields["max"] = max_val
+
+    if "sensitivity" in obj:
+        sensitivity = _decode_finite_number(obj["sensitivity"], f"{path}.sensitivity")
+        if float(sensitivity) == 0.0:
+            _fail(WRONG_TYPE, f"{path}.sensitivity", "expected a finite non-zero sensitivity factor")
+        fields["sensitivity"] = sensitivity
+
+    if "step" in obj:
+        step = _decode_finite_number(obj["step"], f"{path}.step")
+        if float(step) <= 0.0:
+            _fail(WRONG_TYPE, f"{path}.step", "expected a finite strictly-positive step (> 0)")
+        fields["step"] = step
+
+    if is_zoom:
+        if min_val is not None and float(min_val) <= 0.0:
+            _fail(WRONG_TYPE, f"{path}.min", "expected a strictly-positive zoom minimum (> 0)")
+        if max_val is not None and float(max_val) <= 0.0:
+            _fail(WRONG_TYPE, f"{path}.max", "expected a strictly-positive zoom maximum (> 0)")
+        eff_min = float(min_val) if min_val is not None else 0.25
+        eff_max = float(max_val) if max_val is not None else 4.0
+        if eff_min > eff_max:
+            _fail(
+                WRONG_TYPE,
+                path,
+                "expected ordered effective zoom bounds "
+                f"(min <= max; defaults are [0.25, 4.0], got [{eff_min:g}, {eff_max:g}])",
+            )
+        if initial is not None and (float(initial) < eff_min or float(initial) > eff_max):
+            _fail(
+                WRONG_TYPE,
+                f"{path}.initial",
+                f"expected a zoom initial value inside effective bounds [{eff_min:g}, {eff_max:g}]",
+            )
+    else:
+        if min_val is not None and max_val is not None and float(min_val) > float(max_val):
+            _fail(
+                WRONG_TYPE,
+                path,
+                f"expected ordered bounds (min <= max; got [{float(min_val):g}, {float(max_val):g}])",
+            )
+        if initial is not None:
+            below_min = min_val is not None and float(initial) < float(min_val)
+            above_max = max_val is not None and float(initial) > float(max_val)
+            if below_min or above_max:
+                _fail(WRONG_TYPE, f"{path}.initial", "expected an initial value within declared [min, max] bounds")
+
+    return Obj(None, _keep_undeclared(obj, fields, _record_members("DrawingAxisBinding")))
+
+
+_MANIPULATION_CHANNELS: tuple[tuple[str, bool], ...] = (
+    ("x", False),
+    ("y", False),
+    ("panX", False),
+    ("panY", False),
+    ("zoom", True),
+)
+
+
+@_keeping_record("DrawingManipulation")
+def _decode_drawing_manipulation(value: object, path: str) -> Value:
+    """Decode ``Drawing.manipulation`` (Phase 3076, WIRE_FORMAT §3.6.40)."""
+    obj = _expect_object(value, path)
+    fields: dict[str, Value] = {}
+    declared: list[tuple[str, Obj]] = []
+    for name, is_zoom in _MANIPULATION_CHANNELS:
+        if name in obj:
+            axis = _decode_drawing_axis_binding(obj[name], f"{path}.{name}", is_zoom=is_zoom)
+            fields[name] = axis
+            declared.append((name, axis))
+
+    if "reset" in obj:
+        reset = _expect_bool(obj["reset"], f"{path}.reset")
+        if reset:
+            fields["reset"] = True
+
+    if not declared:
+        _fail(
+            WRONG_TYPE,
+            path,
+            "expected at least one manipulation channel ('x', 'y', 'panX', 'panY', or 'zoom') — "
+            "an empty manipulation object is rejected",
+        )
+
+    seen: dict[str, str] = {}
+    for name, axis in declared:
+        key = cast(str, axis.fields["stateKey"])
+        first = seen.get(key)
+        if first is not None:
+            _fail(
+                WRONG_TYPE,
+                f"{path}.{name}.stateKey",
+                f"expected a unique stateKey across manipulation channels ('{key}' is already bound by '{first}')",
+            )
+        seen[key] = name
+
+    return Obj(None, fields)
+
+
 # ── Per-kind field schemas: (field, required, decoder[, aliases]) ──────────
 # A decoder returns a wire :data:`~fuaran_ui.model.Value`, or the `_DROP` sentinel
 # (an `object`) for a Phase 460 omit-when-default field. An optional 4th tuple
@@ -2826,6 +2961,8 @@ Override = FieldDecoder | tuple[FieldDecoder, tuple[str, ...]]
 _RECORD_DECODERS: dict[str, FieldDecoder] = {
     "ViewBox": _decode_view_box,
     "DrawStyle": _decode_draw_style,
+    "DrawingAxisBinding": _decode_drawing_axis_binding,
+    "DrawingManipulation": _decode_drawing_manipulation,
     "GuestChannel": _decode_guest_channel,
     "ContentHash": lambda value, path: _structural(_expect_object(value, path), _g.T("record", "ContentHash"), path),
     "Affordance": _decode_affordance_set,

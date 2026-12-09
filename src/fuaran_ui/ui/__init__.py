@@ -1170,6 +1170,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         style: t.DrawStyle | None = None,
         title: t.TextInput | None = None,
         description: t.TextInput | None = None,
+        manipulation: t.DrawingManipulation | None = None,
     ) -> UiNode:
         """``Drawing`` — placed geometry over a user-space ``view_box``.
 
@@ -1188,6 +1189,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             style=style if style is not None else t.DrawStyle(),
             title=_text(title) if title is not None else None,
             description=_text(description) if description is not None else None,
+            manipulation=manipulation,
         )
         return _node(id, kind, accessibility.none)
 

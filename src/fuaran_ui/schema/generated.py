@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "85f110c35a5f4085ce7fcf602e704e6179c21a4e7302e43332229e0a379d1548"
+IDL_SHA256 = "c7418611785f4c0aa3a411c89934c1ad503c627178ffe7fb0777903005a0b35c"
 IDL_VERSION = 1
 
 
@@ -90,6 +90,7 @@ T_list_record_ColumnErased = T("list", of=T_record_ColumnErased)
 T_record_DefaultSort = T("record", "DefaultSort")
 T_union_Binding_int = T("union", "Binding", args=(T_int,))
 T_record_StaticRows = T("record", "StaticRows")
+T_record_DrawingManipulation = T("record", "DrawingManipulation")
 T_union_Shape = T("union", "Shape")
 T_list_union_Shape = T("list", of=T_union_Shape)
 T_record_DrawStyle = T("record", "DrawStyle")
@@ -165,6 +166,7 @@ T_union_Binding_json = T("union", "Binding", args=(T_json,))
 T_enum_CompareOp = T("enum", "CompareOp")
 T_enum_HashStrictness = T("enum", "HashStrictness")
 T_enum_TextAnchor = T("enum", "TextAnchor")
+T_record_DrawingAxisBinding = T("record", "DrawingAxisBinding")
 T_enum_DeterminismSource = T("enum", "DeterminismSource")
 T_enum_HostEffect = T("enum", "HostEffect")
 T_record_CompareRule = T("record", "CompareRule")
@@ -609,6 +611,7 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
     ),
     "Drawing": (
         F("description", "optional", T_union_TextSource),
+        F("manipulation", "optional", T_record_DrawingManipulation),
         F("shapes", "required", T_list_union_Shape),
         F("style", "required", T_record_DrawStyle),
         F("title", "optional", T_union_TextSource),
@@ -931,6 +934,22 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("strokeWidth", "optional", T_union_Binding_float),
         F("textAnchor", "optional", T_enum_TextAnchor),
         F("tip", "optional", T_union_TextSource),
+    ),
+    "DrawingAxisBinding": (
+        F("initial", "optional", T_float),
+        F("max", "optional", T_float),
+        F("min", "optional", T_float),
+        F("sensitivity", "optional", T_float),
+        F("stateKey", "required", T_str),
+        F("step", "optional", T_float),
+    ),
+    "DrawingManipulation": (
+        F("panX", "optional", T_record_DrawingAxisBinding),
+        F("panY", "optional", T_record_DrawingAxisBinding),
+        F("reset", "omitDefault", T_bool, default=False),
+        F("x", "optional", T_record_DrawingAxisBinding),
+        F("y", "optional", T_record_DrawingAxisBinding),
+        F("zoom", "optional", T_record_DrawingAxisBinding),
     ),
     "EffectClass": (
         F("determinism", "required", T_enum_DeterminismSource),

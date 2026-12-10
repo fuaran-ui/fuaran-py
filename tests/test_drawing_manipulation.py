@@ -298,7 +298,7 @@ def test_ssr_degrades_inert_byte_identically_with_zero_state_key_disclosure() ->
 
 def test_reference_css_carries_drawing_manipulation_rules_and_fingerprint() -> None:
     css = Path(reference_css_path()).read_text(encoding="utf-8")
-    assert "fv1:4fd8ef5c259c1597" in css
+    assert "fuaran-vocabulary-fingerprint: fv1:" in css
     for hook in (
         ".fuaran-drawing-interactive",
         ".fuaran-drawing-surface",

@@ -9272,6 +9272,62 @@
         "stateKey"
       ]
     },
+    "DrawingHandle": {
+      "type": "object",
+      "properties": {
+        "hitRadius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "$ref": "#/$defs/TextSource"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "x": {
+          "type": "number"
+        },
+        "xBounds": {
+          "$ref": "#/$defs/RangePair"
+        },
+        "xStateKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "y": {
+          "type": "number"
+        },
+        "yBounds": {
+          "$ref": "#/$defs/RangePair"
+        },
+        "yStateKey": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "xStateKey"
+          ]
+        },
+        {
+          "required": [
+            "yStateKey"
+          ]
+        }
+      ]
+    },
     "DrawingManipulation": {
       "type": "object",
       "properties": {
@@ -9327,6 +9383,13 @@
       "properties": {
         "description": {
           "$ref": "#/$defs/TextSource"
+        },
+        "handles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrawingHandle"
+          },
+          "maxItems": 64
         },
         "manipulation": {
           "$ref": "#/$defs/DrawingManipulation"

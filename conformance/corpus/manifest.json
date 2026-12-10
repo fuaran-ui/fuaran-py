@@ -2306,6 +2306,24 @@
       "description": "Display/Drawing (degenerate — empty)"
     },
     {
+      "id": "drawing-handles",
+      "kind": "node-round-trip",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "nodes/drawing-handles.json",
+      "expectedFile": "nodes/drawing-handles.json",
+      "description": "Display/Drawing (Phase 3077 — named 2D draggable handles with bounds, step and hitRadius)"
+    },
+    {
+      "id": "drawing-handles-1d",
+      "kind": "node-round-trip",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "nodes/drawing-handles-1d.json",
+      "expectedFile": "nodes/drawing-handles-1d.json",
+      "description": "Display/Drawing (Phase 3077 — 1D horizontal and vertical constrained handles)"
+    },
+    {
       "id": "drawing-manipulation",
       "kind": "node-round-trip",
       "since": "0.114.0",
@@ -2313,6 +2331,15 @@
       "inputFile": "nodes/drawing-manipulation.json",
       "expectedFile": "nodes/drawing-manipulation.json",
       "description": "Display/Drawing (Phase 3076 — full 2D surface manipulation: drag, pan, zoom, reset)"
+    },
+    {
+      "id": "drawing-manipulation-and-handles",
+      "kind": "node-round-trip",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "nodes/drawing-manipulation-and-handles.json",
+      "expectedFile": "nodes/drawing-manipulation-and-handles.json",
+      "description": "Display/Drawing (Phase 3077 — combined surface manipulation and draggable handles)"
     },
     {
       "id": "drawing-manipulation-minimal",
@@ -5667,6 +5694,146 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.manipulation.zoom.min",
       "description": "Drawing.manipulation.zoom with non-positive min (0) — zoom requires strictly positive bounds (Phase 3076, R5)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-coord-out-of-bounds",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-coord-out-of-bounds.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].x",
+      "description": "Drawing.handles[0] with explicit x (99) outside xBounds [10, 50] — refused (Phase 3077, R4)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-cross-slot-state-key",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-cross-slot-state-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].xStateKey",
+      "description": "Drawing.handles[0] colliding with Drawing.manipulation.x on stateKey 'canvas.x' — refused (Phase 3077, R10/§3.2)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-duplicate-id",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-duplicate-id.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[1].id",
+      "description": "Drawing.handles with duplicate handle id 'pA' — refused (Phase 3077, R7)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-duplicate-state-key",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-duplicate-state-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[1].xStateKey",
+      "description": "Drawing.handles binding two handles to the same stateKey — refused (Phase 3077, R10)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-empty-id",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-empty-id.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].id",
+      "description": "Drawing.handles[0] with whitespace-only id — refused (Phase 3077, R7)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-empty-state-key",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-empty-state-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].xStateKey",
+      "description": "Drawing.handles[0] with whitespace-only xStateKey — refused (Phase 3077, R8)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-host-state-key",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-host-state-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].xStateKey",
+      "description": "Drawing.handles[0] targeting host-reserved prefix 'host.' — refused (Phase 3077, R8)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-inverted-bounds",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-inverted-bounds.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].xBounds",
+      "description": "Drawing.handles[0] with xBounds min > max (20 > 10) — refused (Phase 3077, R4)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-no-bound-axis",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-no-bound-axis.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0]",
+      "description": "Drawing.handles[0] omitting both xStateKey and yStateKey — at least one axis must be bound (Phase 3077, R8)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-nonfinite-x",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-nonfinite-x.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].x",
+      "description": "Drawing.handles[0] with non-finite 'NaN' x coordinate — refused (Phase 3077, R3)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-nonpositive-hit-radius",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-nonpositive-hit-radius.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].hitRadius",
+      "description": "Drawing.handles[0] with hitRadius=-2 — hitRadius must be finite and strictly positive (Phase 3077, R6)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-nonpositive-step",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-nonpositive-step.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].step",
+      "description": "Drawing.handles[0] with step=0 — step must be finite and strictly positive (Phase 3077, R6)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-same-axis-state-key",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-same-axis-state-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].yStateKey",
+      "description": "Drawing.handles[0] binding xStateKey and yStateKey to the same stateKey — refused (Phase 3077, R10)"
+    },
+    {
+      "id": "reject-3077-drawing-handles-too-many",
+      "kind": "reject",
+      "since": "0.114.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3077-drawing-handles-too-many.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles",
+      "description": "Drawing.handles carrying 65 handles (exceeding MaxHandles = 64) — refused (Phase 3077, R9)"
     },
     {
       "id": "reject-a11y-hidden-nonbool",

@@ -2792,7 +2792,7 @@ def _decode_finite_number(value: object, path: str) -> int | float:
         _fail(
             WRONG_TYPE,
             path,
-            f"expected a finite JSON number at {path} (NaN and Infinity are not valid manipulation parameters)",
+            f"expected a finite JSON number at {path} (NaN and Infinity are not valid parameters)",
         )
     return cast("int | float", num)
 
@@ -2920,6 +2920,180 @@ def _decode_drawing_manipulation(value: object, path: str) -> Value:
     return Obj(None, fields)
 
 
+_MAX_DRAWING_HANDLES = 64
+
+
+def _decode_range_pair_finite(value: object, path: str) -> Obj:
+    """Decode a finite, ordered ``RangePair`` (``min <= max``) for drawing handle bounds."""
+    obj = _expect_object(value, path)
+    min_val = _decode_finite_number(_require(obj, "min", path), f"{path}.min")
+    max_val = _decode_finite_number(_require(obj, "max", path), f"{path}.max")
+    if float(min_val) > float(max_val):
+        _fail(
+            WRONG_TYPE,
+            path,
+            f"expected ordered bounds (min <= max, got [{float(min_val):g}, {float(max_val):g}])",
+        )
+    fields: dict[str, Value] = {"max": max_val, "min": min_val}
+    return Obj(None, _keep_undeclared(obj, fields, _record_members("RangePair")))
+
+
+def _decode_drawing_handle(value: object, path: str) -> Obj:
+    """Decode one ``DrawingHandle`` control point (Phase 3077, WIRE_FORMAT §3.6.41)."""
+    obj = _expect_object(value, path)
+    handle_id = _expect_string(_require(obj, "id", path), f"{path}.id")
+    if handle_id.strip() == "":
+        _fail(WRONG_TYPE, f"{path}.id", "expected a non-empty handle id string")
+
+    label = _decode_text_source(_require(obj, "label", path), f"{path}.label")
+
+    def _opt_state_key(name: str) -> str | None:
+        if name not in obj:
+            return None
+        key = _expect_string(obj[name], f"{path}.{name}")
+        if key.strip() == "":
+            _fail(WRONG_TYPE, f"{path}.{name}", "expected a non-empty stateKey string")
+        if key.startswith("host."):
+            _fail(WRONG_TYPE, f"{path}.{name}", "expected a stateKey outside the host-reserved 'host.' prefix")
+        return key
+
+    x_state_key = _opt_state_key("xStateKey")
+    y_state_key = _opt_state_key("yStateKey")
+
+    x_val = _decode_finite_number(obj["x"], f"{path}.x") if "x" in obj else None
+    y_val = _decode_finite_number(obj["y"], f"{path}.y") if "y" in obj else None
+    x_bounds = _decode_range_pair_finite(obj["xBounds"], f"{path}.xBounds") if "xBounds" in obj else None
+    y_bounds = _decode_range_pair_finite(obj["yBounds"], f"{path}.yBounds") if "yBounds" in obj else None
+
+    step_val: int | float | None = None
+    if "step" in obj:
+        step_val = _decode_finite_number(obj["step"], f"{path}.step")
+        if float(step_val) <= 0.0:
+            _fail(WRONG_TYPE, f"{path}.step", "expected a finite strictly-positive step (> 0)")
+
+    hit_radius_val: int | float | None = None
+    if "hitRadius" in obj:
+        hit_radius_val = _decode_finite_number(obj["hitRadius"], f"{path}.hitRadius")
+        if float(hit_radius_val) <= 0.0:
+            _fail(WRONG_TYPE, f"{path}.hitRadius", "expected a finite strictly-positive hitRadius (> 0)")
+
+    if x_state_key is None and y_state_key is None:
+        _fail(WRONG_TYPE, path, "expected at least one bound axis ('xStateKey' or 'yStateKey')")
+
+    if x_state_key is not None and y_state_key is not None and x_state_key == y_state_key:
+        _fail(
+            WRONG_TYPE,
+            f"{path}.yStateKey",
+            f"expected a unique stateKey ('{y_state_key}' is already bound by 'xStateKey')",
+        )
+
+    if x_val is not None and x_bounds is not None:
+        xb_min = float(cast("int | float", x_bounds.fields["min"]))
+        xb_max = float(cast("int | float", x_bounds.fields["max"]))
+        if float(x_val) < xb_min or float(x_val) > xb_max:
+            _fail(
+                WRONG_TYPE,
+                f"{path}.x",
+                f"expected x ({float(x_val):g}) within xBounds [{xb_min:g}, {xb_max:g}]",
+            )
+
+    if y_val is not None and y_bounds is not None:
+        yb_min = float(cast("int | float", y_bounds.fields["min"]))
+        yb_max = float(cast("int | float", y_bounds.fields["max"]))
+        if float(y_val) < yb_min or float(y_val) > yb_max:
+            _fail(
+                WRONG_TYPE,
+                f"{path}.y",
+                f"expected y ({float(y_val):g}) within yBounds [{yb_min:g}, {yb_max:g}]",
+            )
+
+    fields: dict[str, Value] = {"id": handle_id, "label": label}
+    if hit_radius_val is not None:
+        fields["hitRadius"] = hit_radius_val
+    if step_val is not None:
+        fields["step"] = step_val
+    if x_val is not None:
+        fields["x"] = x_val
+    if x_bounds is not None:
+        fields["xBounds"] = x_bounds
+    if x_state_key is not None:
+        fields["xStateKey"] = x_state_key
+    if y_val is not None:
+        fields["y"] = y_val
+    if y_bounds is not None:
+        fields["yBounds"] = y_bounds
+    if y_state_key is not None:
+        fields["yStateKey"] = y_state_key
+
+    return Obj(None, _keep_undeclared(obj, fields, _record_members("DrawingHandle")))
+
+
+def _decode_drawing_handles(value: object, path: str) -> Value:
+    """Decode ``Drawing.handles`` (Phase 3077, WIRE_FORMAT §3.6.41)."""
+    arr = _expect_array(value, path)
+    if len(arr) > _MAX_DRAWING_HANDLES:
+        _fail(WRONG_TYPE, path, f"expected at most {_MAX_DRAWING_HANDLES} drawing handles (got {len(arr)})")
+
+    handles = [_decode_drawing_handle(item, f"{path}[{i}]") for i, item in enumerate(arr)]
+    seen_ids: dict[str, int] = {}
+    seen_keys: dict[str, str] = {}
+    for idx, handle in enumerate(handles):
+        hid = cast(str, handle.fields["id"])
+        first_idx = seen_ids.get(hid)
+        if first_idx is not None:
+            _fail(
+                WRONG_TYPE,
+                f"{path}[{idx}].id",
+                f"expected a unique handle id ('{hid}' is already declared at handles[{first_idx}])",
+            )
+        seen_ids[hid] = idx
+
+        for axis_field in ("xStateKey", "yStateKey"):
+            raw_key = handle.fields.get(axis_field)
+            if not isinstance(raw_key, str):
+                continue
+            first_owner = seen_keys.get(raw_key)
+            if first_owner is not None:
+                _fail(
+                    WRONG_TYPE,
+                    f"{path}[{idx}].{axis_field}",
+                    f"expected a unique stateKey across handles ('{raw_key}' is already bound by '{first_owner}')",
+                )
+            seen_keys[raw_key] = f"handles[{idx}].{axis_field}"
+
+    items: list[Value] = list(handles)
+    return Arr(items)
+
+
+def _check_drawing_cross_slot_keys(fields: dict[str, Value], path: str) -> None:
+    """Refuse a stateKey bound by both ``manipulation`` and ``handles`` on one ``Drawing`` (Phase 3077, R10/§3.2)."""
+    manip = fields.get("manipulation")
+    handles = fields.get("handles")
+    if not isinstance(manip, Obj) or not isinstance(handles, Arr):
+        return
+
+    manip_keys: dict[str, str] = {}
+    for ch_name, _ in _MANIPULATION_CHANNELS:
+        axis = manip.fields.get(ch_name)
+        if isinstance(axis, Obj):
+            k = axis.fields.get("stateKey")
+            if isinstance(k, str):
+                manip_keys[k] = f"manipulation.{ch_name}"
+
+    for idx, item in enumerate(handles.items):
+        if not isinstance(item, Obj):
+            continue
+        for axis_field in ("xStateKey", "yStateKey"):
+            k = item.fields.get(axis_field)
+            if isinstance(k, str) and k in manip_keys:
+                _fail(
+                    WRONG_TYPE,
+                    f"{path}.handles[{idx}].{axis_field}",
+                    f"expected a unique stateKey across manipulation and handles "
+                    f"('{k}' is already bound by '{manip_keys[k]}')",
+                )
+
+
 # ── Per-kind field schemas: (field, required, decoder[, aliases]) ──────────
 # A decoder returns a wire :data:`~fuaran_ui.model.Value`, or the `_DROP` sentinel
 # (an `object`) for a Phase 460 omit-when-default field. An optional 4th tuple
@@ -2962,6 +3136,7 @@ _RECORD_DECODERS: dict[str, FieldDecoder] = {
     "ViewBox": _decode_view_box,
     "DrawStyle": _decode_draw_style,
     "DrawingAxisBinding": _decode_drawing_axis_binding,
+    "DrawingHandle": _decode_drawing_handle,
     "DrawingManipulation": _decode_drawing_manipulation,
     "GuestChannel": _decode_guest_channel,
     "ContentHash": lambda value, path: _structural(_expect_object(value, path), _g.T("record", "ContentHash"), path),
@@ -2997,6 +3172,7 @@ _LIST_DECODERS: dict[str, FieldDecoder] = {
     "record:MetricComparison": _decode_metric_comparisons,
     "record:MarkdownCitation": _decode_markdown_citations,
     "record:SrcSetEntry": _decode_srcset,
+    "record:DrawingHandle": _decode_drawing_handles,
     "enum:EmbedPermission": _decode_permissions,
 }
 _SCALAR_DECODERS: dict[str, FieldDecoder] = {
@@ -3533,6 +3709,9 @@ def _decode_kind(value: object, path: str) -> Obj:
     if tag == "Select":
         # Phase 2571 — the option groups, checked against the static options.
         _check_select_groups(fields, path)
+    elif tag == "Drawing":
+        # Phase 3077 — cross-slot stateKey uniqueness across manipulation and handles.
+        _check_drawing_cross_slot_keys(fields, path)
     # Preserve any extra (unknown) keys structurally so the round-trip is lossless
     # and tolerant of fields a later spec version adds (decoder tolerance, §2 rule 2).
     # Retired vocabulary (0.2.0 clean break) is NEVER preserved — the reference

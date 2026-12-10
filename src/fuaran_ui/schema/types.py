@@ -2666,14 +2666,57 @@ class DrawingManipulation:
 
 
 @dataclass(frozen=True)
+class DrawingHandle:
+    """One declarative draggable 2D control point on a :class:`Drawing` (WIRE_FORMAT §3.6.41).
+
+    Position-driven in ``viewBox`` user-space coordinates; at least one of
+    ``x_state_key`` or ``y_state_key`` must be supplied. ``x_bounds`` and
+    ``y_bounds`` are optional inclusive ``(min, max)`` clamp pairs; unset
+    optional fields omit cleanly on the wire.
+    """
+
+    id: str
+    label: TextInput
+    x_state_key: str | None = None
+    y_state_key: str | None = None
+    x: float | None = None
+    y: float | None = None
+    x_bounds: tuple[float, float] | None = None
+    y_bounds: tuple[float, float] | None = None
+    step: float | None = None
+    hit_radius: float | None = None
+
+    def to_wire(self) -> Value:
+        x_bounds = Obj(None, {"max": self.x_bounds[1], "min": self.x_bounds[0]}) if self.x_bounds is not None else None
+        y_bounds = Obj(None, {"max": self.y_bounds[1], "min": self.y_bounds[0]}) if self.y_bounds is not None else None
+        return _obj(
+            None,
+            {
+                "hitRadius": self.hit_radius,
+                "id": self.id,
+                "label": self.label,
+                "step": self.step,
+                "x": self.x,
+                "xBounds": x_bounds,
+                "xStateKey": self.x_state_key,
+                "y": self.y,
+                "yBounds": y_bounds,
+                "yStateKey": self.y_state_key,
+            },
+        )
+
+
+@dataclass(frozen=True)
 class Drawing:
     """``Drawing`` — the placed-geometry kind (WIRE_FORMAT §4b).
 
     ``shapes`` / ``style`` / ``view_box`` are required and always emitted — an
     empty shape list and an all-default style are the ``drawing-empty`` document,
     not an absence — while ``title`` and ``description`` are the accessible name
-    and long description, omitted when unnamed, and ``manipulation`` is the
-    optional 2D surface manipulation slot (Phase 3076), omitted when unset.
+    and long description, omitted when unnamed, ``manipulation`` is the optional
+    2D surface manipulation slot (Phase 3076), omitted when unset, and ``handles``
+    is the optional list of draggable 2D control points (Phase 3077), omitted
+    when empty.
     """
 
     view_box: ViewBox
@@ -2682,12 +2725,14 @@ class Drawing:
     title: TextSource | None = None
     description: TextSource | None = None
     manipulation: DrawingManipulation | None = None
+    handles: tuple[DrawingHandle, ...] = ()
 
     def to_wire(self) -> Obj:
         return _obj(
             "Drawing",
             {
                 "description": self.description,
+                "handles": Arr([_lower(h) for h in self.handles]) if self.handles else None,
                 "manipulation": self.manipulation,
                 "shapes": Arr([_lower(s) for s in self.shapes]),
                 "style": self.style,

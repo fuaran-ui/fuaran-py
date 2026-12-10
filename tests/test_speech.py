@@ -209,6 +209,9 @@ AWAITING_REFERENCE: dict[str, str] = {
     "text-beside-text-field": "the Text node, which the pinned reference predates (Phase 2536)",
     "drawing-manipulation": "Drawing.manipulation, which the pinned reference predates (Phase 3076)",
     "drawing-manipulation-minimal": "Drawing.manipulation, which the pinned reference predates (Phase 3076)",
+    "drawing-handles": "Drawing.handles, which the pinned reference predates (Phase 3077)",
+    "drawing-handles-1d": "Drawing.handles, which the pinned reference predates (Phase 3077)",
+    "drawing-manipulation-and-handles": "Drawing.handles, which the pinned reference predates (Phase 3077)",
 }
 
 

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "c7418611785f4c0aa3a411c89934c1ad503c627178ffe7fb0777903005a0b35c"
+IDL_SHA256 = "980d545575d68dbcb2a7677ee9a188ce92c3c7481ac8bbbfc39317bf123363f5"
 IDL_VERSION = 1
 
 
@@ -90,6 +90,8 @@ T_list_record_ColumnErased = T("list", of=T_record_ColumnErased)
 T_record_DefaultSort = T("record", "DefaultSort")
 T_union_Binding_int = T("union", "Binding", args=(T_int,))
 T_record_StaticRows = T("record", "StaticRows")
+T_record_DrawingHandle = T("record", "DrawingHandle")
+T_list_record_DrawingHandle = T("list", of=T_record_DrawingHandle)
 T_record_DrawingManipulation = T("record", "DrawingManipulation")
 T_union_Shape = T("union", "Shape")
 T_list_union_Shape = T("list", of=T_union_Shape)
@@ -166,6 +168,7 @@ T_union_Binding_json = T("union", "Binding", args=(T_json,))
 T_enum_CompareOp = T("enum", "CompareOp")
 T_enum_HashStrictness = T("enum", "HashStrictness")
 T_enum_TextAnchor = T("enum", "TextAnchor")
+T_record_RangePair = T("record", "RangePair")
 T_record_DrawingAxisBinding = T("record", "DrawingAxisBinding")
 T_enum_DeterminismSource = T("enum", "DeterminismSource")
 T_enum_HostEffect = T("enum", "HostEffect")
@@ -214,7 +217,6 @@ T_enum_CurveMethod = T("enum", "CurveMethod")
 T_list_list_float = T("list", of=T_list_float)
 T_union_Binding_list_list_float = T("union", "Binding", args=(T_list_list_float,))
 T_hosted_as_union_Binding_list_list_float = T("hosted", wire_type=T_union_Binding_list_list_float)
-T_record_RangePair = T("record", "RangePair")
 T_enum_DateStyle = T("enum", "DateStyle")
 T_enum_TimeStyle = T("enum", "TimeStyle")
 T_union_HoleValueSpace = T("union", "HoleValueSpace")
@@ -611,6 +613,7 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
     ),
     "Drawing": (
         F("description", "optional", T_union_TextSource),
+        F("handles", "omitDefault", T_list_record_DrawingHandle, default=[]),
         F("manipulation", "optional", T_record_DrawingManipulation),
         F("shapes", "required", T_list_union_Shape),
         F("style", "required", T_record_DrawStyle),
@@ -942,6 +945,18 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("sensitivity", "optional", T_float),
         F("stateKey", "required", T_str),
         F("step", "optional", T_float),
+    ),
+    "DrawingHandle": (
+        F("hitRadius", "optional", T_float),
+        F("id", "required", T_str),
+        F("label", "required", T_union_TextSource),
+        F("step", "optional", T_float),
+        F("x", "optional", T_float),
+        F("xBounds", "optional", T_record_RangePair),
+        F("xStateKey", "optional", T_str),
+        F("y", "optional", T_float),
+        F("yBounds", "optional", T_record_RangePair),
+        F("yStateKey", "optional", T_str),
     ),
     "DrawingManipulation": (
         F("panX", "optional", T_record_DrawingAxisBinding),

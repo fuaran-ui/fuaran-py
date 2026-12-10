@@ -2438,6 +2438,26 @@
         },
         {
           "annotations": {
+            "doc": "Optional bounded list (max 64) of named draggable 2D control points inside the drawing's viewBox; omitted when empty."
+          },
+          "name": "handles",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "list",
+              "items": []
+            }
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "record",
+              "name": "DrawingHandle"
+            }
+          }
+        },
+        {
+          "annotations": {
             "doc": "Optional declarative 2D surface manipulation binding drag, pan, zoom and reset gestures to numeric state keys; omitted when absent."
           },
           "name": "manipulation",
@@ -6787,6 +6807,138 @@
         }
       ],
       "name": "DrawingAxisBinding"
+    },
+    {
+      "annotations": {
+        "doc": "One named draggable 2D control point inside a `Drawing`'s viewBox, binding its x and/or y coordinates to reactive numeric state keys."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "Optional finite strictly-positive pointer hit-target radius in viewBox units (default `max(viewBox.width, viewBox.height) * 0.04`)."
+          },
+          "name": "hitRadius",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Required non-empty identifier unique within the owning `DrawingSpec.handles` list."
+          },
+          "name": "id",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Required accessible name of the handle emitted as `aria-label` (empty literal refused)."
+          },
+          "name": "label",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "TextSource"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional finite strictly-positive keyboard arrow-nudge step in viewBox units (default `max(viewBox.width, viewBox.height) / 100.0`)."
+          },
+          "name": "step",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional finite baseline X coordinate in viewBox units used when state is unset and as the `Home` reset target."
+          },
+          "name": "x",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional inclusive `[min, max]` clamp bounds for X in viewBox units (defaults to `[viewBox.minX, viewBox.minX + viewBox.width]`)."
+          },
+          "name": "xBounds",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "RangePair"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional non-empty reactive state key outside `host.` for the handle's X coordinate (at least one of `xStateKey` or `yStateKey` must be present)."
+          },
+          "name": "xStateKey",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional finite baseline Y coordinate in viewBox units used when state is unset and as the `Home` reset target."
+          },
+          "name": "y",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional inclusive `[min, max]` clamp bounds for Y in viewBox units (defaults to `[viewBox.minY, viewBox.minY + viewBox.height]`)."
+          },
+          "name": "yBounds",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "RangePair"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional non-empty reactive state key outside `host.` for the handle's Y coordinate (at least one of `xStateKey` or `yStateKey` must be present)."
+          },
+          "name": "yStateKey",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        }
+      ],
+      "name": "DrawingHandle"
     },
     {
       "annotations": {

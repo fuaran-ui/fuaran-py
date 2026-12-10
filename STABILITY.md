@@ -15,6 +15,30 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### additive (wire readers, authors, validator and reference CSS) — declarative 2D draggable handles on `Drawing` (Phase 3077)
+
+- `Drawing` gains the optional `handles` slot (`WIRE_FORMAT` §3.6.41, bounded at 64 entries and strictly omitted
+  when empty): `fuaran_ui.schema.types.DrawingHandle`, `Drawing.handles`, and the optional `handles` keyword
+  parameter on `fuaran.drawing(...)`. All unset optional handle fields and an empty `handles` sequence omit
+  cleanly, so all seven pre-3077 `drawing-*.json` corpus fixtures encode byte-for-byte identically.
+- `decode_node` enforces the cross-host handle invariants R3, R4, R6–R10 and cross-slot `manipulation`/`handles`
+  state-key disjointness (`WRONG_TYPE` at the pinned paths for empty/whitespace or duplicate handle `id`, missing
+  bound axis, empty/whitespace or `host.`-prefixed `xStateKey`/`yStateKey`, non-finite coordinates or bounds,
+  inverted `xBounds`/`yBounds`, coordinates outside bounds, non-positive `step`/`hitRadius`, exceeding 64 handles,
+  same-handle or cross-handle duplicate `stateKey`, and cross-slot collision with `manipulation`) while keeping
+  undeclared members per §15.8.
+- `validate_node` enforces `FUARAN190`–`FUARAN198` (declared in `validator-coverage.json`), covering in-process
+  constructed trees, empty literal accessible labels (`FUARAN192`), cross-slot state-key collisions (`FUARAN197`),
+  and degenerate `viewBox` dimensions (`FUARAN198`).
+- `render_html` / `bare_drawing_svg` degrades inert: a `Drawing` with `handles` (or both `manipulation` and
+  `handles`) renders byte-identically to the same `Drawing` without them, with zero fake `tabindex`/`role`
+  affordances and zero `data-*` state-key disclosure. `src/fuaran_ui/renderer/content/fuaran-reference.css` syncs
+  byte-identically with the reference stylesheet (`vocabularyFingerprint` `fv1:aad124aea4f2ff95`).
+- The bundled corpus snapshot (`conformance/corpus/`), regenerated structural layer (`src/fuaran_ui/schema/generated.py`),
+  and capability manifest (`conformance/host-capability-manifest.json`) advance to the Phase 3077 corpus commit
+  (three valid `drawing-handles*` / `drawing-manipulation-and-handles` node fixtures and fourteen
+  `reject-3077-drawing-handles-*` reject vectors).
+
 ### additive (wire readers, authors, validator and reference CSS) — declarative 2D surface manipulation on `Drawing` (Phase 3076)
 
 - `Drawing` gains the optional `manipulation` slot (`WIRE_FORMAT` §3.6.40, strictly omitted when `None`):

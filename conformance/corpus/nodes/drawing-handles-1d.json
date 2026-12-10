@@ -1,0 +1,1 @@
+{"id":"drawing-handles-1d","kind":{"$type":"Drawing","handles":[{"id":"hx","label":"Horizontal guide","x":25,"xBounds":{"max":90,"min":10},"xStateKey":"guide.x","y":32},{"id":"hy","label":"Vertical guide","x":50,"y":16,"yStateKey":"guide.y"}],"shapes":[],"style":{},"viewBox":{"height":64,"minX":0,"minY":0,"width":100}}}

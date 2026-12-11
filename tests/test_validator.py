@@ -93,6 +93,25 @@ def test_chart_non_numeric_y_field_is_flagged() -> None:
     assert [f.code for f in findings] == ["FUARAN087"]
 
 
+def test_heatmap_row_field_may_be_string_while_value_field_must_be_numeric() -> None:
+    schema = [("month", "string"), ("region", "string"), ("surplus", "float")]
+    assert (
+        validate_node(_chart_node(kind="Heatmap", x_field="month", y_fields=["region", "surplus"], schema=schema)) == []
+    )
+    assert [
+        f.code
+        for f in validate_node(
+            _chart_node(kind="Heatmap", x_field="month", y_fields=["ghost", "surplus"], schema=schema)
+        )
+    ] == ["FUARAN086"]
+    assert [
+        f.code
+        for f in validate_node(
+            _chart_node(kind="Heatmap", x_field="month", y_fields=["region", "month"], schema=schema)
+        )
+    ] == ["FUARAN087"]
+
+
 def test_scatter_x_field_must_be_numeric() -> None:
     findings = validate_node(_chart_node(kind="Scatter", x_field="quarter"))
     assert "FUARAN087" in [f.code for f in findings]

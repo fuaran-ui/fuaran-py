@@ -1072,8 +1072,11 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
         # Without the narrowing a correctly-authored time-series scatter would
         # raise a mismatch about the very column it declared.
         ground(x_field, require_numeric=chart_kind == "Scatter" and not temporal_x)
-    for yf in y_fields:
-        ground(yf, require_numeric=True)
+    # On a Heatmap, yFields[0] is the categorical row field and only yFields[1]
+    # is the numeric value field: ground both (FUARAN086), require numeric only
+    # outside Heatmap's row slot (FUARAN087).
+    for i, yf in enumerate(y_fields):
+        ground(yf, require_numeric=not (chart_kind == "Heatmap" and i == 0))
 
 
 # ── The declared-rule family (fuaran#864, FUARAN100 / FUARAN101) ─────────────

@@ -63,7 +63,7 @@ def test_a_host_only_member_on_the_wire_is_tolerated_and_ignored() -> None:
     byte-identical to every other host's for the same input — which is the one
     property the whole codec is evidence of.
     """
-    canonical = '{"id":"badge-1","kind":{"$type":"Badge","label":"Beta","variant":"Info"}}'
+    canonical = '{"id":"badge-1","kind":{"$type":"Badge","label":"Beta"},"style":{"tone":"Info"}}'
     source = (
         '{"extraAttributes":{"data-test":"x"},"id":"badge-1",'
         '"kind":{"$type":"Badge","label":"Beta","variant":"Info"},"motion":"Fade"}'

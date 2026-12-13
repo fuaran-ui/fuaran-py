@@ -860,8 +860,8 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
 
     # ── Display ──────────────────────────────────────────────────────────────
     @staticmethod
-    def heading(id: str, text: t.TextInput, *, level: int = 2, variant: t.HeadingVariant = "Standard") -> UiNode:  # noqa: A002
-        return _node(id, t.Heading(_text(text), level, variant), accessibility.none)
+    def heading(id: str, text: t.TextInput, *, level: int = 2) -> UiNode:  # noqa: A002
+        return _node(id, t.Heading(_text(text), level), accessibility.none)
 
     @staticmethod
     def markdown(id: str, body: t.TextInput, *, citations: Sequence[t.MarkdownCitation] = ()) -> UiNode:  # noqa: A002
@@ -882,9 +882,6 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         label: t.TextInput,
         value: str | t.NumberInput,
         format: CellFormat | None = None,  # noqa: A002
-        tone: t.Tone = "Default",
-        weight: t.Weight = "Standard",
-        emphasis: t.Emphasis = "Normal",
         icon: str | None = None,
         subtext: t.TextInput | None = None,
         trend: t.NumberInput | None = None,
@@ -895,17 +892,10 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         # fuaran#2472 — `comparisons` carries each FURTHER comparison (against
         # last week AND last year), each one more trend line with its own label,
         # glyph and polarity; `trend` stays the primary one.
-        # fuaran#867 — `trend_polarity` says which way the quantity IMPROVES;
-        # `tone` says how the reading STANDS. Never derive one from the other:
-        # a falling wait time on a tile the author deliberately toned `Warning`
-        # is an improvement from a bad place, and one slot could not say both.
         kind = t.Metric(
             label=_text(label),
             value=_metric_value(value),
             format=format if format is not None else t.FormatNone(),
-            tone=tone,
-            weight=weight,
-            emphasis=emphasis,
             icon=icon,
             subtext=_text(subtext) if subtext is not None else None,
             trend=_num_binding(trend) if trend is not None else None,
@@ -921,8 +911,6 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         *,
         label: t.TextInput,
         value: t.TextInput,
-        tone: t.Tone = "Default",
-        emphasis: bool = False,
         help: t.TextInput | None = None,  # noqa: A002
         icon: str | None = None,
         reference: str | None = None,
@@ -938,8 +926,6 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         kind = t.Fact(
             label=_text(label),
             value=_text(value),
-            tone=tone,
-            emphasis=emphasis,
             help=_text(help) if help is not None else None,
             icon=icon,
             reference=reference,
@@ -953,21 +939,19 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         label: t.TextInput,
         value: t.NumberInput,
         format: CellFormat | None = None,  # noqa: A002
-        emphasis: bool = False,
         help: t.TextInput | None = None,  # noqa: A002
     ) -> UiNode:
         kind = t.LabelValueRow(
             label=_text(label),
             value=_num_binding(value),
             format=format if format is not None else t.FormatNone(),
-            emphasis=emphasis,
             help=_text(help) if help is not None else None,
         )
         return _node(id, kind, accessibility.none)
 
     @staticmethod
-    def badge(id: str, *, label: t.TextInput, variant: t.BadgeVariant = "Neutral") -> UiNode:  # noqa: A002
-        return _node(id, t.Badge(_text(label), variant), accessibility.none)
+    def badge(id: str, *, label: t.TextInput) -> UiNode:  # noqa: A002
+        return _node(id, t.Badge(_text(label)), accessibility.none)
 
     @staticmethod
     def link(
@@ -1184,11 +1168,10 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         *,
         message: t.TextInput,
         open: Binding | bool = False,  # noqa: A002
-        tone: t.Tone = "Default",
         dismissable: bool = True,
     ) -> UiNode:
         op = t.Static(open) if isinstance(open, bool) else open
-        return _node(id, t.Toast(_text(message), op, tone, dismissable), accessibility.toast)
+        return _node(id, t.Toast(_text(message), op, dismissable), accessibility.toast)
 
     @staticmethod
     def code_block(
@@ -1250,12 +1233,11 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         id: str,  # noqa: A002
         *,
         body: t.TextInput,
-        tone: t.Tone = "Info",
         heading: t.TextInput | None = None,
         icon: str | None = None,
         dismissable: bool = False,
     ) -> UiNode:
-        kind = t.Callout(_text(body), tone, dismissable, _text(heading) if heading is not None else None, icon)
+        kind = t.Callout(_text(body), dismissable, _text(heading) if heading is not None else None, icon)
         return _node(id, kind, accessibility.callout)
 
     @staticmethod
@@ -1266,12 +1248,10 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         label: t.TextInput | None = None,
         caveat: t.TextInput | None = None,
         indeterminate: bool = False,
-        tone: t.Tone = "Default",
     ) -> UiNode:
         kind = t.Progress(
             _num_binding(fraction),
             indeterminate,
-            tone,
             _text(label) if label is not None else None,
             _text(caveat) if caveat is not None else None,
         )
@@ -1287,13 +1267,12 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         name: str,
         *,
         size: t.IconSize = "Medium",
-        tone: t.Tone = "Default",
         label: str | None = None,
     ) -> UiNode:
         """Phase 821 — the standalone icon-only display kind. No ``label`` is
         decorative (``aria-hidden``); a ``label`` makes it meaningful
         (``role="img"`` + ``aria-label``)."""
-        return _node(id, t.Icon(name, size, tone, label), accessibility.none)
+        return _node(id, t.Icon(name, size, label), accessibility.none)
 
     # ── Input ────────────────────────────────────────────────────────────────
     @staticmethod
@@ -1302,12 +1281,71 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         *,
         label: t.TextInput,
         on_click: Action | None = None,
-        variant: t.ButtonVariant = "Secondary",
         disabled: Binding | None = None,
         icon: str | None = None,
     ) -> UiNode:
-        kind = t.Button(_text(label), on_click if on_click is not None else t.Chain(), variant, disabled, icon)
+        kind = t.Button(_text(label), on_click if on_click is not None else t.Chain(), disabled, icon)
         return _node(id, kind, accessibility.button)
+
+    @staticmethod
+    def primary_button(
+        id: str,  # noqa: A002
+        *,
+        label: t.TextInput,
+        on_click: Action | None = None,
+        disabled: Binding | None = None,
+        icon: str | None = None,
+    ) -> UiNode:
+        """Ergonomic ``Primary`` button (D79): ``tone='Brand'``, ``appearance='Solid'``."""
+        return node.with_appearance(
+            "Solid",
+            node.with_tone("Brand", fuaran.button(id, label=label, on_click=on_click, disabled=disabled, icon=icon)),
+        )
+
+    @staticmethod
+    def secondary_button(
+        id: str,  # noqa: A002
+        *,
+        label: t.TextInput,
+        on_click: Action | None = None,
+        disabled: Binding | None = None,
+        icon: str | None = None,
+    ) -> UiNode:
+        """Ergonomic ``Secondary`` button (D79): ``appearance='Outline'``."""
+        return node.with_appearance(
+            "Outline",
+            fuaran.button(id, label=label, on_click=on_click, disabled=disabled, icon=icon),
+        )
+
+    @staticmethod
+    def tertiary_button(
+        id: str,  # noqa: A002
+        *,
+        label: t.TextInput,
+        on_click: Action | None = None,
+        disabled: Binding | None = None,
+        icon: str | None = None,
+    ) -> UiNode:
+        """Ergonomic ``Tertiary`` button (D79): ``tone='Brand'``, ``appearance='Plain'``."""
+        return node.with_appearance(
+            "Plain",
+            node.with_tone("Brand", fuaran.button(id, label=label, on_click=on_click, disabled=disabled, icon=icon)),
+        )
+
+    @staticmethod
+    def destructive_button(
+        id: str,  # noqa: A002
+        *,
+        label: t.TextInput,
+        on_click: Action | None = None,
+        disabled: Binding | None = None,
+        icon: str | None = None,
+    ) -> UiNode:
+        """Ergonomic ``Destructive`` button (D79): ``tone='Critical'``, ``appearance='Solid'``."""
+        return node.with_appearance(
+            "Solid",
+            node.with_tone("Critical", fuaran.button(id, label=label, on_click=on_click, disabled=disabled, icon=icon)),
+        )
 
     @staticmethod
     def select(

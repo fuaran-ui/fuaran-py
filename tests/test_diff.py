@@ -111,11 +111,11 @@ def test_kind_swap_floors_to_editnode(path: Path) -> None:
 def test_single_field_change_is_one_updateprop() -> None:
     """Changing one Metric field emits exactly one ``UpdateProp`` — minimal, not a floor."""
     before = _decode(_NODES_DIR / "metric-1.json")
-    after = _apply_all([Obj("UpdateProp", {"path": "Tone", "target": before.id, "value": "Success"})], before)
+    after = _apply_all([Obj("UpdateProp", {"path": "Label", "target": before.id, "value": "Updated"})], before)
     ops = diff(before, after)
     assert len(ops) == 1
     assert ops[0].tag == "UpdateProp"
-    assert ops[0].fields["path"] == "Tone"
+    assert ops[0].fields["path"] == "Label"
     _round_trips(before, after)
 
 
@@ -125,14 +125,14 @@ def test_multi_field_change_emits_updateprops() -> None:
     before = _decode(_NODES_DIR / "metric-1.json")
     after = _apply_all(
         [
-            Obj("UpdateProp", {"path": "Tone", "target": before.id, "value": "Success"}),
+            Obj("UpdateProp", {"path": "Label", "target": before.id, "value": "Updated"}),
             Obj("UpdateProp", {"path": "Icon", "target": before.id, "value": "arrow-up"}),
         ],
         before,
     )
     ops = diff(before, after)
     assert all(op.tag == "UpdateProp" for op in ops)
-    assert {op.fields["path"] for op in ops} == {"Tone", "Icon"}
+    assert {op.fields["path"] for op in ops} == {"Label", "Icon"}
     _round_trips(before, after)
 
 
@@ -235,7 +235,7 @@ def test_nested_child_field_change_recurses() -> None:
     """A change to a grandchild field round-trips (child recursion)."""
     before = _call_into()
     after = _apply_all(
-        [Obj("UpdateProp", {"path": "Tone", "target": "total-metric", "value": "Success"})],
+        [Obj("UpdateProp", {"path": "Label", "target": "total-metric", "value": "Updated"})],
         before,
     )
     ops = diff(before, after)
@@ -379,7 +379,7 @@ def test_diff_is_deterministic() -> None:
     after = _apply_all(
         [
             Obj("RemoveNode", {"target": "total-metric"}),
-            Obj("UpdateProp", {"path": "Tone", "target": "orders-metric", "value": "Warning"}),
+            Obj("UpdateProp", {"path": "Label", "target": "orders-metric", "value": "Updated"}),
         ],
         before,
     )

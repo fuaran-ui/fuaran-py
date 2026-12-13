@@ -30,7 +30,7 @@ def badge_with_source(source: str) -> str:
         '{"id":"member-count","kind":{"$type":"Badge","label":{"$type":"Bound","binding":'
         '{"$type":"Transform","pipeline":[{"$type":"groupBy","aggs":'
         '[{"fn":"count","name":"n","of":"team"}],"keys":[]}],'
-        f'"source":{source}}}}},"variant":"Info"}}}}'
+        f'"source":{source}' + '}}},"style":{"tone":"Info"}}'
     )
 
 

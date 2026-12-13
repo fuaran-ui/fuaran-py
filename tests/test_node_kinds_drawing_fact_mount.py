@@ -161,8 +161,7 @@ def test_close_is_the_tag_only_curve_command() -> None:
 
 
 def test_a_minimal_fact_is_the_two_key_document() -> None:
-    """``emphasis`` omits at ``False`` and ``tone`` at ``"Default"`` — both on
-    BOTH boundaries, so a Fact authored before either slot existed is unchanged."""
+    """``Fact`` no longer carries retired ``tone``/``emphasis`` fields; only ``label`` and ``value`` ride by default."""
     fields = t.Fact(label=t.LiteralText("Patient"), value=t.LiteralText("Alice")).to_wire().fields
     assert sorted(fields) == ["label", "value"]
 
@@ -170,8 +169,6 @@ def test_a_minimal_fact_is_the_two_key_document() -> None:
 @pytest.mark.parametrize(
     "kwargs,key",
     [
-        ({"emphasis": True}, "emphasis"),
-        ({"tone": "Brand"}, "tone"),
         ({"help": t.LiteralText("Primary insured")}, "help"),
         ({"icon": "user"}, "icon"),
     ],
@@ -179,6 +176,17 @@ def test_a_minimal_fact_is_the_two_key_document() -> None:
 def test_a_declared_fact_slot_rides(kwargs: dict[str, object], key: str) -> None:
     fields = t.Fact(label=t.LiteralText("l"), value=t.LiteralText("v"), **kwargs).to_wire().fields  # type: ignore[arg-type]
     assert key in fields
+
+
+def test_fact_tone_and_emphasis_ride_on_node_style() -> None:
+    styled = t.UiNode(
+        "f",
+        t.Fact(label=t.LiteralText("l"), value=t.LiteralText("v")),
+        style=t.SemanticStyle(tone="Brand", emphasis="Loud"),
+    ).to_wire()
+    style = styled.extras["style"]
+    assert style.fields["tone"] == "Brand"
+    assert style.fields["emphasis"] == "Loud"
 
 
 def test_a_mounts_empty_capability_list_is_written_not_omitted() -> None:
@@ -283,3 +291,97 @@ def test_the_authored_and_decoded_trees_render_identically(fixture_id: str) -> N
     decoded = decode_node(encode(_authored()[fixture_id]))
     assert decoded.ok
     assert render_html(_authored()[fixture_id].to_wire()) == render_html(decoded.value)
+
+
+def test_d79_retired_spec_fields_lower_onto_node_style_and_projections() -> None:
+    """D79: legacy per-spec visual fields lower unconditionally onto ``Node.Style`` with
+    explicit ``Node.Style`` precedence, zero kept members, valid-token validation, and
+    HTML / Document / Email rendering from ``Node.Style``."""
+    import json
+
+    from fuaran_ui.renderer import render_email, render_markdown
+    from fuaran_ui.schema.decode import kept_member_paths
+
+    cases = [
+        ('{"id":"b1","kind":{"$type":"Badge","label":"Beta","variant":"Neutral"}}', {"tone": "Subdued"}),
+        ('{"id":"b2","kind":{"$type":"Badge","label":"Beta","variant":"Danger"}}', {"tone": "Critical"}),
+        ('{"id":"b3","kind":{"$type":"Badge","label":"Beta","variant":"Default"}}', {"tone": "Subdued"}),
+        ('{"id":"b4","kind":{"$type":"Badge","label":"Beta","variant":"Success"}}', {"tone": "Success"}),
+        (
+            '{"id":"btn1","kind":{"$type":"Button","label":"Save","onClick":{"$type":"Dispatch"},"variant":"Primary"}}',
+            {"appearance": "Solid", "tone": "Brand"},
+        ),
+        (
+            '{"id":"btn2","kind":{"$type":"Button","label":"Delete","onClick":{"$type":"Dispatch"},"variant":"Danger"}}',
+            {"appearance": "Solid", "tone": "Critical"},
+        ),
+        (
+            '{"id":"btn3","kind":{"$type":"Button","label":"Link","onClick":{"$type":"Dispatch"},"variant":"Tertiary"}}',
+            {"appearance": "Plain", "tone": "Brand"},
+        ),
+        (
+            '{"id":"btn4","kind":{"$type":"Button","label":"Cancel","onClick":{"$type":"Dispatch"},"variant":"Secondary"}}',
+            {"appearance": "Outline"},
+        ),
+        ('{"id":"h1","kind":{"$type":"Heading","level":2,"text":"Kicker","variant":"Eyebrow"}}', {"role": "Eyebrow"}),
+        ('{"id":"h2","kind":{"$type":"Heading","level":2,"text":"Sub","variant":"Caption"}}', {"role": "Caption"}),
+        ('{"id":"h3","kind":{"$type":"Heading","level":2,"text":"Intro","variant":"Lead"}}', {"role": "Lede"}),
+        ('{"id":"h4","kind":{"$type":"Heading","level":2,"text":"Title","variant":"Default"}}', None),
+        (
+            '{"id":"m1","kind":{"$type":"Metric","emphasis":"Loud","label":"Rev","tone":"Brand","value":{"$type":"Static","value":1},"weight":"Spacious"}}',
+            {"emphasis": "Loud", "tone": "Brand", "weight": "Spacious"},
+        ),
+        (
+            '{"id":"f1","kind":{"$type":"Fact","emphasis":true,"label":"K","tone":"Warning","value":"V"}}',
+            {"emphasis": "Loud", "tone": "Warning"},
+        ),
+        (
+            '{"id":"l1","kind":{"$type":"LabelValueRow","emphasis":true,"label":"K","value":{"$type":"Static","value":1}}}',
+            {"emphasis": "Loud"},
+        ),
+        ('{"id":"c1","kind":{"$type":"Callout","body":"B","tone":"Critical"}}', {"tone": "Critical"}),
+        ('{"id":"t1","kind":{"$type":"Toast","message":"M","open":true,"tone":"Success"}}', {"tone": "Success"}),
+        (
+            '{"id":"p1","kind":{"$type":"Progress","fraction":{"$type":"Static","value":0.5},"tone":"Info"}}',
+            {"tone": "Info"},
+        ),
+        ('{"id":"i1","kind":{"$type":"Icon","icon":"star","tone":"Brand"}}', {"tone": "Brand"}),
+        # Explicit Node.Style wins over retired field per axis:
+        (
+            '{"id":"mix","kind":{"$type":"Badge","label":"X","variant":"Danger"},"style":{"tone":"Success"}}',
+            {"tone": "Success"},
+        ),
+        (
+            '{"id":"mix-btn","kind":{"$type":"Button","label":"Go","onClick":{"$type":"Dispatch"},"variant":"Primary"},"style":{"tone":"Warning"}}',
+            {"appearance": "Solid", "tone": "Warning"},
+        ),
+    ]
+    for raw, want_style in cases:
+        res = decode_node(raw)
+        assert res.ok, raw
+        assert kept_member_paths(res.value) == []
+        encoded = json.loads(encode_node(res.value))
+        assert encoded.get("style") == want_style, raw
+
+    bad_btn = decode_node(
+        '{"id":"bad","kind":{"$type":"Button","label":"X","onClick":{"$type":"Dispatch"},"variant":"Bogus"}}'
+    )
+    assert not bad_btn.ok and bad_btn.error.path == "$.kind.variant"
+    bad_fact = decode_node('{"id":"bad","kind":{"$type":"Fact","emphasis":42,"label":"K","value":"V"}}')
+    assert not bad_fact.ok and bad_fact.error.path == "$.kind.emphasis"
+
+    # Projections read lowered Node.Style rather than retired spec fields:
+    callout_node = decode_node('{"id":"c","kind":{"$type":"Callout","body":"Watch","tone":"Warning"}}')
+    assert callout_node.ok
+    assert "**Warning**" in render_markdown(callout_node.value)
+    assert "border-left:4px solid #8a5a06" in render_email(callout_node.value)
+    badge_node = decode_node('{"id":"b","kind":{"$type":"Badge","label":"Ok","variant":"Success"}}')
+    assert badge_node.ok
+    assert "fuaran-badge-success" in render_html(badge_node.value)
+    assert "#1c6b45" in render_email(badge_node.value)
+    fact_node = decode_node(
+        '{"id":"f","kind":{"$type":"Fact","emphasis":true,"label":"K","tone":"Warning","value":"V"}}'
+    )
+    assert fact_node.ok
+    assert "fuaran-fact-emphasis" in render_html(fact_node.value)
+    assert "font-weight:700;" in render_email(fact_node.value)

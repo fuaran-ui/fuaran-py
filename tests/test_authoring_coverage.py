@@ -234,8 +234,8 @@ AUTHORED: Mapping[str, Callable[[], t.UiNode]] = {
                     _count("medication"),
                 )
             ),
-            "Info",
         ),
+        style=t.SemanticStyle(tone="Info"),
     ),
     "shared-source-seeded-pair": lambda: t.UiNode(
         "shared-source-seeded-pair",
@@ -251,7 +251,8 @@ AUTHORED: Mapping[str, Callable[[], t.UiNode]] = {
                 ),
                 t.UiNode(
                     "member-count",
-                    t.Badge(t.Bound(cp.TransformBinding(t.State("members", None), _count("team"))), "Info"),
+                    t.Badge(t.Bound(cp.TransformBinding(t.State("members", None), _count("team")))),
+                    style=t.SemanticStyle(tone="Info"),
                 ),
             ),
             t.AutoLayout(),
@@ -302,8 +303,8 @@ AUTHORED: Mapping[str, Callable[[], t.UiNode]] = {
         t.Button(
             t.LiteralText("Load workbook"),
             on_click=t.ReadFileBody("workbook-upload:0", "Base64", on_read=True),
-            variant="Primary",
         ),
+        style=t.SemanticStyle(tone="Brand", appearance="Solid"),
     ),
 }
 
@@ -324,7 +325,9 @@ def test_a_cell_member_is_refused_on_a_cell_kind_that_does_not_declare_it() -> N
 @pytest.mark.parametrize("live", [t.Selection("grid"), t.Query("rows")], ids=["Selection", "Query"])
 def test_every_live_source_the_decoder_preserves_round_trips(live: t.Selection | t.Query) -> None:
     assert set(typing.get_args(cp.TransformSource)) == {cp.Embedded, cp.Ref, t.State, t.Selection, t.Query}
-    authored = encode(t.UiNode("b", t.Badge(t.Bound(cp.TransformBinding(live, _count("x"))), "Info")))
+    authored = encode(
+        t.UiNode("b", t.Badge(t.Bound(cp.TransformBinding(live, _count("x")))), style=t.SemanticStyle(tone="Info"))
+    )
     decoded = decode_node(authored)
     assert isinstance(decoded, Ok)
     assert encode_node(decoded.value) == authored
@@ -336,7 +339,7 @@ def test_every_live_source_the_decoder_preserves_round_trips(live: t.Selection |
 
 def test_commit_local_is_authored_byte_identically_to_the_op_fixture() -> None:
     expected = (CORPUS_ROOT / "ops" / "op-editnode-action-commitlocal.json").read_text(encoding="utf-8").strip()
-    button = t.Button(t.LiteralText("Apply"), on_click=action.commit_local("salary-input"), variant="Primary")
+    button = t.Button(t.LiteralText("Apply"), on_click=action.commit_local("salary-input"))
     assert encode_value(Obj("EditNode", {"newKind": button.to_wire(), "target": "btn-apply"})) == expected
 
 
@@ -381,7 +384,11 @@ NO_FIXTURE_YET: Mapping[str, tuple[Callable[[], t.UiNode], str]] = {
         '"width":{"$type":"Flex","weight":1.5}',
     ),
     "Binding.Filter.defaultValue": (
-        lambda: t.UiNode("b", t.Badge(t.Bound(binding.filter("region", default_value="EMEA")), "Info")),
+        lambda: t.UiNode(
+            "b",
+            t.Badge(t.Bound(binding.filter("region", default_value="EMEA"))),
+            style=t.SemanticStyle(tone="Info"),
+        ),
         '{"$type":"Filter","defaultValue":"EMEA","name":"region"}',
     ),
     "LocalFlushTrigger.OnSubmit": (_local_on_submit, '"flushOn":{"$type":"OnSubmit"}'),

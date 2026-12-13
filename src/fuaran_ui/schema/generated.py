@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "fb79beda4146656ed42378b654f9e7d1d2635cb9f01be4a3bb619b0b29f93e51"
+IDL_SHA256 = "16288ea403574787bcd005a35aa0072b3f7a18424b31cb27f95111d483a54199"
 IDL_VERSION = 1
 
 
@@ -54,19 +54,16 @@ class F:
 # ── Types (each distinct IDL type once; nested types by name) ──────────────
 
 T_union_TextSource = T("union", "TextSource")
-T_enum_BadgeVariant = T("enum", "BadgeVariant")
 T_node = T("node")
 T_list_node = T("list", of=T_node)
 T_union_BoxLayout = T("union", "BoxLayout")
 T_enum_BoxRole = T("enum", "BoxRole")
 T_bool = T("bool")
 T_union_Action = T("union", "Action")
-T_enum_ButtonVariant = T("enum", "ButtonVariant")
 T_str = T("str")
 T_fn = T("fn", wire="<closure>")
 T_union_Binding_bool = T("union", "Binding", args=(T_bool,))
 T_record_Affordance = T("record", "Affordance")
-T_enum_ToneVariant = T("enum", "ToneVariant")
 T_enum_ChartKind = T("enum", "ChartKind")
 T_hosted_json = T("hosted", wire="json")
 T_union_Binding_hosted_json = T("union", "Binding", args=(T_hosted_json,))
@@ -112,7 +109,6 @@ T_list_union_HoleDecl = T("list", of=T_union_HoleDecl)
 T_record_EffectClass = T("record", "EffectClass")
 T_union_FragmentArg = T("union", "FragmentArg")
 T_map_union_FragmentArg = T("map", of=T_union_FragmentArg)
-T_enum_HeadingVariant = T("enum", "HeadingVariant")
 T_enum_IconSize = T("enum", "IconSize")
 T_enum_ImageVariant = T("enum", "ImageVariant")
 T_enum_ImageFit = T("enum", "ImageFit")
@@ -133,8 +129,6 @@ T_enum_MathDisplay = T("enum", "MathDisplay")
 T_union_MediaKind = T("union", "MediaKind")
 T_record_TrackEntry = T("record", "TrackEntry")
 T_list_record_TrackEntry = T("list", of=T_record_TrackEntry)
-T_enum_StyleWeight = T("enum", "StyleWeight")
-T_enum_Emphasis = T("enum", "Emphasis")
 T_enum_TrendPolarity = T("enum", "TrendPolarity")
 T_record_MetricComparison = T("record", "MetricComparison")
 T_list_record_MetricComparison = T("list", of=T_record_MetricComparison)
@@ -167,6 +161,7 @@ T_union_ColumnWidth = T("union", "ColumnWidth")
 T_union_Binding_json = T("union", "Binding", args=(T_json,))
 T_enum_CompareOp = T("enum", "CompareOp")
 T_enum_HashStrictness = T("enum", "HashStrictness")
+T_enum_Emphasis = T("enum", "Emphasis")
 T_enum_TextAnchor = T("enum", "TextAnchor")
 T_record_RangePair = T("record", "RangePair")
 T_record_DrawingAxisBinding = T("record", "DrawingAxisBinding")
@@ -181,7 +176,9 @@ T_enum_Appearance = T("enum", "Appearance")
 T_enum_TextDirection = T("enum", "TextDirection")
 T_enum_StyleRole = T("enum", "StyleRole")
 T_enum_SurfaceRole = T("enum", "SurfaceRole")
+T_enum_ToneVariant = T("enum", "ToneVariant")
 T_enum_FontVoice = T("enum", "FontVoice")
+T_enum_StyleWeight = T("enum", "StyleWeight")
 T_record_TableCitation = T("record", "TableCitation")
 T_list_record_TableCitation = T("list", of=T_record_TableCitation)
 T_list_list_union_TextSource = T("list", of=T_list_union_TextSource)
@@ -236,9 +233,7 @@ T_record_StyleDelta = T("record", "StyleDelta")
 # ── Enum vocabularies ─────────────────────────────────────────────────────
 
 Appearance = Literal["Auto", "Plain", "Subtle", "Outline", "Solid"]
-BadgeVariant = Literal["Neutral", "Brand", "Success", "Warning", "Critical", "Info"]
 BoxRole = Literal["Group", "Section", "Main", "Navigation", "Aside", "Header", "Footer"]
-ButtonVariant = Literal["Primary", "Secondary", "Tertiary", "Destructive"]
 CaptureSource = Literal["Camera", "Microphone"]
 ChannelDirection = Literal["OutOnly", "TwoWay"]
 ChartDataLabels = Literal["Off", "Ends"]
@@ -257,7 +252,6 @@ Emphasis = Literal["Quiet", "Normal", "Loud"]
 FileReadEncoding = Literal["Text", "Base64", "DataUrl"]
 FontVoice = Literal["Default", "Display", "Structural"]
 HashStrictness = Literal["StrictReplay", "AdvisoryWarning", "Enforced"]
-HeadingVariant = Literal["Standard", "Eyebrow", "Caption", "Lead"]
 HostEffect = Literal["Pure", "ReadsHost", "WritesHost"]
 IconSize = Literal["Small", "Medium", "Large"]
 ImageAspect = Literal["Natural", "Square", "FourThree", "ThreeTwo", "SixteenNine"]
@@ -300,9 +294,7 @@ TrendPolarity = Literal["HigherIsBetter", "LowerIsBetter"]
 #: Every enum's wire cases, in declaration order.
 ENUM_CASES: dict[str, tuple[str, ...]] = {
     "Appearance": ("Auto", "Plain", "Subtle", "Outline", "Solid"),
-    "BadgeVariant": ("Neutral", "Brand", "Success", "Warning", "Critical", "Info"),
     "BoxRole": ("Group", "Section", "Main", "Navigation", "Aside", "Header", "Footer"),
-    "ButtonVariant": ("Primary", "Secondary", "Tertiary", "Destructive"),
     "CaptureSource": ("Camera", "Microphone"),
     "ChannelDirection": ("OutOnly", "TwoWay"),
     "ChartDataLabels": ("Off", "Ends"),
@@ -321,7 +313,6 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
     "FileReadEncoding": ("Text", "Base64", "DataUrl"),
     "FontVoice": ("Default", "Display", "Structural"),
     "HashStrictness": ("StrictReplay", "AdvisoryWarning", "Enforced"),
-    "HeadingVariant": ("Standard", "Eyebrow", "Caption", "Lead"),
     "HostEffect": ("Pure", "ReadsHost", "WritesHost"),
     "IconSize": ("Small", "Medium", "Large"),
     "ImageAspect": ("Natural", "Square", "FourThree", "ThreeTwo", "SixteenNine"),
@@ -525,10 +516,7 @@ KIND_CATEGORY: dict[str, str] = {
 
 #: Each kind's members in declaration order.
 KIND_FIELDS: dict[str, tuple[F, ...]] = {
-    "Badge": (
-        F("label", "required", T_union_TextSource),
-        F("variant", "omitDefault", T_enum_BadgeVariant, default="Neutral"),
-    ),
+    "Badge": (F("label", "required", T_union_TextSource),),
     "Box": (
         F("children", "required", T_list_node),
         F("heading", "optional", T_union_TextSource),
@@ -540,7 +528,6 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
     "Button": (
         F("label", "required", T_union_TextSource),
         F("onClick", "required", T_union_Action),
-        F("variant", "omitDefault", T_enum_ButtonVariant, default="Secondary"),
         F("icon", "optional", T_str),
         F("tooltip", "hostOnly", T_fn),
         F("disabled", "optional", T_union_Binding_bool),
@@ -549,7 +536,6 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
     "Callout": (
         F("body", "required", T_union_TextSource),
         F("dismissable", "omitDefault", T_bool, default=False),
-        F("tone", "omitDefault", T_enum_ToneVariant, default="Default"),
         F("heading", "optional", T_union_TextSource),
         F("icon", "optional", T_str),
     ),
@@ -644,11 +630,9 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("fallback", "required", T_node),
     ),
     "Fact": (
-        F("emphasis", "omitDefault", T_bool, default=False),
         F("help", "optional", T_union_TextSource),
         F("icon", "optional", T_str),
         F("label", "required", T_union_TextSource),
-        F("tone", "omitDefault", T_enum_ToneVariant, default="Default"),
         F("value", "required", T_union_TextSource),
         F("reference", "optional", T_str),
     ),
@@ -690,12 +674,10 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
     "Heading": (
         F("level", "required", T_int),
         F("text", "required", T_union_TextSource),
-        F("variant", "omitDefault", T_enum_HeadingVariant, default="Standard"),
     ),
     "Icon": (
         F("icon", "required", T_str),
         F("size", "omitDefault", T_enum_IconSize, default="Medium"),
-        F("tone", "omitDefault", T_enum_ToneVariant, default="Default"),
         F("label", "optional", T_str),
     ),
     "Image": (
@@ -710,7 +692,6 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("caption", "optional", T_union_TextSource),
     ),
     "LabelValueRow": (
-        F("emphasis", "omitDefault", T_bool, default=False),
         F("format", "omitDefault", T_union_CellFormat, default={"$type": "None"}),
         F("label", "required", T_union_TextSource),
         F("value", "required", T_union_Binding_float),
@@ -756,9 +737,6 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("label", "required", T_union_TextSource),
         F("value", "required", T_union_Binding_float),
         F("format", "omitDefault", T_union_CellFormat, default={"$type": "None"}),
-        F("tone", "omitDefault", T_enum_ToneVariant, default="Default"),
-        F("weight", "omitDefault", T_enum_StyleWeight, default="Standard"),
-        F("emphasis", "omitDefault", T_enum_Emphasis, default="Normal"),
         F("trend", "optional", T_union_Binding_float),
         F("trendFormat", "optional", T_union_CellFormat),
         F("trendPolarity", "omitDefault", T_enum_TrendPolarity, default="HigherIsBetter"),
@@ -785,7 +763,6 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
     "Progress": (
         F("fraction", "required", T_union_Binding_float),
         F("indeterminate", "omitDefault", T_bool, default=False),
-        F("tone", "omitDefault", T_enum_ToneVariant, default="Default"),
         F("label", "optional", T_union_TextSource),
         F("caveat", "optional", T_union_TextSource),
     ),
@@ -845,7 +822,6 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("dismissable", "omitDefault", T_bool, default=True),
         F("message", "required", T_union_TextSource),
         F("open", "required", T_union_Binding_bool),
-        F("tone", "omitDefault", T_enum_ToneVariant, default="Default"),
     ),
     "Tree": (
         F("expandedStateKey", "optional", T_str),

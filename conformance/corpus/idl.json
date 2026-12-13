@@ -34,40 +34,6 @@
     },
     {
       "annotations": {
-        "doc": "The visual tone of a `Badge`, from neutral through brand to the status colours."
-      },
-      "caseAnnotations": {
-        "Brand": {
-          "doc": "Tinted with the primary brand accent."
-        },
-        "Critical": {
-          "doc": "Tinted as an error or critical state."
-        },
-        "Info": {
-          "doc": "Tinted as an informational accent."
-        },
-        "Neutral": {
-          "doc": "A plain, untinted badge; the default."
-        },
-        "Success": {
-          "doc": "Tinted as a success state."
-        },
-        "Warning": {
-          "doc": "Tinted as a warning state."
-        }
-      },
-      "cases": [
-        "Neutral",
-        "Brand",
-        "Success",
-        "Warning",
-        "Critical",
-        "Info"
-      ],
-      "name": "BadgeVariant"
-    },
-    {
-      "annotations": {
         "doc": "Which semantic landmark element a `Box` container emits, orthogonal to its layout and surface."
       },
       "caseAnnotations": {
@@ -103,32 +69,6 @@
         "Footer"
       ],
       "name": "BoxRole"
-    },
-    {
-      "annotations": {
-        "doc": "The visual weight of a `Button`, from the primary call to action to a destructive one."
-      },
-      "caseAnnotations": {
-        "Destructive": {
-          "doc": "An action that deletes or destroys something."
-        },
-        "Primary": {
-          "doc": "The main call to action."
-        },
-        "Secondary": {
-          "doc": "A standard, lower-emphasis action; the default."
-        },
-        "Tertiary": {
-          "doc": "The lightest-weight action."
-        }
-      },
-      "cases": [
-        "Primary",
-        "Secondary",
-        "Tertiary",
-        "Destructive"
-      ],
-      "name": "ButtonVariant"
     },
     {
       "annotations": {
@@ -562,32 +502,6 @@
         "Enforced"
       ],
       "name": "HashStrictness"
-    },
-    {
-      "annotations": {
-        "doc": "The typographic treatment of a `Heading`; the heading level is kept whatever the variant."
-      },
-      "caseAnnotations": {
-        "Caption": {
-          "doc": "A small, muted caption-style heading."
-        },
-        "Eyebrow": {
-          "doc": "A small, upper-case kicker shown above a title."
-        },
-        "Lead": {
-          "doc": "A larger, prominent lead heading."
-        },
-        "Standard": {
-          "doc": "An ordinary heading; the default."
-        }
-      },
-      "cases": [
-        "Standard",
-        "Eyebrow",
-        "Caption",
-        "Lead"
-      ],
-      "name": "HeadingVariant"
     },
     {
       "annotations": {
@@ -1288,7 +1202,7 @@
   "kinds": [
     {
       "annotations": {
-        "doc": "Display kind (§4b): a short inline status label coloured by a variant."
+        "doc": "Display kind (§4b): a short inline status label styled via `Node.style`."
       },
       "category": "Display",
       "fields": [
@@ -1304,23 +1218,6 @@
             "$type": "union",
             "args": [],
             "name": "TextSource"
-          }
-        },
-        {
-          "annotations": {
-            "doc": "The badge's colour role. Omitted means `Neutral`."
-          },
-          "name": "variant",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Neutral"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "BadgeVariant"
           }
         }
       ],
@@ -1463,23 +1360,6 @@
         },
         {
           "annotations": {
-            "doc": "The button's visual emphasis. Omitted means `Secondary`."
-          },
-          "name": "variant",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Secondary"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "ButtonVariant"
-          }
-        },
-        {
-          "annotations": {
             "doc": "An optional icon name rendered with the label. Omitted means no icon."
           },
           "name": "icon",
@@ -1576,23 +1456,6 @@
           },
           "type": {
             "$type": "bool"
-          }
-        },
-        {
-          "annotations": {
-            "doc": "The status colour of the banner. Omitted means `Default`."
-          },
-          "name": "tone",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Default"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "ToneVariant"
           }
         },
         {
@@ -2770,22 +2633,6 @@
       "fields": [
         {
           "annotations": {
-            "doc": "Whether the value gets KPI-tile prominence. Omitted means `false`."
-          },
-          "name": "emphasis",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "bool",
-              "value": false
-            }
-          },
-          "type": {
-            "$type": "bool"
-          }
-        },
-        {
-          "annotations": {
             "doc": "Optional small print shown under the label. Omitted means none."
           },
           "name": "help",
@@ -2822,23 +2669,6 @@
             "$type": "union",
             "args": [],
             "name": "TextSource"
-          }
-        },
-        {
-          "annotations": {
-            "doc": "The status colour of the fact. Omitted means `Default`."
-          },
-          "name": "tone",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Default"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "ToneVariant"
           }
         },
         {
@@ -3292,23 +3122,6 @@
             "args": [],
             "name": "TextSource"
           }
-        },
-        {
-          "annotations": {
-            "doc": "A presentation variant (eyebrow, caption, lead) added as a class without changing the heading element. Omitted means `Standard`."
-          },
-          "name": "variant",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Standard"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "HeadingVariant"
-          }
         }
       ],
       "tag": "Heading"
@@ -3346,23 +3159,6 @@
           "type": {
             "$type": "enum",
             "name": "IconSize"
-          }
-        },
-        {
-          "annotations": {
-            "doc": "The glyph colour. Omitted means `Default`."
-          },
-          "name": "tone",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Default"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "ToneVariant"
           }
         },
         {
@@ -3545,22 +3341,6 @@
       },
       "category": "Display",
       "fields": [
-        {
-          "annotations": {
-            "doc": "Whether the row is emphasised, as for a total. Omitted means `false`."
-          },
-          "name": "emphasis",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "bool",
-              "value": false
-            }
-          },
-          "type": {
-            "$type": "bool"
-          }
-        },
         {
           "annotations": {
             "doc": "How the number is formatted for display. Omitted means `None` (no formatting)."
@@ -4107,57 +3887,6 @@
         },
         {
           "annotations": {
-            "doc": "The colour of the tile, saying how this reading stands. Omitted means `Default`."
-          },
-          "name": "tone",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Default"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "ToneVariant"
-          }
-        },
-        {
-          "annotations": {
-            "doc": "The tile's density. Omitted means `Standard`."
-          },
-          "name": "weight",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Standard"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "StyleWeight"
-          }
-        },
-        {
-          "annotations": {
-            "doc": "The tile's visual prominence. Omitted means `Normal`."
-          },
-          "name": "emphasis",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Normal"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "Emphasis"
-          }
-        },
-        {
-          "annotations": {
             "doc": "An optional change value shown as the primary trend line. Omitted means no trend."
           },
           "name": "trend",
@@ -4491,23 +4220,6 @@
           },
           "type": {
             "$type": "bool"
-          }
-        },
-        {
-          "annotations": {
-            "doc": "The indicator's colour. Omitted means `Default`."
-          },
-          "name": "tone",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Default"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "ToneVariant"
           }
         },
         {
@@ -5313,23 +5025,6 @@
               }
             ],
             "name": "Binding"
-          }
-        },
-        {
-          "annotations": {
-            "doc": "The status colour of the toast. Omitted means `Default`."
-          },
-          "name": "tone",
-          "optionality": {
-            "$type": "omitDefault",
-            "default": {
-              "$type": "enum",
-              "case": "Default"
-            }
-          },
-          "type": {
-            "$type": "enum",
-            "name": "ToneVariant"
           }
         }
       ],

@@ -890,3 +890,14 @@ No existing constructor changed: every call that worked on 0.9.0 encodes the sam
 - `fuaran_ui.validator`: enforces `FUARAN199` (`MainLandmarkDuplicateOrNested`) per non-hidden document / `Mount` scope and declares it in `validator-coverage.json`.
 - `fuaran_ui.renderer` (`theme`, `render`, `document`, `email`, `speech`): emits `<div|section|main|nav|aside|header|footer>` with `.fuaran-box-{role}` and orthogonal `BoxLayout` across all `BoxRole`s, renders leaf `Divider`, and syncs `content/fuaran-reference.css` to `fv1:f16bfc790fd42bd9`.
 
+## Unreleased (Phase 3160)
+
+### breaking — retire duplicate per-spec visual fields onto `Node.style` (D79)
+
+- `fuaran_ui.schema.types`: removes `BadgeVariant`, `HeadingVariant`, and `ButtonVariant`, and removes the 11 retired visual fields from `Heading`, `Metric`, `Fact`, `Badge`, `Callout`, `Progress`, `Icon`, `LabelValueRow`, `Toast`, and `Button` (visual presentation lives on `Node.style`).
+- `fuaran_ui.schema.decode`: validates and drops retired visual fields via unconditional `WIRE_FORMAT §16` lenient lowering onto `extras["style"]` (explicit non-default `style` axes win per axis), refusing invalid legacy values at `$.kind.<field>`.
+- `fuaran_ui.ops.apply`: removes `UpdateProp` branches for the retired fields so they reject cleanly as unknown fields.
+- `fuaran_ui.ui` & `fuaran_ui.ui.quick`: remove retired keyword parameters (`tone`/`weight`/`emphasis`/`variant`) from `fuaran.*` constructors and `quick.metric`, and add `fuaran.{primary_button,secondary_button,tertiary_button,destructive_button}`.
+- `fuaran_ui.renderer` (`theme`, `render`): resolves badge, button, heading, metric, fact, callout, progress, icon, toast, and label-value-row classes solely from `Node.style` (`badge_variant_class`, `button_variant_class`, `heading_variant_class`).
+- `conformance/corpus/` & `conformance/host-capability-manifest.json`: synced to `wire-format-fixtures` (`046582f`) and regenerated.
+

@@ -1116,7 +1116,7 @@
       "decoder": "node",
       "inputFile": "lenient/lenient-2300-declared-default-enums.json",
       "expectedFile": "lenient/lenient-2300-declared-default-enums.expected.json",
-      "description": "§3.6 — the declared-default rule over the enum-valued fields Phase 2300 declared: `Heading.variant` (`Standard`), `Badge.variant` (`Neutral`), `Button.variant` (`Secondary`), `Image.variant` (`Default`) and `SegmentedChoice.orientation` (`Horizontal`, which the decoder restored on absence since Phase 460 while the encoder still emitted it). Each written explicitly at its default re-encodes WITHOUT the member (Phase 2300)"
+      "description": "§3.6 — the declared-default rule over `Image.variant` (`Default`), `SegmentedChoice.orientation` (`Horizontal`), and `Heading.variant` (`Standard`), plus D79 lowering of legacy `Badge.variant` (`Neutral`→`Subdued`) and `Button.variant` (`Secondary`→`Outline`)"
     },
     {
       "id": "lenient-2413-select-multiple-false",
@@ -1134,7 +1134,7 @@
       "decoder": "node",
       "inputFile": "lenient/lenient-2451-panel-1-0.json",
       "expectedFile": "lenient/lenient-2451-panel-1-0.expected.json",
-      "description": "§15.6 producer-support shim (Phase 2451) — the `panel@1.0` emitter profile's first frame, written in the spelling before Phase 1811 (a `Date` form field with `variant` `Time`). Every codec host decodes it through the §16 alias and re-encodes the `panel@1.1` panel byte for byte"
+      "description": "§15.6 producer-support shim (Phase 2451) — the `panel@1.0` emitter profile's first frame, written in the spelling before Phase 1811 (`Date` field) and D79 (`Badge.variant`). Every codec host decodes it through §16 lowering and re-encodes the current `panel@1.1` panel byte for byte"
     },
     {
       "id": "lenient-2451-panel-schedule-1-0",
@@ -1189,6 +1189,51 @@
       "inputFile": "lenient/lenient-3159-box-role-separator-labelled-vertical.json",
       "expectedFile": "lenient/lenient-3159-box-role-separator-labelled-vertical.expected.json",
       "description": "§16 / D78 (Phase 3159) — childless legacy Box role:\"Separator\" carrying heading + vertical layout lowers to labelled vertical NodeKind.Divider"
+    },
+    {
+      "id": "lenient-3160-badge-variants",
+      "kind": "lenient-accept",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-3160-badge-variants.json",
+      "expectedFile": "lenient/lenient-3160-badge-variants.expected.json",
+      "description": "§16 / D79 (Phase 3160) — Badge.variant lowers to Node.Style Tone (Neutral/Default -> Subdued)"
+    },
+    {
+      "id": "lenient-3160-button-variants",
+      "kind": "lenient-accept",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-3160-button-variants.json",
+      "expectedFile": "lenient/lenient-3160-button-variants.expected.json",
+      "description": "§16 / D79 (Phase 3160) — Button.variant (Primary/Secondary/Tertiary/Destructive) lowers to Node.Style Tone + Appearance"
+    },
+    {
+      "id": "lenient-3160-explicit-style-wins",
+      "kind": "lenient-accept",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-3160-explicit-style-wins.json",
+      "expectedFile": "lenient/lenient-3160-explicit-style-wins.expected.json",
+      "description": "§16 / D79 (Phase 3160) — explicit non-default Node.Style axes win over legacy per-spec fields while default axes still absorb legacy values"
+    },
+    {
+      "id": "lenient-3160-heading-variants",
+      "kind": "lenient-accept",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-3160-heading-variants.json",
+      "expectedFile": "lenient/lenient-3160-heading-variants.expected.json",
+      "description": "§16 / D79 (Phase 3160) — Heading.variant (Standard/Eyebrow/Caption/Lead) lowers to Node.Style Role (None/Eyebrow/Caption/Lede)"
+    },
+    {
+      "id": "lenient-3160-spec-tone-weight-emphasis",
+      "kind": "lenient-accept",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-3160-spec-tone-weight-emphasis.json",
+      "expectedFile": "lenient/lenient-3160-spec-tone-weight-emphasis.expected.json",
+      "description": "§16 / D79 (Phase 3160) — Callout/Toast/Progress/Icon tone, Metric tone/weight/emphasis, Fact tone/emphasis, and LabelValueRow emphasis lower onto Node.Style"
     },
     {
       "id": "lenient-460-alias-emphasis-muted",
@@ -1287,7 +1332,7 @@
       "decoder": "node",
       "inputFile": "lenient/lenient-alias-card-title-metric-value.json",
       "expectedFile": "lenient/lenient-alias-card-title-metric-value.expected.json",
-      "description": "Web-prior aliases — Box `title`→`heading` (the universal card/modal prior), Metric scalar `value` (0.2.0 canonical; the KPI-card prior IS canon now), HeadingVariant/BadgeVariant `Default`→identity case"
+      "description": "Web-prior aliases — Box `title`→`heading`, legacy `role:\"Card\"` lowering (D78), Metric scalar `value`, HeadingVariant/BadgeVariant `Default` lowering (D79)"
     },
     {
       "id": "lenient-alias-datagrid-data-column-type",
@@ -1323,7 +1368,7 @@
       "decoder": "node",
       "inputFile": "lenient/lenient-alias-navigate-href.json",
       "expectedFile": "lenient/lenient-alias-navigate-href.expected.json",
-      "description": "Web-prior aliases — Navigate `href`→`route` (the 2/2 observed Kimi guess) + ButtonVariant `Danger`→`Destructive`"
+      "description": "Web-prior aliases — Navigate `href`→`route` (the 2/2 observed Kimi guess) + ButtonVariant `Danger`→`Destructive` style"
     },
     {
       "id": "lenient-alias-select-options-query-deps",
@@ -1377,7 +1422,7 @@
       "decoder": "node",
       "inputFile": "lenient/lenient-binding-bound-wrapper.json",
       "expectedFile": "lenient/lenient-binding-bound-wrapper.expected.json",
-      "description": "pilot-5 n=3 gate — the Bound wrapper unwraps in bare-Binding slots (the TextSource.Bound convention transferred; one payload field, one-to-one); canonical stays the bare binding"
+      "description": "pilot-5 n=3 gate — the Bound wrapper unwraps in bare-Binding slots (the TextSource.Bound convention transferred; one payload field, one-to-one); canonical stays the bare binding with tone on Node.Style"
     },
     {
       "id": "lenient-daterange-bare-array",
@@ -1404,7 +1449,7 @@
       "decoder": "node",
       "inputFile": "lenient/lenient-emphasis-cross-vocab.json",
       "expectedFile": "lenient/lenient-emphasis-cross-vocab.expected.json",
-      "description": "2026-07-19 collision sweep — `emphasis` cross-vocabulary coercion, both directions: the style enum + Phase-460 aliases in the Fact/LabelValueRow BOOL slots (Loud/Strong/Bold ⇒ true, Normal/Quiet/Subtle/Muted ⇒ false) and a bool in the style-enum slot (true ⇒ Loud). One-to-one; the encoder still emits the canonical types."
+      "description": "2026-07-19 collision sweep — `emphasis` cross-vocabulary coercion onto Style.Emphasis (D79): the style enum + Phase-460 aliases in legacy Fact/LabelValueRow positions and a bool in the style-enum slot (true ⇒ Loud)."
     },
     {
       "id": "lenient-fact-explicit-defaults",
@@ -1629,7 +1674,7 @@
       "decoder": "node",
       "inputFile": "lenient/lenient-shape-static-envelope-plain-scalars.json",
       "expectedFile": "lenient/lenient-shape-static-envelope-plain-scalars.expected.json",
-      "description": "Static-envelope unwrap GENERALISED to every plain-scalar position (2026-07-18 — the 0.1.6 pilot found `emphasis` wrapped after `indeterminate` was fixed site-locally; the confusion is generic). A well-formed envelope at a plain-scalar position has exactly one reading; the encoder still emits bare scalars."
+      "description": "Static-envelope unwrap GENERALISED to every plain-scalar position (2026-07-18 — the 0.1.6 pilot found `emphasis` wrapped after `indeterminate` was fixed site-locally; the confusion is generic). A well-formed envelope at a plain-scalar position has exactly one reading; D79 lowers true onto Style.Emphasis = Loud."
     },
     {
       "id": "lenient-tonedpill-pill-tag",
@@ -1782,7 +1827,7 @@
       "decoder": "node",
       "inputFile": "lenient/lenient-transform-source-state-rows.json",
       "expectedFile": "lenient/lenient-transform-source-state-rows.expected.json",
-      "description": "fuaran#815/fuaran#818 — the Tier-D pilot shape: a State binding as the Transform source is preserved as a LIVE source (subscription semantics; the carried defaultValue is the initial snapshot) and round-trips byte-for-byte — the canonical spelling, not a shorthand"
+      "description": "fuaran#815/fuaran#818 — the Tier-D pilot shape: a State binding as the Transform source is preserved as a LIVE source (subscription semantics; the carried defaultValue is the initial snapshot), with legacy Badge variant Neutral lowered to tone Subdued"
     },
     {
       "id": "lenient-transform-step-aliases",
@@ -5999,6 +6044,56 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.children",
       "description": "Phase 3159 — legacy Box role:\"Separator\" carrying non-empty children is refused rather than silently dropping children on lowering to Divider"
+    },
+    {
+      "id": "reject-3160-badge-unknown-variant",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3160-badge-unknown-variant.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.variant",
+      "description": "Phase 3160 — invalid legacy Badge.variant value 'Neon' is refused with UNKNOWN_DU_CASE at $.kind.variant"
+    },
+    {
+      "id": "reject-3160-button-unknown-variant",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3160-button-unknown-variant.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.variant",
+      "description": "Phase 3160 — invalid legacy Button.variant value 'Ghost' is refused with UNKNOWN_DU_CASE at $.kind.variant"
+    },
+    {
+      "id": "reject-3160-callout-unknown-tone",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3160-callout-unknown-tone.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.tone",
+      "description": "Phase 3160 — invalid legacy Callout.tone value 'Neon' is refused with UNKNOWN_DU_CASE at $.kind.tone"
+    },
+    {
+      "id": "reject-3160-fact-invalid-emphasis",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3160-fact-invalid-emphasis.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.emphasis",
+      "description": "Phase 3160 — non-bool/string legacy Fact.emphasis value 42 is refused with WRONG_TYPE at $.kind.emphasis"
+    },
+    {
+      "id": "reject-3160-heading-unknown-variant",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3160-heading-unknown-variant.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.variant",
+      "description": "Phase 3160 — invalid legacy Heading.variant value 'Hero' is refused with UNKNOWN_DU_CASE at $.kind.variant"
     },
     {
       "id": "reject-a11y-hidden-nonbool",

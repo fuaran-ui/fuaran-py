@@ -258,7 +258,6 @@ def metric(
     value: str | float | Binding,
     *,
     format: CellFormat | None = None,  # noqa: A002 — mirrors the id-first surface's slot name
-    tone: t.Tone = "Default",
     subtext: str | None = None,
     trend: float | Binding | None = None,
     trend_format: CellFormat | None = None,
@@ -272,7 +271,6 @@ def metric(
         label=label,
         value=value,
         format=format,
-        tone=tone,
         subtext=subtext,
         trend=trend,
         trend_format=trend_format,

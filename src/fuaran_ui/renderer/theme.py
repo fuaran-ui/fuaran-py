@@ -206,6 +206,36 @@ def node_class_name(node: Node) -> str:
     return kind_class(node.kind) + " " + style_class(style_obj)
 
 
+def badge_variant_class(style: Obj | None) -> str:
+    """Map `Node.style.tone` to its `fuaran-badge-{x}` fragment (`Default`/`Subdued`/absent -> `'neutral'`)."""
+    tone = str(style.fields.get("tone", "Default")) if style is not None else "Default"
+    return "neutral" if tone in ("Default", "Subdued") else tone.lower()
+
+
+def button_variant_class(style: Obj | None) -> str:
+    """Map `Node.style` (`appearance` + `tone`) to its `fuaran-button-{x}` fragment."""
+    fields = style.fields if style is not None else {}
+    appearance = str(fields.get("appearance", "Auto"))
+    tone = str(fields.get("tone", "Default"))
+    if appearance == "Solid":
+        return "destructive" if tone == "Critical" else "primary"
+    if appearance == "Plain":
+        return "tertiary"
+    return "secondary"
+
+
+def heading_variant_class(style: Obj | None) -> str:
+    """Map `Node.style.role` to its ` fuaran-heading-{x}` modifier (`''` for `None`/`Data`/absent)."""
+    role = str(style.fields.get("role", "None")) if style is not None else "None"
+    if role == "Eyebrow":
+        return " fuaran-heading-eyebrow"
+    if role == "Caption":
+        return " fuaran-heading-caption"
+    if role == "Lede":
+        return " fuaran-heading-lead"
+    return ""
+
+
 # ── Trend sentiment (fuaran#867, WIRE_FORMAT §3.6.1) ────────────────────────
 
 

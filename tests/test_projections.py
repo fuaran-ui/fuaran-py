@@ -148,7 +148,7 @@ def _broad_tree():
                     F.metric("m-units", label="Units", value=1700),
                 ],
             ),
-            F.callout("note", body="Africa is 8% of revenue.", tone="Info", heading="Watch"),
+            node.with_tone("Info", F.callout("note", body="Africa is 8% of revenue.", heading="Watch")),
             F.list("bullets", items=["First point", "Second point"]),
             F.table("rows", headers=["Region", "Revenue"], rows=[["EMEA", "8,300"], ["APAC", "6,800"]]),
             F.link("more", href="/reports/weekly", label="Full report"),
@@ -256,7 +256,9 @@ def test_a_declared_live_surface_turns_the_note_into_a_link() -> None:
 def test_a_closed_toast_is_omitted_from_both_projections() -> None:
     """OMITTED rather than hidden: a notification that leaks into a projection it was closed
     in is a disclosure bug, and neither target honours ``hidden`` reliably."""
-    tree = _decoded(F.dashboard("d", children=[F.toast("t", message="Deploy failed", open=False, tone="Critical")]))
+    tree = _decoded(
+        F.dashboard("d", children=[node.with_tone("Critical", F.toast("t", message="Deploy failed", open=False))])
+    )
     assert "Deploy failed" not in render_email(tree)
     assert "Deploy failed" not in render_markdown(tree)
 
@@ -475,9 +477,9 @@ def test_only_a_standard_heading_becomes_an_outline_entry() -> None:
             "d",
             children=[
                 F.heading("std", "A section", level=2),
-                F.heading("eye", "KICKER", level=2, variant="Eyebrow"),
-                F.heading("cap", "A subtitle", level=2, variant="Caption"),
-                F.heading("lead", "An introduction", level=2, variant="Lead"),
+                node.with_role("Eyebrow", F.heading("eye", "KICKER", level=2)),
+                node.with_role("Caption", F.heading("cap", "A subtitle", level=2)),
+                node.with_role("Lede", F.heading("lead", "An introduction", level=2)),
             ],
         )
     )

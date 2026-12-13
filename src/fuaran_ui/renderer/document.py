@@ -371,6 +371,14 @@ def escape_cell(text: str) -> str:
 # ─── The renderer ───────────────────────────────────────────────────────────
 
 
+def _style_str(node: Node, key: str) -> str | None:
+    style = node.extras.get("style")
+    if not isinstance(style, Obj):
+        return None
+    value = style.fields.get(key)
+    return value if isinstance(value, str) else None
+
+
 class _MarkdownRenderer:
     """The per-render context: options, host binding sources, and the fragment registry.
 
@@ -535,23 +543,23 @@ class _MarkdownRenderer:
     # ── Display ─────────────────────────────────────────────────────────────
 
     def _heading(self, node: Node, fields: dict[str, Value], depth: int, level: int) -> list[str]:
-        """An ATX heading — but ONLY for the ``Standard`` variant.
+        """An ATX heading — only when ``Node.Style.Role`` is neither ``Eyebrow``/``Caption`` nor ``Lede``.
 
-        A markdown document's outline is the thing it has that the page does not, and the
-        other three variants are running text occupying a heading's slot rather than sections:
-        an ``Eyebrow`` is a kicker above a title, a ``Caption`` a subtitle beneath one, a
-        ``Lead`` an introductory paragraph. Promoting any of them to ``##`` invents structure
-        the author did not declare and puts a subtitle in the table of contents.
+        A markdown document's outline is the thing it has that the page does not, and those three
+        semantic roles are running text occupying a heading's slot rather than sections: an
+        ``Eyebrow`` is a kicker above a title, a ``Caption`` a subtitle beneath one, a ``Lede`` an
+        introductory paragraph. Promoting any of them to ``##`` invents structure the author did
+        not declare and puts a subtitle in the table of contents.
 
         The digest reaches the same conclusion by a different route — it styles those three as
-        muted or normal-weight text rather than at the type scale — so the two projections
-        agree about which of these is a section, which is the property that matters.
+        muted or normal-weight text rather than at the type scale — so the two projections agree
+        about which of these is a section, which is the property that matters.
         """
-        variant = fields.get("variant")
+        role = _style_str(node, "role")
         text = self._inline(fields.get("text"))
-        if variant == "Eyebrow" or variant == "Caption":
+        if role == "Eyebrow" or role == "Caption":
             return [f"*{text}*"] if text else []
-        if variant == "Lead":
+        if role == "Lede":
             return [text] if text else []
         raw = fields.get("level")
         declared = raw if isinstance(raw, int) and not isinstance(raw, bool) else 2
@@ -599,8 +607,8 @@ class _MarkdownRenderer:
         return [f"**{self._inline(fields.get('label'))}**"]
 
     def _callout(self, node: Node, fields: dict[str, Value], depth: int, level: int) -> list[str]:
-        tone = fields.get("tone")
-        tone_word = tone if isinstance(tone, str) else "Info"
+        tone = _style_str(node, "tone")
+        tone_word = tone if isinstance(tone, str) and tone != "Default" else "Info"
         lines = [f"**{escape_inline(tone_word)}**"]
         heading = fields.get("heading")
         if heading is not None:

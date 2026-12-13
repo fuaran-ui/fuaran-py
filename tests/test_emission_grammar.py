@@ -139,9 +139,30 @@ def test_allow_twin_hex_named_colours_and_functions_survive() -> None:
     # The named colour is the load-bearing one. An enumerated keyword list
     # refuses ``steelblue``, and its failure mode is silent: the shape is
     # repainted, not reported.
-    for paint in ("#39c", "#336699", "steelblue", "currentColor", "rgb(1 2 3)"):
+    for paint in (
+        "#39c",
+        "#336699",
+        "steelblue",
+        "currentColor",
+        "rgb(1 2 3)",
+        "var(--fuaran-tone-brand-bg)",
+        "var(--fuaran-tone-brand-bg, #3730a3)",
+    ):
         html = _render(_painted(paint))
         assert f'fill="{paint}"' in html
+
+
+def test_multi_token_exfil_and_disallowed_var_paint_refused_to_none() -> None:
+    for bad in (
+        'image-set("https://evil.example/x")',
+        'src("https://evil.example/x")',
+        'rgb(0,0,0) image-set("https://evil.example/x")',
+        "var(--evil)",
+        "var(--fuaran-a, var(--fuaran-b))",
+    ):
+        html = _render(_painted(bad))
+        assert "evil.example" not in html
+        assert 'fill="none"' in html
 
 
 # ─── Anchor token slots ─────────────────────────────────────────────────────

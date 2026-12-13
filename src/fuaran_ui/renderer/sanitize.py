@@ -371,10 +371,25 @@ def sanitize_markdown_html(html: str) -> str:
 # exists to rule exactly that out.
 
 _CSS_FORBIDDEN_CHARS = frozenset(";{}" + chr(92))
-_CSS_FORBIDDEN_FUNCTIONS = ("url(", "expression(")
+_CSS_FORBIDDEN_FUNCTIONS = ("url(", "expression(", "image-set(", "src(", "cross-fade(")
 
 CSS_REFUSAL_VALUE = ""
 CSS_REFUSAL_ATTRIBUTE = "data-fuaran-css-refused"
+
+
+def _has_balanced_brackets(value: str) -> bool:
+    stack: list[str] = []
+    for ch in value:
+        if ch == "(":
+            stack.append(")")
+        elif ch == "[":
+            stack.append("]")
+        elif ch == "{":
+            stack.append("}")
+        elif ch in (")", "]", "}"):
+            if not stack or stack.pop() != ch:
+                return False
+    return not stack
 
 
 def is_safe_css_value(value: str) -> bool:
@@ -400,10 +415,14 @@ def is_safe_css_value(value: str) -> bool:
     for ch in value:
         if ch < " " or ch == "\x7f" or ch in _CSS_FORBIDDEN_CHARS:
             return False
+    if "/*" in value:
+        return False
+    if not _has_balanced_brackets(value):
+        return False
     # Whitespace-tolerant and case-insensitive on the CSS side: ``URL (`` and
     # ``url\n(`` are one token to a CSS tokenizer, so a scan for the literal
     # lowercase spelling alone is a scan a payload walks past.
-    squashed = "".join(ch for ch in value if not ch.isspace()).lower()
+    squashed = _ascii_lower("".join(ch for ch in value if not ch.isspace()))
     return not any(fn in squashed for fn in _CSS_FORBIDDEN_FUNCTIONS)
 
 
@@ -469,8 +488,74 @@ _COLOUR_FUNCTIONS = (
 _HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
 
 
+def _is_single_closed_call(t: str, open_idx: int) -> bool:
+    if open_idx < 0 or open_idx >= len(t) or t[open_idx] != "(":
+        return False
+    depth = 0
+    for i in range(open_idx, len(t)):
+        ch = t[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth < 0 or (depth == 0 and i < len(t) - 1):
+                return False
+    return depth == 0
+
+
+def _is_fuaran_paint_property_name(name: str) -> bool:
+    if not name.startswith("--fuaran-") or len(name) <= 9:
+        return False
+    return all(("a" <= c <= "z") or ("0" <= c <= "9") or c == "-" for c in name[9:])
+
+
+def _is_literal_colour_trimmed(t: str) -> bool:
+    if not t:
+        return False
+    if t.startswith("#"):
+        digits = t[1:]
+        return len(digits) in (3, 4, 6, 8) and all(c in _HEX_DIGITS for c in digits)
+    if _is_css_ident(t):
+        return True
+    lower = _ascii_lower(t)
+    if "var(" in "".join(ch for ch in lower if not ch.isspace()):
+        return False
+    for fn in _COLOUR_FUNCTIONS:
+        if lower.startswith(fn):
+            return _is_single_closed_call(t, len(fn) - 1) and is_safe_css_value(t)
+    return False
+
+
+def _is_fuaran_var_colour_trimmed(t: str) -> bool:
+    if len(t) < 6 or _ascii_lower(t[:4]) != "var(":
+        return False
+    if not _is_single_closed_call(t, 3) or not is_safe_css_value(t):
+        return False
+    inner = t[4:-1]
+    depth = 0
+    comma_idx = -1
+    for i, ch in enumerate(inner):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            if comma_idx >= 0:
+                return False
+            comma_idx = i
+    if comma_idx < 0:
+        return _is_fuaran_paint_property_name(inner.strip())
+    prop_name = inner[:comma_idx].strip()
+    fallback = inner[comma_idx + 1 :].strip()
+    return _is_fuaran_paint_property_name(prop_name) and fallback != "" and _is_literal_colour_trimmed(fallback)
+
+
 def is_colour_value(value: str) -> bool:
     """Is this a CSS colour in the closed grammar?
+
+    Admits `#rgb`/`#rrggbb`/`#rrggbbaa`, bare CSS idents, single closed colour
+    function calls, and closed ``var(--fuaran-<ident>)`` paint references (with
+    at most one optional non-``var`` literal :func:`is_colour_value` fallback).
 
     A paint slot needs a POSITIVE grammar where a generic CSS value needs only a
     denylist, and that asymmetry is the finding: ``url(https://collector/x)``
@@ -480,15 +565,7 @@ def is_colour_value(value: str) -> bool:
     if not value:
         return False
     t = value.strip()
-    if not t:
-        return False
-    if t.startswith("#"):
-        digits = t[1:]
-        return len(digits) in (3, 4, 6, 8) and all(c in _HEX_DIGITS for c in digits)
-    if _is_css_ident(t):
-        return True
-    lower = t.lower()
-    return any(lower.startswith(fn) for fn in _COLOUR_FUNCTIONS) and lower.endswith(")") and is_safe_css_value(t)
+    return _is_literal_colour_trimmed(t) or _is_fuaran_var_colour_trimmed(t)
 
 
 def sanitize_paint_value(value: str) -> str:

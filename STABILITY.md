@@ -15,6 +15,15 @@ corpus, not by this file.
 
 ## 0.13.0 (draft — the release act sets the version)
 
+### behavioural / additive (renderer emission grammar) — CSS exfiltration, unbalanced brackets, and closed `var(--fuaran-<ident>)` paints (Phase 3033)
+
+- `is_safe_css_value` (`fuaran_ui.renderer.sanitize`) now rejects `image-set(`, `src(`, and `cross-fade(`
+  case-insensitively and across whitespace, `/*` comments, and unbalanced `(`, `[`, `{` brackets.
+- `is_colour_value` (`fuaran_ui.renderer.sanitize`) now rejects trailing/multi-token colour expressions and
+  admits closed `var(--fuaran-<ident>)` paint references (`<ident>` non-empty `[a-z0-9-]+`, optional single
+  non-`var` literal `is_colour_value` fallback) while rejecting arbitrary `--*` custom properties and nested
+  `var(...)`. Pinned against `wire-format-fixtures/sanitization/manifest.json` (`css-value`, `paint-value`).
+
 ### additive (wire readers, authors, validator and reference CSS) — declarative 2D draggable handles on `Drawing` (Phase 3077)
 
 - `Drawing` gains the optional `handles` slot (`WIRE_FORMAT` §3.6.41, bounded at 64 entries and strictly omitted

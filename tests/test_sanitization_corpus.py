@@ -25,8 +25,11 @@ from fuaran_ui.conformance.corpus_root import resolve_corpus_root
 from fuaran_ui.renderer.markdown import to_html
 from fuaran_ui.renderer.sanitize import (
     is_allowed_extra_attribute_key,
+    is_colour_value,
+    is_safe_css_value,
     is_safe_extra_attribute_value,
     sanitize_markdown_html,
+    sanitize_paint_value,
     sanitize_url,
     sanitize_url_or_blank,
 )
@@ -96,7 +99,9 @@ def _assert_inert(rendered: str, case: dict[str, Any]) -> None:
 @corpus_required
 def test_every_group_is_claimed() -> None:
     """A group no leg runs would be silently untested while reading as covered."""
-    known = {"url-floor", "markdown-body", "text-source", "extra-attributes"} | set(NOT_APPLICABLE)
+    known = {"url-floor", "markdown-body", "text-source", "extra-attributes", "css-value", "paint-value"} | set(
+        NOT_APPLICABLE
+    )
     unclaimed = [g["id"] for g in _GROUPS if g["id"] not in known]
     assert not unclaimed, f"the corpus carries group(s) this host neither runs nor declares not-applicable: {unclaimed}"
 
@@ -139,3 +144,19 @@ def test_extra_attributes(case: dict[str, Any]) -> None:
         else is_safe_extra_attribute_value(case["input"])
     )
     assert admitted == (case["invariant"] == "accept"), f"{case['id']}: payload {case['input']!r}"
+
+
+@corpus_required
+@pytest.mark.parametrize("case", _cases("css-value"), ids=_ids(_cases("css-value")))
+def test_css_value(case: dict[str, Any]) -> None:
+    assert is_safe_css_value(case["input"]) == (case["invariant"] == "accept"), (
+        f"{case['id']}: payload {case['input']!r}"
+    )
+
+
+@corpus_required
+@pytest.mark.parametrize("case", _cases("paint-value"), ids=_ids(_cases("paint-value")))
+def test_paint_value(case: dict[str, Any]) -> None:
+    accept = case["invariant"] == "accept"
+    assert is_colour_value(case["input"]) == accept, f"{case['id']}: payload {case['input']!r}"
+    assert sanitize_paint_value(case["input"]) == (case["input"].strip() if accept else "none")

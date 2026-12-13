@@ -869,3 +869,12 @@ oracle, run by `tests/test_row_encode.py`.
   from the generated wire layer; `tests/test_authoring_coverage.py` holds the two together.
 
 No existing constructor changed: every call that worked on 0.9.0 encodes the same bytes.
+
+## Unreleased (Phase 3158)
+
+### breaking — `StyleDelta` / `TreeOp.PatchStyle` and `SemanticStyle` widen from six to eight fields
+
+- `fuaran_ui.schema.types` adds `Appearance` (`"Auto" | "Plain" | "Subtle" | "Outline" | "Solid"`) and `SurfaceRole` (`"Auto" | "Canvas" | "Region" | "Sunken" | "Chrome" | "Overlay"`), and adds `appearance: Appearance = "Auto"` and `surface: SurfaceRole = "Auto"` to `SemanticStyle` (`omitDefault` at `"Auto"`).
+- `_STYLE_DEFAULTS`, `_decode_style_members`, `_decode_style_delta`, and `fuaran_ui.ai_tools.surface._VALUE_SPACE_ENUMS` accept/project `appearance` and `surface`.
+- `fuaran_ui.ui.node` adds `with_appearance` and `with_surface`.
+- `fuaran_ui.renderer.theme.style_class` emits `fuaran-appearance-*` and `fuaran-surface-*` before `fuaran-dir-*` when non-`"Auto"`; `content/fuaran-reference.css` syncs to `fv1:44bd49838d075ac2`.

@@ -38,6 +38,8 @@ _VALUE_SPACE_ENUMS: dict[str, Any] = {
     "ChartKind": t.ChartKind,
     "StyleRole": t.StyleRole,
     "FontVoice": t.FontVoice,
+    "Appearance": t.Appearance,
+    "SurfaceRole": t.SurfaceRole,
     "LiveRegion": t.LiveRegion,
     "ImageVariant": t.ImageVariant,
     # fuaran#1077 — the three presentation token vocabularies. Offered as value

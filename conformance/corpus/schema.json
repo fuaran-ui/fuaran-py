@@ -229,6 +229,27 @@
         "Structural"
       ]
     },
+    "Appearance": {
+      "type": "string",
+      "enum": [
+        "Auto",
+        "Plain",
+        "Subtle",
+        "Outline",
+        "Solid"
+      ]
+    },
+    "SurfaceRole": {
+      "type": "string",
+      "enum": [
+        "Auto",
+        "Canvas",
+        "Region",
+        "Sunken",
+        "Chrome",
+        "Overlay"
+      ]
+    },
     "TextDirection": {
       "type": "string",
       "enum": [
@@ -12228,29 +12249,38 @@
     "SemanticStyle": {
       "type": "object",
       "properties": {
+        "appearance": {
+          "$ref": "#/$defs/Appearance"
+        },
+        "direction": {
+          "$ref": "#/$defs/TextDirection"
+        },
         "emphasis": {
           "$ref": "#/$defs/Emphasis"
-        },
-        "tone": {
-          "$ref": "#/$defs/ToneVariant"
-        },
-        "weight": {
-          "$ref": "#/$defs/StyleWeight"
         },
         "role": {
           "$ref": "#/$defs/StyleRole"
         },
+        "surface": {
+          "$ref": "#/$defs/SurfaceRole"
+        },
+        "tone": {
+          "$ref": "#/$defs/ToneVariant"
+        },
         "voice": {
           "$ref": "#/$defs/FontVoice"
         },
-        "direction": {
-          "$ref": "#/$defs/TextDirection"
+        "weight": {
+          "$ref": "#/$defs/StyleWeight"
         }
       }
     },
     "StyleDelta": {
       "type": "object",
       "properties": {
+        "appearance": {
+          "$ref": "#/$defs/Appearance"
+        },
         "direction": {
           "$ref": "#/$defs/TextDirection"
         },
@@ -12259,6 +12289,9 @@
         },
         "role": {
           "$ref": "#/$defs/StyleRole"
+        },
+        "surface": {
+          "$ref": "#/$defs/SurfaceRole"
         },
         "tone": {
           "$ref": "#/$defs/ToneVariant"

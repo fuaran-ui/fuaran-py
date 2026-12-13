@@ -27,7 +27,7 @@ the same oracle the corpus commits to — *not* Python object identity.
    subtree). Then emit the style edit and ``UpdateState`` for a drifted facet, and
    ``UpdateAccessibility`` / ``UpdateTooltip`` for a trait that moved (Phase 2527). A style edit
    is field-level (Phase 2314, the F# engine's rule since Phase 2291): ``PatchStyle`` naming
-   exactly the members that moved, and the whole-record ``UpdateStyle`` only when all six did.
+   exactly the members that moved, and the whole-record ``UpdateStyle`` only when all eight did.
 3. **Children** (layout child list): ``RemoveNode`` for dropped ids (before-order), ``InsertChild``
    for new children appended at the growing tail, a single ``ReorderChildren`` if the post-insert
    order still differs from the target, then recurse into the children present on both sides.

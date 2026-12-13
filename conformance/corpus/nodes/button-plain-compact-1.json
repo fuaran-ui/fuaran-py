@@ -1,0 +1,1 @@
+{"id":"button-plain-compact-1","kind":{"$type":"Button","label":"View methodology","onClick":{"$type":"Navigate","route":"/methodology"}},"style":{"appearance":"Plain","weight":"Compact"}}

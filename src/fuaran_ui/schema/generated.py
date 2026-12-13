@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "980d545575d68dbcb2a7677ee9a188ce92c3c7481ac8bbbfc39317bf123363f5"
+IDL_SHA256 = "550b6a650392ba6517e09a5764e85d933b56c5c8624509c8682b9efe851910a6"
 IDL_VERSION = 1
 
 
@@ -177,8 +177,10 @@ T_enum_TextFormat = T("enum", "TextFormat")
 T_union_FormFieldKind = T("union", "FormFieldKind")
 T_record_FieldRule = T("record", "FieldRule")
 T_enum_ChannelDirection = T("enum", "ChannelDirection")
+T_enum_Appearance = T("enum", "Appearance")
 T_enum_TextDirection = T("enum", "TextDirection")
 T_enum_StyleRole = T("enum", "StyleRole")
+T_enum_SurfaceRole = T("enum", "SurfaceRole")
 T_enum_FontVoice = T("enum", "FontVoice")
 T_record_TableCitation = T("record", "TableCitation")
 T_list_record_TableCitation = T("list", of=T_record_TableCitation)
@@ -233,6 +235,7 @@ T_record_StyleDelta = T("record", "StyleDelta")
 
 # ── Enum vocabularies ─────────────────────────────────────────────────────
 
+Appearance = Literal["Auto", "Plain", "Subtle", "Outline", "Solid"]
 BadgeVariant = Literal["Neutral", "Brand", "Success", "Warning", "Critical", "Info"]
 BoxRole = Literal["Dashboard", "Card", "Group", "Separator"]
 ButtonVariant = Literal["Primary", "Secondary", "Tertiary", "Destructive"]
@@ -284,6 +287,7 @@ ScrollOrientation = Literal["Vertical", "Horizontal", "Both"]
 SortDirection = Literal["asc", "desc"]
 StyleRole = Literal["None", "Eyebrow", "Data", "Lede", "Caption"]
 StyleWeight = Literal["Compact", "Standard", "Spacious"]
+SurfaceRole = Literal["Auto", "Canvas", "Region", "Sunken", "Chrome", "Overlay"]
 TextAnchor = Literal["Start", "Middle", "End"]
 TextDirection = Literal["auto", "ltr", "rtl"]
 TextFormat = Literal["email", "url", "tel"]
@@ -295,6 +299,7 @@ TrendPolarity = Literal["HigherIsBetter", "LowerIsBetter"]
 
 #: Every enum's wire cases, in declaration order.
 ENUM_CASES: dict[str, tuple[str, ...]] = {
+    "Appearance": ("Auto", "Plain", "Subtle", "Outline", "Solid"),
     "BadgeVariant": ("Neutral", "Brand", "Success", "Warning", "Critical", "Info"),
     "BoxRole": ("Dashboard", "Card", "Group", "Separator"),
     "ButtonVariant": ("Primary", "Secondary", "Tertiary", "Destructive"),
@@ -346,6 +351,7 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
     "SortDirection": ("asc", "desc"),
     "StyleRole": ("None", "Eyebrow", "Data", "Lede", "Caption"),
     "StyleWeight": ("Compact", "Standard", "Spacious"),
+    "SurfaceRole": ("Auto", "Canvas", "Region", "Sunken", "Chrome", "Overlay"),
     "TextAnchor": ("Start", "Middle", "End"),
     "TextDirection": ("auto", "ltr", "rtl"),
     "TextFormat": ("email", "url", "tel"),
@@ -1029,9 +1035,11 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("values", "required", T_list_str),
     ),
     "SemanticStyle": (
+        F("appearance", "omitDefault", T_enum_Appearance, default="Auto"),
         F("direction", "omitDefault", T_enum_TextDirection, default="auto"),
         F("emphasis", "omitDefault", T_enum_Emphasis, default="Normal"),
         F("role", "omitDefault", T_enum_StyleRole, default="None"),
+        F("surface", "omitDefault", T_enum_SurfaceRole, default="Auto"),
         F("tone", "omitDefault", T_enum_ToneVariant, default="Default"),
         F("voice", "omitDefault", T_enum_FontVoice, default="Default"),
         F("weight", "omitDefault", T_enum_StyleWeight, default="Standard"),
@@ -1053,9 +1061,11 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("sortable", "optional", T_bool),
     ),
     "StyleDelta": (
+        F("appearance", "optional", T_enum_Appearance),
         F("direction", "optional", T_enum_TextDirection),
         F("emphasis", "optional", T_enum_Emphasis),
         F("role", "optional", T_enum_StyleRole),
+        F("surface", "optional", T_enum_SurfaceRole),
         F("tone", "optional", T_enum_ToneVariant),
         F("voice", "optional", T_enum_FontVoice),
         F("weight", "optional", T_enum_StyleWeight),

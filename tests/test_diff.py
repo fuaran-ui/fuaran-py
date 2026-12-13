@@ -161,14 +161,16 @@ def test_one_member_restyle_is_one_patchstyle(path: Path) -> None:
 @corpus_required
 @_FIXTURES
 def test_all_members_restyle_is_one_updatestyle(path: Path) -> None:
-    """Only a restyle that moves all six members is the whole-record ``UpdateStyle``."""
+    """Only a restyle that moves all eight members is the whole-record ``UpdateStyle``."""
     before = _styled(path)
     record = Obj(
         None,
         {
+            "appearance": "Outline",
             "direction": "rtl",
             "emphasis": "Loud",
             "role": "Lede",
+            "surface": "Region",
             "tone": "Info",
             "voice": "Display",
             "weight": "Compact",

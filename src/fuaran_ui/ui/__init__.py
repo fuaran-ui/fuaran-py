@@ -577,6 +577,14 @@ class node:  # noqa: N801 — namespace object
         return n.replace(style=_replace(_style(n), voice=voice))
 
     @staticmethod
+    def with_appearance(appearance: t.Appearance, n: UiNode) -> UiNode:
+        return n.replace(style=_replace(_style(n), appearance=appearance))
+
+    @staticmethod
+    def with_surface(surface: t.SurfaceRole, n: UiNode) -> UiNode:
+        return n.replace(style=_replace(_style(n), surface=surface))
+
+    @staticmethod
     def with_tooltip(tooltip: t.TextInput, n: UiNode) -> UiNode:
         """Attach a supplementary hint to any node.
 

@@ -28,6 +28,8 @@ from ..model import Node, Obj
 
 _NO_ROLE = frozenset({"None"})
 _NO_VOICE = frozenset({"Default"})
+_NO_APPEARANCE = frozenset({"Auto"})
+_NO_SURFACE = frozenset({"Auto"})
 # `TextDirection`'s identity (WIRE_FORMAT §3.1). `auto` IS the absence of a
 # declaration, so it contributes no class fragment and a node declaring it is
 # byte-identical to one omitting the member.
@@ -167,18 +169,24 @@ def style_class(style: Obj | None) -> str:
 
     role = fields.get("role")
     voice = fields.get("voice")
+    appearance = fields.get("appearance")
+    surface = fields.get("surface")
     direction = fields.get("direction")
     parts = [base]
     if role is not None and str(role) not in _NO_ROLE:
         parts.append(f"fuaran-role-{_style_fragment(role)}")
     if voice is not None and str(voice) not in _NO_VOICE:
         parts.append(f"fuaran-voice-{_style_fragment(voice)}")
-    # fuaran#1472 / fuaran#1696 — appended LAST, after the role/voice pair, so
-    # every class string a document without a declared direction produces is
-    # byte-identical to what it was before. The CLASS is what carries the
-    # ISOLATION: the reference stylesheet gives `.fuaran-dir-ltr, .fuaran-dir-rtl`
-    # `unicode-bidi: isolate`, and `dir` alone would state a direction while
-    # leaving the text AROUND the run reordered (§3.1 rule 2).
+    if appearance is not None and str(appearance) not in _NO_APPEARANCE:
+        parts.append(f"fuaran-appearance-{_style_fragment(appearance)}")
+    if surface is not None and str(surface) not in _NO_SURFACE:
+        parts.append(f"fuaran-surface-{_style_fragment(surface)}")
+    # fuaran#1472 / fuaran#1696 — appended LAST, after the role/voice/appearance/
+    # surface pairs, so every class string a document without non-default
+    # extensions produces is byte-identical to what it was before. The CLASS is
+    # what carries the ISOLATION: the reference stylesheet gives `.fuaran-dir-ltr,
+    # .fuaran-dir-rtl` `unicode-bidi: isolate`, and `dir` alone would state a
+    # direction while leaving the text AROUND the run reordered (§3.1 rule 2).
     if direction is not None and str(direction) not in _NO_DIRECTION:
         parts.append(f"fuaran-dir-{_style_fragment(direction)}")
     return " ".join(parts)

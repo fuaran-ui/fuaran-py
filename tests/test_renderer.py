@@ -375,6 +375,19 @@ def test_style_section_projects_role_and_voice_fragments() -> None:
     assert "fuaran-voice-display" in cls
 
 
+def test_style_section_projects_appearance_and_surface_before_dir() -> None:
+    html = _render(
+        '{"id":"m","kind":{"$type":"Markdown","text":{"$type":"Literal","text":"x"}},'
+        '"style":{"appearance":"Outline","direction":"ltr","surface":"Region"}}'
+    )
+    assert (
+        "fuaran-node fuaran-tone-default fuaran-weight-standard fuaran-emphasis-normal "
+        "fuaran-appearance-outline fuaran-surface-region fuaran-dir-ltr" in html
+    )
+    default_html = _render('{"id":"m","kind":{"$type":"Markdown","text":{"$type":"Literal","text":"x"}}}')
+    assert "fuaran-node fuaran-tone-default fuaran-weight-standard fuaran-emphasis-normal" in default_html
+
+
 def test_reference_css_is_byte_identical_to_the_f_sharp_canonical() -> None:
     """The byte-copy has not drifted from the F# canonical stylesheet.
 

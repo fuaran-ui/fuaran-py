@@ -214,6 +214,8 @@ AWAITING_REFERENCE: dict[str, str] = {
     "drawing-manipulation-and-handles": "Drawing.handles, which the pinned reference predates (Phase 3077)",
     "limit-binding-depth-at-max": "the Phase 3035 deep-Binding boundary vector, which the pinned reference predates",
     "limit-shape-group-depth-at-max": "the Phase 3035 deep-Group boundary vector, which the pinned reference predates",
+    "button-plain-compact-1": "SemanticStyle.appearance/surface, which the pinned reference predates (Phase 3158)",
+    "style-appearance-surface-1": "SemanticStyle.appearance/surface, which the pinned reference predates (Phase 3158)",
 }
 
 

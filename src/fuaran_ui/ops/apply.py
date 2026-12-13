@@ -311,6 +311,7 @@ _FIELDS: dict[str, dict[str, str]] = {
         "Variant": "variant",
     },
     "Skeleton": {"Rows": "rows"},
+    "Divider": {"Label": "label", "Orientation": "orientation"},
     # Phase 821 — the standalone Icon display kind's field surface (mirrors the
     # F# `updateIcon`).
     "Icon": {
@@ -447,6 +448,16 @@ def _update_box(field: str, value: Value, kind: Obj) -> _Outcome:
         fields["layout"] = Obj(layout_obj.tag, lf)
         return _Outcome("updated", Obj(kind.tag, fields))
 
+    if field == "Role":
+        result = _coerce_enum(_g.ENUM_SETS["BoxRole"])(value)
+        if not result.ok:
+            return _Outcome("typeMismatch", detail=result.detail)
+        fields = dict(kind.fields)
+        if result.value == "Group":
+            fields.pop("role", None)
+        else:
+            fields["role"] = result.value
+        return _Outcome("updated", Obj(kind.tag, fields))
     if field == "Heading":
         result = _coerce_text_source(value)
         if not result.ok:

@@ -16,6 +16,7 @@
     "Custom",
     "DataGrid",
     "Disclosure",
+    "Divider",
     "Drawing",
     "Embed",
     "ErrorBoundary",
@@ -1145,6 +1146,51 @@
       "description": "§15.6 producer-support shim (Phase 2451) — the `panel@1.0` schedule form on its own, the node a frame of that revision carries when it re-inserts the form. Decodes through the §16 `Date` alias and re-encodes in the current spelling"
     },
     {
+      "id": "lenient-3159-box-role-card",
+      "kind": "lenient-accept",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-3159-box-role-card.json",
+      "expectedFile": "lenient/lenient-3159-box-role-card.expected.json",
+      "description": "§16 / D78 (Phase 3159) — legacy Box role:\"Card\" lowers to Role=Section and supplies Region surface + Outline appearance when unset"
+    },
+    {
+      "id": "lenient-3159-box-role-card-preserves-style",
+      "kind": "lenient-accept",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-3159-box-role-card-preserves-style.json",
+      "expectedFile": "lenient/lenient-3159-box-role-card-preserves-style.expected.json",
+      "description": "§16 / D78 (Phase 3159) — legacy Box role:\"Card\" lowers to Role=Section while preserving explicit non-Auto surface/appearance"
+    },
+    {
+      "id": "lenient-3159-box-role-dashboard",
+      "kind": "lenient-accept",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-3159-box-role-dashboard.json",
+      "expectedFile": "lenient/lenient-3159-box-role-dashboard.expected.json",
+      "description": "§16 / D78 (Phase 3159) — legacy Box role:\"Dashboard\" lowers to Role=Section and Layout=Auto (never Main)"
+    },
+    {
+      "id": "lenient-3159-box-role-separator",
+      "kind": "lenient-accept",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-3159-box-role-separator.json",
+      "expectedFile": "lenient/lenient-3159-box-role-separator.expected.json",
+      "description": "§16 / D78 (Phase 3159) — childless legacy Box role:\"Separator\" lowers to leaf NodeKind.Divider"
+    },
+    {
+      "id": "lenient-3159-box-role-separator-labelled-vertical",
+      "kind": "lenient-accept",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-3159-box-role-separator-labelled-vertical.json",
+      "expectedFile": "lenient/lenient-3159-box-role-separator-labelled-vertical.expected.json",
+      "description": "§16 / D78 (Phase 3159) — childless legacy Box role:\"Separator\" carrying heading + vertical layout lowers to labelled vertical NodeKind.Divider"
+    },
+    {
       "id": "lenient-460-alias-emphasis-muted",
       "kind": "lenient-accept",
       "since": "0.3.0",
@@ -2000,6 +2046,15 @@
       "description": "Layout/Box (Phase 1473 keepTogether, the only new member)"
     },
     {
+      "id": "box-landmarks-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/box-landmarks-1.json",
+      "expectedFile": "nodes/box-landmarks-1.json",
+      "description": "Layout/Box landmarks (Phase 3159 — all 7 semantic BoxRole cases)"
+    },
+    {
       "id": "btn-1",
       "kind": "node-round-trip",
       "since": "0.3.0",
@@ -2295,6 +2350,24 @@
       "inputFile": "nodes/discl-1.json",
       "expectedFile": "nodes/discl-1.json",
       "description": "Layout/Disclosure"
+    },
+    {
+      "id": "divider-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/divider-1.json",
+      "expectedFile": "nodes/divider-1.json",
+      "description": "Display/Divider (Phase 3159 — unlabelled horizontal)"
+    },
+    {
+      "id": "divider-labelled-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/divider-labelled-1.json",
+      "expectedFile": "nodes/divider-labelled-1.json",
+      "description": "Display/Divider (Phase 3159 — labelled vertical)"
     },
     {
       "id": "drawing-1",
@@ -5908,6 +5981,26 @@
       "description": "Drawing.handles carrying 65 handles (exceeding MaxHandles = 64) — refused (Phase 3077, R9)"
     },
     {
+      "id": "reject-3159-box-unknown-role",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3159-box-unknown-role.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.role",
+      "description": "Phase 3159 — unknown BoxRole value 'Banner' is refused with UNKNOWN_DU_CASE at $.kind.role"
+    },
+    {
+      "id": "reject-3159-separator-nonempty-children",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3159-separator-nonempty-children.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.children",
+      "description": "Phase 3159 — legacy Box role:\"Separator\" carrying non-empty children is refused rather than silently dropping children on lowering to Divider"
+    },
+    {
       "id": "reject-a11y-hidden-nonbool",
       "kind": "reject",
       "since": "0.39.0",
@@ -6988,14 +7081,14 @@
       "expectedDefects": [
         {
           "code": "MISSING_FIELD",
-          "path": "$.kind.layout"
+          "path": "$.kind.children"
         },
         {
           "code": "MISSING_FIELD",
-          "path": "$.kind.role"
+          "path": "$.kind.layout"
         }
       ],
-      "description": "WIRE_FORMAT §29 — a Box with neither `layout` nor `role`: a missing member is independent of its siblings, so both absences are reported"
+      "description": "WIRE_FORMAT §29 — a Box missing both required `children` and required `layout` (`role` omitted defaults to `Group`): a missing member is independent of its siblings, so both absences are reported"
     },
     {
       "id": "reject-multi-context-member",

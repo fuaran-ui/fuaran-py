@@ -33,12 +33,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.Heading, a declared member of the kind (TextSource, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `heading`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}",
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Section\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Heading\",\"target\":\"dash-empty\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"heading\":\"probe text\",\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}"
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"heading\":\"probe text\",\"layout\":{\"$type\":\"Auto\"},\"role\":\"Section\"}}"
       }
     },
     {
@@ -46,25 +46,25 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.Layout, a declared member of the kind (BoxLayout, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `layout`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}",
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Section\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Layout\",\"target\":\"dash-empty\",\"value\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Dashboard\"}}"
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Section\"}}"
       }
     },
     {
       "id": "update-prop-reach-box-role",
       "case": "UpdateProp",
-      "description": "UpdateProp at Box.Role, a declared member of the kind (BoxRole, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `role`; nothing else changes.",
+      "description": "UpdateProp at Box.Role, a declared member of the kind (BoxRole, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `role` (omitted when set to default Group).",
       "input": {
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}",
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Section\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Role\",\"target\":\"dash-empty\",\"value\":\"Group\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Group\"}}"
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"}}}"
       }
     },
     {
@@ -72,12 +72,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.KeepTogether, a declared member of the kind (bool, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `keepTogether`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}",
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Section\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"KeepTogether\",\"target\":\"dash-empty\",\"value\":true}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"keepTogether\":true,\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}"
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"keepTogether\":true,\"layout\":{\"$type\":\"Auto\"},\"role\":\"Section\"}}"
       }
     },
     {
@@ -85,12 +85,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.BreakBefore, a declared member of the kind (bool, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `breakBefore`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}",
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Section\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"BreakBefore\",\"target\":\"dash-empty\",\"value\":true}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"breakBefore\":true,\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}"
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"breakBefore\":true,\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Section\"}}"
       }
     },
     {
@@ -910,6 +910,32 @@
       "expected": {
         "verdict": "accept",
         "tree": "{\"id\":\"discl-1\",\"kind\":{\"$type\":\"Disclosure\",\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"defaultOpen\":true,\"heading\":\"Additional entitlements\",\"open\":{\"$type\":\"Static\",\"value\":true}}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-divider-label",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Divider.Label, a declared member of the kind (TextSource, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `label`; nothing else changes.",
+      "input": {
+        "tree": "{\"id\":\"divider-1\",\"kind\":{\"$type\":\"Divider\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Label\",\"target\":\"divider-1\",\"value\":\"OR\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"divider-1\",\"kind\":{\"$type\":\"Divider\",\"label\":\"OR\"}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-divider-orientation",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Divider.Orientation, a declared member of the kind (Orientation, omitDefault Horizontal) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it.",
+      "input": {
+        "tree": "{\"id\":\"divider-1\",\"kind\":{\"$type\":\"Divider\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Orientation\",\"target\":\"divider-1\",\"value\":\"Vertical\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"divider-1\",\"kind\":{\"$type\":\"Divider\",\"orientation\":\"Vertical\"}}"
       }
     },
     {
@@ -2750,7 +2776,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}",
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Section\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"dash-empty\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
@@ -3140,7 +3166,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Dashboard\"}}",
+        "tree": "{\"id\":\"dash-empty\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Auto\"},\"role\":\"Section\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"dash-empty\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3233,6 +3259,19 @@
       "input": {
         "tree": "{\"id\":\"discl-1\",\"kind\":{\"$type\":\"Disclosure\",\"children\":[{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"defaultOpen\":true,\"heading\":\"Additional entitlements\",\"open\":{\"$type\":\"Static\",\"value\":false}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"discl-1\",\"value\":\"probe\"}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "FieldNotFound"
+      }
+    },
+    {
+      "id": "update-prop-reach-undeclared-divider",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Divider.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged.",
+      "input": {
+        "tree": "{\"id\":\"divider-1\",\"kind\":{\"$type\":\"Divider\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"divider-1\",\"value\":\"probe\"}"
       },
       "expected": {
         "verdict": "reject",
@@ -3699,12 +3738,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.Orientation, a field name of a retired container kind. Every host reached it before the section 3.4 rule was ruled, and it stays reached: on a Flex box it sets the layout's `direction`.",
       "input": {
-        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Orientation\",\"target\":\"stack-1\",\"value\":\"Horizontal\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Horizontal\"},\"role\":\"Group\"}}"
+        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Horizontal\"}}}"
       }
     },
     {
@@ -3712,12 +3751,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.Wrap, a field name of a retired container kind. Every host reached it before the section 3.4 rule was ruled, and it stays reached: on a Flex box it sets the layout's `wrap`.",
       "input": {
-        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Wrap\",\"target\":\"stack-1\",\"value\":true}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":true},\"role\":\"Group\"}}"
+        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":true}}}"
       }
     },
     {
@@ -3725,12 +3764,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.Cols, a field name of a retired container kind. Every host reached it before the section 3.4 rule was ruled, and it stays reached: on a Grid box it sets the layout's `cols`.",
       "input": {
-        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12},\"role\":\"Group\"}}",
+        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Cols\",\"target\":\"glayout-1\",\"value\":6}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":6},\"role\":\"Group\"}}"
+        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":6}}}"
       }
     },
     {
@@ -3738,12 +3777,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.TemplateColumns, a field name of a retired container kind. Every host reached it before the section 3.4 rule was ruled, and it stays reached: on a Grid box it sets the layout's `templateColumns`.",
       "input": {
-        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12},\"role\":\"Group\"}}",
+        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"TemplateColumns\",\"target\":\"glayout-1\",\"value\":\"1fr 2fr\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12,\"templateColumns\":\"1fr 2fr\"},\"role\":\"Group\"}}"
+        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12,\"templateColumns\":\"1fr 2fr\"}}}"
       }
     },
     {

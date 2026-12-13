@@ -7,8 +7,8 @@
       "case": "ReplaceRoot",
       "description": "ReplaceRoot installs a tree whose two children share one id: the result would hold the id twice.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"ReplaceRoot\",\"node\":{\"id\":\"r2\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}},{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"ReplaceRoot\",\"node\":{\"id\":\"r2\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}},{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}}"
       },
       "expected": {
         "verdict": "reject",
@@ -20,8 +20,8 @@
       "case": "ReplaceRoot",
       "description": "ReplaceRoot installs a tree whose root id reappears on a descendant.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"ReplaceRoot\",\"node\":{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"r\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"r\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"ReplaceRoot\",\"node\":{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"r\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"r\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}}"
       },
       "expected": {
         "verdict": "reject",
@@ -33,8 +33,8 @@
       "case": "ReplaceRoot",
       "description": "ReplaceRoot installs a tree reusing ids of the tree it replaces, each once: the old tree is gone, so nothing collides and the op applies.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"ReplaceRoot\",\"node\":{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"a\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b again\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"ReplaceRoot\",\"node\":{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"a\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b again\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}}"
       },
       "expected": {
         "verdict": "accept"
@@ -45,8 +45,8 @@
       "case": "EditNode",
       "description": "EditNode gives node a a kind holding a child whose id b is already held by a pre-existing node elsewhere in the tree.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"},\"target\":\"a\"}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}},\"target\":\"a\"}"
       },
       "expected": {
         "verdict": "reject",
@@ -58,8 +58,8 @@
       "case": "EditNode",
       "description": "EditNode gives node a a kind whose two children share one id.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}},{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"},\"target\":\"a\"}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}},{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}},\"target\":\"a\"}"
       },
       "expected": {
         "verdict": "reject",
@@ -71,8 +71,8 @@
       "case": "EditNode",
       "description": "EditNode gives node a a kind holding a child whose id repeats the edited node's own id.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"a\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"},\"target\":\"a\"}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"a\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}},\"target\":\"a\"}"
       },
       "expected": {
         "verdict": "reject",
@@ -84,8 +84,8 @@
       "case": "EditNode",
       "description": "EditNode replaces a kind whose child is c with one holding c and d: the old child leaves as the restated one arrives, so c is held once and the op applies.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"c\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"c again\"}},{\"id\":\"d\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"d\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"},\"target\":\"a\"}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"c\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"c again\"}},{\"id\":\"d\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"d\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}},\"target\":\"a\"}"
       },
       "expected": {
         "verdict": "accept"
@@ -96,7 +96,7 @@
       "case": "UpdateState",
       "description": "UpdateState attaches an onLoading alternative whose id b is already held by a pre-existing node.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
         "op": "{\"$type\":\"UpdateState\",\"state\":{\"onLoading\":{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}},\"target\":\"a\"}"
       },
       "expected": {
@@ -109,7 +109,7 @@
       "case": "UpdateState",
       "description": "UpdateState replaces a node's onLoading alternative with one of the same id: the old alternative leaves as the new one arrives, so the op applies.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"a\"},\"state\":{\"onLoading\":{\"id\":\"l\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"l\"}}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"a\"},\"state\":{\"onLoading\":{\"id\":\"l\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"l\"}}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
         "op": "{\"$type\":\"UpdateState\",\"state\":{\"onLoading\":{\"id\":\"l\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"loading again\"}}},\"target\":\"a\"}"
       },
       "expected": {
@@ -121,8 +121,8 @@
       "case": "InsertChild",
       "description": "InsertChild appends a subtree whose two children share one id, neither held by the tree.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"InsertChild\",\"child\":{\"id\":\"c\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}},{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},\"parentId\":\"r\"}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"InsertChild\",\"child\":{\"id\":\"c\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}},{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},\"parentId\":\"r\"}"
       },
       "expected": {
         "verdict": "reject",
@@ -134,7 +134,7 @@
       "case": "InsertChild",
       "description": "InsertChild appends a child whose id b is already held by a pre-existing node.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
         "op": "{\"$type\":\"InsertChild\",\"child\":{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}},\"parentId\":\"r\"}"
       },
       "expected": {
@@ -147,8 +147,8 @@
       "case": "EditNode",
       "description": "The tree already holds x twice. EditNode on z installs only a fresh id w: the check refuses an id the op installed that the result holds twice, so a duplicate the op did not put there is not charged to it, and the op applies.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}},{\"id\":\"y\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"z\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"w\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"w\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"},\"target\":\"z\"}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}},{\"id\":\"y\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"x\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"x\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"z\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"w\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"w\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}},\"target\":\"z\"}"
       },
       "expected": {
         "verdict": "accept"
@@ -159,8 +159,8 @@
       "case": "Batch",
       "description": "A Batch whose EditNode installs b beside the pre-existing b and leaves it there: the batch's result holds b twice and the whole batch is refused.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"s\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"Batch\",\"ops\":[{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"},\"target\":\"a\"}]}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"s\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"Batch\",\"ops\":[{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}},\"target\":\"a\"}]}"
       },
       "expected": {
         "verdict": "reject",
@@ -172,8 +172,8 @@
       "case": "Batch",
       "description": "A Batch whose first EditNode installs b beside the pre-existing b, and whose second EditNode rewrites s without its b: the intermediate state holds b twice but the result holds it once, and the batch applies. The check reads the op's RESULT, as the limits guard does.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}},{\"id\":\"s\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
-        "op": "{\"$type\":\"Batch\",\"ops\":[{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"},\"target\":\"a\"},{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"},\"target\":\"s\"}]}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}},{\"id\":\"s\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
+        "op": "{\"$type\":\"Batch\",\"ops\":[{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}},\"target\":\"a\"},{\"$type\":\"EditNode\",\"newKind\":{\"$type\":\"Box\",\"children\":[],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}},\"target\":\"s\"}]}"
       },
       "expected": {
         "verdict": "accept"

@@ -1342,16 +1342,16 @@ class Kind(Protocol):
 
 # ── Box — the unified container primitive (Phase 390) ───────────────────────
 #
-# The four retired near-synonym containers (Stack / GridLayout / Dashboard /
-# Card) collapse into one ``Box`` kind whose *layout mode* names how children
-# arrange and whose *role* names what the container means (element + ARIA
-# landmark + ``fuaran-*`` chrome). Mirrors the F# ``BoxSpec`` / ``BoxLayout`` /
-# ``BoxRole``. The retired author-facing constructors (:func:`Stack` /
-# :func:`GridLayout` / :func:`Dashboard` / :func:`Card`) survive as thin
-# Box-emitting conveniences below.
+# The orthogonal landmark roles for ``Box`` (Phase 3159 / D78):
+# Group | Section | Main | Navigation | Aside | Header | Footer.
+# Surface / frame presentation (Region, Outline) rides ``SemanticStyle``;
+# rules promote to the leaf :class:`Divider` kind. Mirrors F# ``BoxSpec`` /
+# ``BoxLayout`` / ``BoxRole``. The convenience constructors (:func:`Stack` /
+# :func:`GridLayout` / :func:`Dashboard` / :func:`Section` / :func:`Card`)
+# survive as thin Box-emitting wrappers below.
 
 BoxRole = _g.BoxRole
-"""What a ``Box`` means — drives the emitted element, ARIA landmark, and chrome."""
+"""What landmark a ``Box`` declares (Group | Section | Main | Navigation | Aside | Header | Footer)."""
 
 
 @dataclass(frozen=True)
@@ -1445,17 +1445,19 @@ class Box:
                 "heading": self.heading,
                 "keepTogether": True if self.keep_together else None,
                 "layout": self.layout.to_wire(),
-                "role": self.role,
+                "role": None if self.role == "Group" else self.role,
             },
         )
 
 
 def Dashboard(children: tuple[UiNode, ...] = (), heading: TextSource | None = None) -> Box:  # noqa: N802
-    """Retired ``Dashboard`` — a ``Box`` with ``Auto`` layout + ``Dashboard`` role.
+    """Convenience constructor — a ``Box`` with ``Auto`` layout + ``Section`` role (D78)."""
+    return Box(children=children, layout=AutoLayout(), role="Section", heading=heading)
 
-    ``heading`` is the same optional Box slot :func:`Card` fills; a titled dashboard
-    is the ordinary shape and needed no new field, only a way to reach this one."""
-    return Box(children=children, layout=AutoLayout(), role="Dashboard", heading=heading)
+
+def Section(children: tuple[UiNode, ...] = (), heading: TextSource | None = None) -> Box:  # noqa: N802
+    """Orthogonal section landmark — a ``Box`` with ``Auto`` layout + ``Section`` role (D78)."""
+    return Box(children=children, layout=AutoLayout(), role="Section", heading=heading)
 
 
 def Stack(  # noqa: N802
@@ -1547,8 +1549,8 @@ class Tabs:
 
 
 def Card(children: tuple[UiNode, ...] = (), heading: TextSource | None = None) -> Box:  # noqa: N802
-    """Retired ``Card`` — a ``Box`` with ``Flex{Vertical,false}`` layout + ``Card`` role + heading."""
-    return Box(children=children, layout=FlexLayout(direction="Vertical", wrap=False), role="Card", heading=heading)
+    """Convenience constructor — a ``Box`` with ``Flex{Vertical,false}`` layout + ``Section`` role + heading."""
+    return Box(children=children, layout=FlexLayout(direction="Vertical", wrap=False), role="Section", heading=heading)
 
 
 @dataclass(frozen=True)
@@ -1921,6 +1923,25 @@ class Icon:
                 # (the Phase 460 discipline).
                 "size": None if self.size == "Medium" else self.size,
                 "tone": None if self.tone == "Default" else self.tone,
+            },
+        )
+
+
+@dataclass(frozen=True)
+class Divider:
+    """Phase 3159 — leaf separator rule (``<hr>`` or ``role="separator"``),
+    promoted out of ``BoxRole.Separator``. ``orientation`` omits at
+    ``"Horizontal"`` and ``label`` omits when ``None``."""
+
+    orientation: Orientation = "Horizontal"
+    label: TextSource | None = None
+
+    def to_wire(self) -> Obj:
+        return _obj(
+            "Divider",
+            {
+                "label": self.label,
+                "orientation": None if self.orientation == "Horizontal" else self.orientation,
             },
         )
 

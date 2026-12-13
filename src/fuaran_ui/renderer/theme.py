@@ -72,6 +72,7 @@ KIND_CLASS: dict[str, str] = {
     "Progress": "fuaran-kind-progress",
     "Skeleton": "fuaran-kind-skeleton",
     "Icon": "fuaran-kind-icon",
+    "Divider": "fuaran-kind-divider",
     # Input
     "Form": "fuaran-kind-form",
     "Filters": "fuaran-kind-filters",
@@ -109,30 +110,36 @@ def sanitise_class_fragment(raw: str) -> str:
     return _CLASS_FRAGMENT.sub(_class_fragment_dashes, raw)
 
 
-def _box_kind_class(kind: Obj) -> str:
-    """The `fuaran-kind-*` hook for a Box, derived from role + layout mode.
+_BOX_ROLE_TAG_AND_CLASS: dict[str, tuple[str, str]] = {
+    "Group": ("div", "fuaran-box-group"),
+    "Section": ("section", "fuaran-box-section"),
+    "Main": ("main", "fuaran-box-main"),
+    "Navigation": ("nav", "fuaran-box-navigation"),
+    "Aside": ("aside", "fuaran-box-aside"),
+    "Header": ("header", "fuaran-box-header"),
+    "Footer": ("footer", "fuaran-box-footer"),
+}
 
-    Mirrors F# `Theme.kindClass`: Dashboard→dashboard, Card→card,
-    Separator→divider, Group+Grid→grid-layout, Group+Masonry→masonry,
-    Group+(Flex|Auto)→stack.
-    """
-    role = kind.fields.get("role")
+
+def box_role_tag_and_class(role: object) -> tuple[str, str]:
+    """Semantic HTML tag and `.fuaran-box-*` class for a decoded BoxRole."""
+    return _BOX_ROLE_TAG_AND_CLASS.get(role if isinstance(role, str) else "Group", ("div", "fuaran-box-group"))
+
+
+def _box_kind_class(kind: Obj) -> str:
+    """The ``fuaran-kind-*`` hook for a Box, derived purely from its layout mode (D78)."""
     layout = kind.fields.get("layout")
     layout_mode = layout.tag if isinstance(layout, Obj) else None
-    if role == "Dashboard":
-        return "fuaran-kind-dashboard"
-    if role == "Card":
-        return "fuaran-kind-card"
-    if role == "Separator":
-        return "fuaran-kind-divider"
-    if role == "Group" and layout_mode == "Grid":
+    if layout_mode == "Grid":
         return "fuaran-kind-grid-layout"
-    if role == "Group" and layout_mode == "Masonry":
+    if layout_mode == "Masonry":
         # WIRE_FORMAT §3.6.7 — `Masonry` has no retired kind to inherit a hook
         # from, and deliberately does NOT share the grid's: the two modes fill
         # differently, so a host styling "the grid container" must not catch both.
         return "fuaran-kind-masonry"
-    # Group + (Flex | Auto), and any unexpected role, fall to stack.
+    if layout_mode == "Auto":
+        return "fuaran-kind-dashboard"
+    # Flex, and any unexpected layout, fall to stack.
     return "fuaran-kind-stack"
 
 

@@ -73,6 +73,8 @@ SortDirection = _g.SortDirection
 LinkProtection = _g.LinkProtection
 StyleRole = _g.StyleRole
 FontVoice = _g.FontVoice
+Appearance = _g.Appearance
+SurfaceRole = _g.SurfaceRole
 LiveRegion = _g.LiveRegionKind
 ImageVariant = _g.ImageVariant
 # fuaran#1077 — the three `Image` presentation slots (WIRE_FORMAT §3.6.2). Closed
@@ -1187,8 +1189,10 @@ class SemanticStyle:
     #: same thing; this one is a CORRECTNESS statement, because a value declared
     #: `ltr` inside right-to-left prose is reordered by the Unicode
     #: bidirectional algorithm unless the run is isolated, and the reader then
-    #: reads its digits back in the wrong order. `auto` is the identity.
+    #: bidi isolation (Phase 1472).
     direction: TextDirection = "auto"
+    appearance: Appearance = "Auto"
+    surface: SurfaceRole = "Auto"
 
     def is_default(self) -> bool:
         return (
@@ -1198,16 +1202,20 @@ class SemanticStyle:
             and (self.role is None or self.role == "None")
             and (self.voice is None or self.voice == "Default")
             and self.direction == "auto"
+            and self.appearance == "Auto"
+            and self.surface == "Auto"
         )
 
     def to_wire(self) -> Value:
-        # Phase 460 / Phase 147 — every field is omitted-when-default (WIRE_FORMAT §3.1 / §3.6).
+        # Phase 460 / Phase 147 / Phase 3158 — every field is omitted-when-default (WIRE_FORMAT §3.1 / §3.6).
         return _obj(
             None,
             {
+                "appearance": None if self.appearance == "Auto" else self.appearance,
                 "direction": None if self.direction == "auto" else self.direction,
                 "emphasis": None if self.emphasis == "Normal" else self.emphasis,
                 "role": None if self.role == "None" else self.role,
+                "surface": None if self.surface == "Auto" else self.surface,
                 "tone": None if self.tone == "Default" else self.tone,
                 "voice": None if self.voice == "Default" else self.voice,
                 "weight": None if self.weight == "Standard" else self.weight,

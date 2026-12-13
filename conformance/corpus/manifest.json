@@ -2054,6 +2054,15 @@
       "description": "Input/Button (Action.ReadFileBody base64)"
     },
     {
+      "id": "button-plain-compact-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/button-plain-compact-1.json",
+      "expectedFile": "nodes/button-plain-compact-1.json",
+      "description": "Input/Button (Phase 3158 Plain + Compact link-style action button)"
+    },
+    {
       "id": "button-print",
       "kind": "node-round-trip",
       "since": "0.70.0",
@@ -4142,6 +4151,15 @@
       "description": "Layout/Stepper (Phase 2328 — onSelect OMITTED)"
     },
     {
+      "id": "style-appearance-surface-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/style-appearance-surface-1.json",
+      "expectedFile": "nodes/style-appearance-surface-1.json",
+      "description": "Display/Markdown (Phase 3158 Appearance=Outline + Surface=Region)"
+    },
+    {
       "id": "style-direction-isolated-1",
       "kind": "node-round-trip",
       "since": "0.70.0",
@@ -4628,6 +4646,33 @@
       "description": "PatchStyle (Phase 2302 direction=auto)"
     },
     {
+      "id": "op-patchstyle (phase 3158 all eight members)",
+      "kind": "op-round-trip",
+      "since": "0.116.0",
+      "decoder": "op",
+      "inputFile": "ops/op-patchstyle (phase 3158 all eight members).json",
+      "expectedFile": "ops/op-patchstyle (phase 3158 all eight members).json",
+      "description": "PatchStyle (Phase 3158 all eight members)"
+    },
+    {
+      "id": "op-patchstyle (phase 3158 appearance + surface)",
+      "kind": "op-round-trip",
+      "since": "0.116.0",
+      "decoder": "op",
+      "inputFile": "ops/op-patchstyle (phase 3158 appearance + surface).json",
+      "expectedFile": "ops/op-patchstyle (phase 3158 appearance + surface).json",
+      "description": "PatchStyle (Phase 3158 appearance + surface)"
+    },
+    {
+      "id": "op-patchstyle (phase 3158 appearance=auto + surface=auto)",
+      "kind": "op-round-trip",
+      "since": "0.116.0",
+      "decoder": "op",
+      "inputFile": "ops/op-patchstyle (phase 3158 appearance=auto + surface=auto).json",
+      "expectedFile": "ops/op-patchstyle (phase 3158 appearance=auto + surface=auto).json",
+      "description": "PatchStyle (Phase 3158 appearance=Auto + surface=Auto)"
+    },
+    {
       "id": "op-removenode",
       "kind": "op-round-trip",
       "since": "0.3.0",
@@ -4815,6 +4860,15 @@
       "inputFile": "ops/op-updatestyle (phase 1472 direction=ltr, the only style member).json",
       "expectedFile": "ops/op-updatestyle (phase 1472 direction=ltr, the only style member).json",
       "description": "UpdateStyle (Phase 1472 Direction=Ltr, the only style member)"
+    },
+    {
+      "id": "op-updatestyle (phase 3158 appearance + surface)",
+      "kind": "op-round-trip",
+      "since": "0.116.0",
+      "decoder": "op",
+      "inputFile": "ops/op-updatestyle (phase 3158 appearance + surface).json",
+      "expectedFile": "ops/op-updatestyle (phase 3158 appearance + surface).json",
+      "description": "UpdateStyle (Phase 3158 appearance + surface)"
     },
     {
       "id": "op-updatetooltip",
@@ -7328,6 +7382,26 @@
       "description": "MoveNode carries the retired 'newPosition' — the migration window is closed (Phase 687)"
     },
     {
+      "id": "reject-op-patchstyle-appearance-nonstring",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "op",
+      "inputFile": "reject/reject-op-patchstyle-appearance-nonstring.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.style.appearance",
+      "description": "PatchStyle style.appearance not a JSON string (Phase 3158)"
+    },
+    {
+      "id": "reject-op-patchstyle-appearance-unknown",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "op",
+      "inputFile": "reject/reject-op-patchstyle-appearance-unknown.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.style.appearance",
+      "description": "PatchStyle style.appearance outside the closed set (Phase 3158)"
+    },
+    {
       "id": "reject-op-patchstyle-direction-nonstring",
       "kind": "reject",
       "since": "0.95.0",
@@ -7356,6 +7430,16 @@
       "expectedErrorCode": "MISSING_FIELD",
       "expectedPath": "$.style",
       "description": "PatchStyle missing style (Phase 2291)"
+    },
+    {
+      "id": "reject-op-patchstyle-surface-unknown",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "op",
+      "inputFile": "reject/reject-op-patchstyle-surface-unknown.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.style.surface",
+      "description": "PatchStyle style.surface outside the closed set (Phase 3158)"
     },
     {
       "id": "reject-op-patchstyle-tone-unknown",
@@ -7528,6 +7612,16 @@
       "description": "a State binding carrying `defaultValue` and no `key` — §5's absent-default posture makes the default optional and the key required, and a host that read the optionality the other way about would decode a reader of the empty key rather than refuse. Accept twin: the `state-absent-default` node fixture (Phase 1656)"
     },
     {
+      "id": "reject-style-appearance-unknown",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-style-appearance-unknown.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.style.appearance",
+      "description": "style.appearance outside the closed set Auto | Plain | Subtle | Outline | Solid (Phase 3158)"
+    },
+    {
       "id": "reject-style-direction-nonstring",
       "kind": "reject",
       "since": "0.70.0",
@@ -7546,6 +7640,16 @@
       "expectedErrorCode": "UNKNOWN_DU_CASE",
       "expectedPath": "$.style.direction",
       "description": "style.direction outside the closed set — the message names auto | ltr | rtl, and the near miss is the upper-case spelling (Phase 1472)"
+    },
+    {
+      "id": "reject-style-surface-nonstring",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-style-surface-nonstring.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.style.surface",
+      "description": "style.surface not a JSON string (Phase 3158)"
     },
     {
       "id": "reject-switch-autoadvance-fractional",

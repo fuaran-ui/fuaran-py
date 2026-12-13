@@ -431,6 +431,8 @@ BADGE_VARIANT = _g.ENUM_SETS["BadgeVariant"]
 HEADING_VARIANT = _g.ENUM_SETS["HeadingVariant"]
 STYLE_ROLE = _g.ENUM_SETS["StyleRole"]
 FONT_VOICE = _g.ENUM_SETS["FontVoice"]
+APPEARANCE = _g.ENUM_SETS["Appearance"]
+SURFACE_ROLE = _g.ENUM_SETS["SurfaceRole"]
 LIVE_REGION = _g.ENUM_SETS["LiveRegionKind"]
 IMAGE_VARIANT = _g.ENUM_SETS["ImageVariant"]
 # fuaran#1077 — the three `Image` presentation slots (WIRE_FORMAT §3.6.2). All
@@ -4990,9 +4992,11 @@ KIND_SCHEMAS["Filters"] = _kind_schema("Filters", {"items": _decode_filter_items
 
 # The identity token of each SemanticStyle member (§3.6's omitted-when-default rule).
 _STYLE_DEFAULTS: dict[str, str] = {
+    "appearance": "Auto",
     "direction": "auto",
     "emphasis": "Normal",
     "role": "None",
+    "surface": "Auto",
     "tone": "Default",
     "voice": "Default",
     "weight": "Standard",
@@ -5005,7 +5009,8 @@ def _decode_style_members(obj: dict, path: str) -> dict[str, Value]:
     The one set of per-field token decoders, shared by the whole-record
     ``SemanticStyle`` (:func:`_decode_style`, which then drops the defaults) and the
     Phase 2291 ``StyleDelta`` (:func:`_decode_style_delta`, which keeps them).
-    tone/weight/emphasis accept the §3.6 lenient-ingest aliases; role/voice do not.
+    tone/weight/emphasis accept the §3.6 lenient-ingest aliases; role/voice/
+    appearance/surface do not.
     """
     fields: dict[str, Value] = {}
     if "emphasis" in obj:
@@ -5019,21 +5024,26 @@ def _decode_style_members(obj: dict, path: str) -> dict[str, Value]:
     if "voice" in obj:
         fields["voice"] = _enum(obj["voice"], f"{path}.voice", FONT_VOICE, "voice")
     # fuaran#1472 — the DECLARED base direction, and the only member of this
-    # record that is not presentational. `emphasis`, `role`, `tone`, `voice` and
-    # `weight` are statements a host may ignore and still render a document that
-    # says the same thing; this one is a CORRECTNESS statement, so a host that
-    # drops it renders a document that says something else.
+    # record that is not presentational. `appearance`, `emphasis`, `role`,
+    # `surface`, `tone`, `voice` and `weight` are statements a host may ignore
+    # and still render a document that says the same thing; this one is a
+    # CORRECTNESS statement, so a host that drops it renders a document that
+    # says something else.
     if "direction" in obj:
         fields["direction"] = _enum(obj["direction"], f"{path}.direction", TEXT_DIRECTION, "direction")
+    if "appearance" in obj:
+        fields["appearance"] = _enum(obj["appearance"], f"{path}.appearance", APPEARANCE, "appearance")
+    if "surface" in obj:
+        fields["surface"] = _enum(obj["surface"], f"{path}.surface", SURFACE_ROLE, "surface")
     return fields
 
 
 def _decode_style(value: object, path: str) -> Obj:
-    # Phase 460 / Phase 147 — every SemanticStyle field is omitted-when-default on
+    # Phase 460 / Phase 147 / Phase 3158 — every SemanticStyle field is omitted-when-default on
     # the wire (`Emphasis.Normal` / `ToneVariant.Default` / `StyleWeight.Standard`
-    # / `StyleRole.None` / `FontVoice.Default` / `auto`); the decoder restores each
-    # default on absence and drops explicit-default values, so an all-default style
-    # decodes to an EMPTY object (which the caller omits entirely).
+    # / `StyleRole.None` / `FontVoice.Default` / `auto` / `Auto` / `Auto`); the decoder
+    # restores each default on absence and drops explicit-default values, so an all-default
+    # style decodes to an EMPTY object (which the caller omits entirely).
     obj = _expect_object(value, path)
     members = _decode_style_members(obj, path)
     fields = {k: v for k, v in members.items() if v != _STYLE_DEFAULTS[k]}
@@ -5043,7 +5053,7 @@ def _decode_style(value: object, path: str) -> Obj:
 def _decode_style_delta(value: object, path: str) -> Obj:
     """Phase 2291 — the ``PatchStyle`` payload, a ``StyleDelta``.
 
-    The same six members and token sets as ``SemanticStyle``, each OPTIONAL, and an
+    The same eight members and token sets as ``SemanticStyle``, each OPTIONAL, and an
     absent member means *leave this field as it is*: a present member SETS the
     field, a default token included, so nothing is dropped here. A delta naming no
     field is not an edit and is refused, ``WRONG_TYPE`` at the delta itself.

@@ -4,6 +4,36 @@
   "enums": [
     {
       "annotations": {
+        "doc": "The visual surface treatment of a node, rendered as a `fuaran-appearance-*` class when non-default."
+      },
+      "caseAnnotations": {
+        "Auto": {
+          "doc": "Default treatment chosen by the host design rules for this kind; omitted on the wire."
+        },
+        "Outline": {
+          "doc": "Transparent or neutral fill with a visible perimeter border."
+        },
+        "Plain": {
+          "doc": "Text-only, transparent background and borderless treatment (with Compact on Button, an inline link-style button)."
+        },
+        "Solid": {
+          "doc": "High-emphasis filled ground with contrasting foreground ink."
+        },
+        "Subtle": {
+          "doc": "Soft tinted fill without hard contrast border."
+        }
+      },
+      "cases": [
+        "Auto",
+        "Plain",
+        "Subtle",
+        "Outline",
+        "Solid"
+      ],
+      "name": "Appearance"
+    },
+    {
+      "annotations": {
         "doc": "The visual tone of a `Badge`, from neutral through brand to the status colours."
       },
       "caseAnnotations": {
@@ -982,6 +1012,40 @@
         "Spacious"
       ],
       "name": "StyleWeight"
+    },
+    {
+      "annotations": {
+        "doc": "The hierarchical ground context a node establishes for itself and descendants, rendered as a `fuaran-surface-*` class when non-default."
+      },
+      "caseAnnotations": {
+        "Auto": {
+          "doc": "Inherit ambient surface ground; omitted on the wire."
+        },
+        "Canvas": {
+          "doc": "Primary top-level document or page canvas ground."
+        },
+        "Chrome": {
+          "doc": "Persistent navigation, chrome, or toolbar ground."
+        },
+        "Overlay": {
+          "doc": "Elevated floating dialog or popover ground."
+        },
+        "Region": {
+          "doc": "Bounded content region or card ground."
+        },
+        "Sunken": {
+          "doc": "Recessed well or inset panel ground."
+        }
+      },
+      "cases": [
+        "Auto",
+        "Canvas",
+        "Region",
+        "Sunken",
+        "Chrome",
+        "Overlay"
+      ],
+      "name": "SurfaceRole"
     },
     {
       "annotations": {
@@ -7640,6 +7704,23 @@
       "fields": [
         {
           "annotations": {
+            "doc": "The node's visual appearance treatment. Defaults to `Auto`."
+          },
+          "name": "appearance",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "enum",
+              "case": "Auto"
+            }
+          },
+          "type": {
+            "$type": "enum",
+            "name": "Appearance"
+          }
+        },
+        {
+          "annotations": {
             "doc": "The text direction of the node's value; a declared direction isolates the run from surrounding bidirectional text. Defaults to `auto`."
           },
           "name": "direction",
@@ -7687,6 +7768,23 @@
           "type": {
             "$type": "enum",
             "name": "StyleRole"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The node's hierarchical surface role. Defaults to `Auto`."
+          },
+          "name": "surface",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "enum",
+              "case": "Auto"
+            }
+          },
+          "type": {
+            "$type": "enum",
+            "name": "SurfaceRole"
           }
         },
         {
@@ -7928,6 +8026,19 @@
       "fields": [
         {
           "annotations": {
+            "doc": "The new appearance. Omitted leaves it unchanged."
+          },
+          "name": "appearance",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "enum",
+            "name": "Appearance"
+          }
+        },
+        {
+          "annotations": {
             "doc": "The new text direction. Omitted leaves it unchanged."
           },
           "name": "direction",
@@ -7963,6 +8074,19 @@
           "type": {
             "$type": "enum",
             "name": "StyleRole"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The new surface role. Omitted leaves it unchanged."
+          },
+          "name": "surface",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "enum",
+            "name": "SurfaceRole"
           }
         },
         {

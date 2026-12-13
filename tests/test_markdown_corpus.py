@@ -181,3 +181,61 @@ def test_pure_to_html_is_the_permissive_case(fixture: dict) -> None:
     by default in the act of the renderer gaining one.
     """
     assert markdown.to_html(fixture["source"]) == fixture["html"], fixture["id"]
+
+
+@corpus_required
+def test_markdown_adversarial_limits_corpus() -> None:
+    """WIRE_FORMAT §21.9: shared adversarial markdown fixtures stay O(N) and within MaxMarkdownDepth = 32."""
+    import time
+
+    from fuaran_ui.limits import MAX_MARKDOWN_DEPTH
+
+    assert MAX_MARKDOWN_DEPTH == 32
+    path = CORPUS_ROOT / "limits" / "markdown-adversarial.json"
+    if not path.is_file():
+        pytest.skip("limits/markdown-adversarial.json absent")
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    for case in doc["cases"]:
+        t0 = time.perf_counter()
+        html = markdown.to_html(case["source"])
+        elapsed = time.perf_counter() - t0
+        assert elapsed < 2.0, f"{case['id']} took {elapsed:.2f}s"
+        inv = {**case, **case.get("invariant", {})}
+        if "maxBlockquoteDepth" in inv:
+            depth = 0
+            max_d = 0
+            idx = 0
+            while idx < len(html):
+                if html.startswith("<blockquote>", idx):
+                    depth += 1
+                    max_d = max(max_d, depth)
+                    idx += 12
+                elif html.startswith("</blockquote>", idx):
+                    depth = max(0, depth - 1)
+                    idx += 13
+                else:
+                    idx += 1
+            assert max_d <= inv["maxBlockquoteDepth"], case["id"]
+        if "maxListDepth" in inv:
+            depth = 0
+            max_d = 0
+            idx = 0
+            while idx < len(html):
+                if html.startswith("<ul>", idx) or html.startswith("<ol", idx):
+                    depth += 1
+                    max_d = max(max_d, depth)
+                    idx += 3
+                elif html.startswith("</ul>", idx) or html.startswith("</ol>", idx):
+                    depth = max(0, depth - 1)
+                    idx += 5
+                else:
+                    idx += 1
+            assert max_d <= inv["maxListDepth"], case["id"]
+        if "maxLinkCount" in inv:
+            assert html.count("<a ") <= inv["maxLinkCount"], case["id"]
+        mc = inv.get("mustContain", ())
+        for needle in [mc] if isinstance(mc, str) else mc:
+            assert needle in html, f"{case['id']}: missing {needle!r}"
+        mnc = inv.get("mustNotContain", ())
+        for needle in [mnc] if isinstance(mnc, str) else mnc:
+            assert needle not in html, f"{case['id']}: forbidden {needle!r}"

@@ -240,6 +240,7 @@ _DIRS = (
     "row-encode",
     "validate",
     "custom-placeholder",
+    "limits",
 )
 
 _SHA_RE = re.compile(r"^[0-9a-f]{40}$")

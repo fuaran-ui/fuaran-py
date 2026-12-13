@@ -58,7 +58,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final, Literal
 
-from ..limits import MAX_NODE_DEPTH
+from ..limits import MAX_NODE_DEPTH, MAX_NODES
 from ..model import Arr, Node, Obj, Value
 from .bindings import (
     BindingSourcesLike,
@@ -392,6 +392,8 @@ class _MarkdownRenderer:
         # projection's sources and policy so a chart lowered here is the chart the page
         # shows; nothing else on it is called.
         self._html = Renderer(sources, fragments, options.egress_policy)
+        self._expanding: set[str] = set()
+        self._expanded_nodes: int = 0
 
     # ── text helpers ────────────────────────────────────────────────────────
 
@@ -437,6 +439,10 @@ class _MarkdownRenderer:
         """
         if depth > MAX_NODE_DEPTH:
             return [f"*[subtree omitted: nesting exceeds the wire limit MaxDepth = {MAX_NODE_DEPTH}]*"]
+        if self._expanding:
+            self._expanded_nodes += 1
+            if self._expanded_nodes > MAX_NODES:
+                return [f"*[subtree omitted: expanded fragment budget exceeded (MaxNodes = {MAX_NODES})]*"]
         # fuaran#1535 — conditional presence, honoured here for the reason this
         # projection exists at all: a document that omits a node on the page and
         # prints it here is not a projection of the page.
@@ -512,9 +518,17 @@ class _MarkdownRenderer:
     def _fragment_ref(self, node: Node, fields: dict[str, Value], depth: int, level: int) -> list[str]:
         name = fields.get("name")
         if isinstance(name, str):
+            if name in self._expanding:
+                return [f"*[fuaran:fragment cycle '{escape_inline(name)}']*"]
+            if self._expanded_nodes >= MAX_NODES:
+                return [f"*[subtree omitted: expanded fragment budget exceeded (MaxNodes = {MAX_NODES})]*"]
             body = self.fragments.get(name)
             if body is not None:
-                return self.render(body, depth + 1, level)
+                self._expanding.add(name)
+                try:
+                    return self.render(body, depth + 1, level)
+                finally:
+                    self._expanding.discard(name)
             return [f"*[fuaran:fragment unresolved '{escape_inline(name)}']*"]
         return []
 

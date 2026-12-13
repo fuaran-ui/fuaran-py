@@ -50,7 +50,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final, Literal
 
-from ..limits import MAX_NODE_DEPTH
+from ..limits import MAX_NODE_DEPTH, MAX_NODES
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import KIND_HELD, children
 from . import markdown as _markdown
@@ -365,6 +365,8 @@ class _Projector:
         self.policy = policy
         self.said: list[Utterance] = []
         self.omitted: list[SpeechOmission] = []
+        self.expanding: set[str] = set()
+        self.expanded_nodes: int = 0
 
     # ── resolution helpers ──────────────────────────────────────────────────
 
@@ -429,6 +431,11 @@ class _Projector:
         if depth > MAX_NODE_DEPTH:
             self.omit_subtree(OmissionReason.DEPTH_EXCEEDED, node.id, node)
             return False
+        if self.expanding:
+            self.expanded_nodes += 1
+            if self.expanded_nodes > MAX_NODES:
+                self.omit_one(OmissionReason.DEPTH_EXCEEDED, node)
+                return False
         if not is_node_visible(node.extras.get("visible"), self.sources):
             self.omit_subtree(OmissionReason.NOT_VISIBLE, node.id, node)
             return False
@@ -552,9 +559,19 @@ class _NodeWalk:
 
     def fragment_ref(self, f: dict[str, Value]) -> bool:
         name = f.get("name")
+        if isinstance(name, str) and name in self.p.expanding:
+            self.p.omit_one(OmissionReason.UNRESOLVED_FRAGMENT, self.node, name)
+            return False
+        if self.p.expanded_nodes >= MAX_NODES:
+            self.p.omit_one(OmissionReason.DEPTH_EXCEEDED, self.node)
+            return False
         body = self.p.fragments.get(name) if isinstance(name, str) else None
-        if body is not None:
-            return self.container(_derived([]), [body])
+        if body is not None and isinstance(name, str):
+            self.p.expanding.add(name)
+            try:
+                return self.container(_derived([]), [body])
+            finally:
+                self.p.expanding.discard(name)
         if self.speak != "":
             return self.p.say(self.node.id, UtteranceSource.SPEAK, (self.speak, False, Pause.SHORT))
         self.p.omit_one(OmissionReason.UNRESOLVED_FRAGMENT, self.node, name if isinstance(name, str) else "")

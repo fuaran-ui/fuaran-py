@@ -394,6 +394,7 @@ CORPUS_FAMILIES: Mapping[str, str | Mapping[str, str]] = {
     # tests/test_kept_member_corpus.py — every section; the vectors under a policy narrower than admit-all are
     # answered by a named assertion, because this host offers no §23 policy (decode-policy, above).
     "kept-member": "covered",
+    "limits": "covered",  # tests/test_limits.py + tests/test_markdown_corpus.py + tests/test_theme_manifest_limits.py
     "operability": {
         "pending": (
             "the codec round-trips and refuses the affordance member (WIRE_FORMAT 31.1, 31.2) and its suite runs the "

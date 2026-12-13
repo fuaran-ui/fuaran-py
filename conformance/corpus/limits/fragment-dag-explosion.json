@@ -1,0 +1,456 @@
+{
+  "id": "dag-over-root",
+  "kind": {
+    "$type": "Box",
+    "layout": {
+      "$type": "Auto"
+    },
+    "role": "Group",
+    "children": [
+      {
+        "id": "dag-over-decl-0",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f0",
+          "body": {
+            "id": "dag-over-box-0",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-over-ref-0-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f1"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-0-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f1"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-0-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f1"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-0-3",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f1"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-over-decl-1",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f1",
+          "body": {
+            "id": "dag-over-box-1",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-over-ref-1-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f2"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-1-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f2"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-1-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f2"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-1-3",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f2"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-over-decl-2",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f2",
+          "body": {
+            "id": "dag-over-box-2",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-over-ref-2-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f3"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-2-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f3"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-2-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f3"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-2-3",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f3"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-over-decl-3",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f3",
+          "body": {
+            "id": "dag-over-box-3",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-over-ref-3-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f4"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-3-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f4"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-3-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f4"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-3-3",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f4"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-over-decl-4",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f4",
+          "body": {
+            "id": "dag-over-box-4",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-over-ref-4-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f5"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-4-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f5"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-4-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f5"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-4-3",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f5"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-over-decl-5",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f5",
+          "body": {
+            "id": "dag-over-box-5",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-over-ref-5-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f6"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-5-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f6"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-5-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f6"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-5-3",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f6"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-over-decl-6",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f6",
+          "body": {
+            "id": "dag-over-box-6",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-over-ref-6-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f7"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-6-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f7"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-6-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f7"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-6-3",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f7"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-over-decl-7",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f7",
+          "body": {
+            "id": "dag-over-box-7",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-over-ref-7-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f8"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-7-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f8"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-7-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f8"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-7-3",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f8"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-over-decl-8",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f8",
+          "body": {
+            "id": "dag-over-box-8",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-over-ref-8-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f9"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-8-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f9"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-8-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f9"
+                  }
+                },
+                {
+                  "id": "dag-over-ref-8-3",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f9"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-over-decl-9",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f9",
+          "body": {
+            "id": "dag-over-leaf",
+            "kind": {
+              "$type": "Text",
+              "text": "leaf"
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-over-entry",
+        "kind": {
+          "$type": "FragmentRef",
+          "name": "f0"
+        }
+      }
+    ]
+  }
+}

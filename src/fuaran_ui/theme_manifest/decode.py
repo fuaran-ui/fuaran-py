@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..limits import MAX_JSON_DEPTH
 from ..shapeguard import check_shape, load_bounded
 from .manifest import (
     ANONYMOUS_META,
@@ -60,7 +61,12 @@ def _as_num(v: Any) -> float | None:
 # ── DTCG token-tree walk ──────────────────────────────────────────────────────
 
 
-def _walk_tokens(prefix: str, node: Any) -> list[ManifestToken]:
+def _walk_tokens(prefix: str, node: Any, depth: int = 1) -> list[ManifestToken]:
+    if depth > MAX_JSON_DEPTH:
+        raise ValueError(
+            f"LIMIT_EXCEEDED at {prefix or '$'}: "
+            f"DTCG token tree depth {depth} exceeds MAX_JSON_DEPTH = {MAX_JSON_DEPTH}"
+        )
     obj = _as_obj(node)
     if obj is None:
         return []
@@ -83,7 +89,7 @@ def _walk_tokens(prefix: str, node: Any) -> list[ManifestToken]:
     for k, child in obj.items():
         if k.startswith("$"):
             continue
-        out.extend(_walk_tokens(k if prefix == "" else f"{prefix}.{k}", child))
+        out.extend(_walk_tokens(k if prefix == "" else f"{prefix}.{k}", child, depth + 1))
     return out
 
 

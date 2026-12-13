@@ -1,0 +1,47 @@
+{
+  "id": "skel-over",
+  "kind": {
+    "$type": "Box",
+    "layout": {
+      "$type": "Auto"
+    },
+    "role": "Group",
+    "children": [
+      {
+        "id": "s0",
+        "kind": {
+          "$type": "Skeleton",
+          "rows": 5000
+        }
+      },
+      {
+        "id": "s1",
+        "kind": {
+          "$type": "Skeleton",
+          "rows": 5000
+        }
+      },
+      {
+        "id": "s2",
+        "kind": {
+          "$type": "Skeleton",
+          "rows": 5000
+        }
+      },
+      {
+        "id": "s3",
+        "kind": {
+          "$type": "Skeleton",
+          "rows": 5000
+        }
+      },
+      {
+        "id": "s4",
+        "kind": {
+          "$type": "Skeleton",
+          "rows": 5000
+        }
+      }
+    ]
+  }
+}

@@ -81,3 +81,16 @@ def test_the_document_is_bounded_at_33554432_utf8_bytes() -> None:
 
 def test_malformed_text_is_refused_as_malformed_never_as_a_breach() -> None:
     assert _refusal('{"tokens":{').startswith("INVALID_JSON")
+
+
+def test_shared_limits_theme_manifest_fixtures() -> None:
+    from _corpus import CORPUS_ROOT
+
+    limits_dir = CORPUS_ROOT / "limits"
+    if not (limits_dir / "manifest.json").is_file():
+        pytest.skip("limits/ sub-corpus absent")
+    at_max = decode((limits_dir / "theme-manifest-at-max-depth.json").read_text(encoding="utf-8"))
+    assert len(at_max.tokens) >= 1
+    over = _refusal((limits_dir / "theme-manifest-over-max-depth.json").read_text(encoding="utf-8"))
+    assert over.startswith("LIMIT_EXCEEDED")
+    assert "256" in over

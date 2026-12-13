@@ -1,0 +1,26 @@
+{
+  "id": "skel-ok",
+  "kind": {
+    "$type": "Box",
+    "layout": {
+      "$type": "Auto"
+    },
+    "role": "Group",
+    "children": [
+      {
+        "id": "s0",
+        "kind": {
+          "$type": "Skeleton",
+          "rows": 5000
+        }
+      },
+      {
+        "id": "s1",
+        "kind": {
+          "$type": "Skeleton",
+          "rows": 5000
+        }
+      }
+    ]
+  }
+}

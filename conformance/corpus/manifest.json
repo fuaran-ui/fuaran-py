@@ -3494,6 +3494,15 @@
       "description": "Display/Image (Phase 1080 — three-candidate srcSet, authored descending)"
     },
     {
+      "id": "limit-binding-depth-at-max",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/limit-binding-depth-at-max.json",
+      "expectedFile": "nodes/limit-binding-depth-at-max.json",
+      "description": "§21.5 the binding-nesting axis — a Binding.Local chain at EXACTLY the limit (24 levels). Rule 1: every conformant host MUST decode and resolve this. Its past-the-bound twin is `reject-limit-binding-depth`"
+    },
+    {
       "id": "limit-expr-nodes-pipeline-at-max",
       "kind": "node-round-trip",
       "since": "0.81.0",
@@ -3528,6 +3537,15 @@
       "inputFile": "nodes/limit-node-depth-at-max-switch-case.json",
       "expectedFile": "nodes/limit-node-depth-at-max-switch-case.json",
       "description": "§21 max node depth through a Switch case — a tree at EXACTLY the limit (24 levels) whose deep path is the only case's child. Rule 1: every conformant host MUST decode this. Its past-the-bound twin is `reject-limit-node-depth-switch-case`"
+    },
+    {
+      "id": "limit-shape-group-depth-at-max",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/limit-shape-group-depth-at-max.json",
+      "expectedFile": "nodes/limit-shape-group-depth-at-max.json",
+      "description": "§21.5 the shape-group axis — a Drawing nesting Shape.Group at EXACTLY the limit (24 levels). Rule 1: every conformant host MUST decode and SVG-render this. Its past-the-bound twin is `reject-limit-shape-group-depth`"
     },
     {
       "id": "limit-skeleton-rows-at-max",
@@ -6486,6 +6504,16 @@
       "description": "§20.2 row 2 — content after the root value. §1 makes a wire artefact a single JSON document; two hosts refused this and three accepted it, which is a framing ambiguity rather than a tolerance. Twin: the `markdown-1` node fixture (drop everything after the root object)"
     },
     {
+      "id": "reject-limit-binding-depth",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-limit-binding-depth.json",
+      "expectedErrorCode": "LIMIT_EXCEEDED",
+      "expectedPath": "$.kind.fields[0].kind.value.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom.initialFrom",
+      "description": "§21.5 / §21.12 the binding-nesting axis — 25 nested Binding.Local levels (MaxDepth = 24); its at-the-bound twin is `limit-binding-depth-at-max`"
+    },
+    {
       "id": "reject-limit-expr-nodes-derive",
       "kind": "reject",
       "since": "0.81.0",
@@ -6574,6 +6602,16 @@
       "expectedErrorCode": "LIMIT_EXCEEDED",
       "expectedPath": "$",
       "description": "§21.5 the op axis — 25 nested TreeOp.Batch. Counted separately from the node axis; the syntactic bound only LOOKS like cover for it"
+    },
+    {
+      "id": "reject-limit-shape-group-depth",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-limit-shape-group-depth.json",
+      "expectedErrorCode": "LIMIT_EXCEEDED",
+      "expectedPath": "$.kind.shapes[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0].children[0]",
+      "description": "§21.5 / §21.12 the shape-group axis — 25 nested Shape.Group levels inside ONE Drawing node (MaxDepth = 24); its at-the-bound twin is `limit-shape-group-depth-at-max`"
     },
     {
       "id": "reject-limit-skeleton-rows",

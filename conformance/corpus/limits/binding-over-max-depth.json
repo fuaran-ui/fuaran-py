@@ -1,0 +1,205 @@
+{
+  "id": "b",
+  "kind": {
+    "$type": "Markdown",
+    "text": {
+      "$type": "Bound",
+      "binding": {
+        "$type": "Local",
+        "flushOn": {
+          "$type": "OnBlur"
+        },
+        "format": "<closure>",
+        "initialFrom": {
+          "$type": "Local",
+          "flushOn": {
+            "$type": "OnBlur"
+          },
+          "format": "<closure>",
+          "initialFrom": {
+            "$type": "Local",
+            "flushOn": {
+              "$type": "OnBlur"
+            },
+            "format": "<closure>",
+            "initialFrom": {
+              "$type": "Local",
+              "flushOn": {
+                "$type": "OnBlur"
+              },
+              "format": "<closure>",
+              "initialFrom": {
+                "$type": "Local",
+                "flushOn": {
+                  "$type": "OnBlur"
+                },
+                "format": "<closure>",
+                "initialFrom": {
+                  "$type": "Local",
+                  "flushOn": {
+                    "$type": "OnBlur"
+                  },
+                  "format": "<closure>",
+                  "initialFrom": {
+                    "$type": "Local",
+                    "flushOn": {
+                      "$type": "OnBlur"
+                    },
+                    "format": "<closure>",
+                    "initialFrom": {
+                      "$type": "Local",
+                      "flushOn": {
+                        "$type": "OnBlur"
+                      },
+                      "format": "<closure>",
+                      "initialFrom": {
+                        "$type": "Local",
+                        "flushOn": {
+                          "$type": "OnBlur"
+                        },
+                        "format": "<closure>",
+                        "initialFrom": {
+                          "$type": "Local",
+                          "flushOn": {
+                            "$type": "OnBlur"
+                          },
+                          "format": "<closure>",
+                          "initialFrom": {
+                            "$type": "Local",
+                            "flushOn": {
+                              "$type": "OnBlur"
+                            },
+                            "format": "<closure>",
+                            "initialFrom": {
+                              "$type": "Local",
+                              "flushOn": {
+                                "$type": "OnBlur"
+                              },
+                              "format": "<closure>",
+                              "initialFrom": {
+                                "$type": "Local",
+                                "flushOn": {
+                                  "$type": "OnBlur"
+                                },
+                                "format": "<closure>",
+                                "initialFrom": {
+                                  "$type": "Local",
+                                  "flushOn": {
+                                    "$type": "OnBlur"
+                                  },
+                                  "format": "<closure>",
+                                  "initialFrom": {
+                                    "$type": "Local",
+                                    "flushOn": {
+                                      "$type": "OnBlur"
+                                    },
+                                    "format": "<closure>",
+                                    "initialFrom": {
+                                      "$type": "Local",
+                                      "flushOn": {
+                                        "$type": "OnBlur"
+                                      },
+                                      "format": "<closure>",
+                                      "initialFrom": {
+                                        "$type": "Local",
+                                        "flushOn": {
+                                          "$type": "OnBlur"
+                                        },
+                                        "format": "<closure>",
+                                        "initialFrom": {
+                                          "$type": "Local",
+                                          "flushOn": {
+                                            "$type": "OnBlur"
+                                          },
+                                          "format": "<closure>",
+                                          "initialFrom": {
+                                            "$type": "Local",
+                                            "flushOn": {
+                                              "$type": "OnBlur"
+                                            },
+                                            "format": "<closure>",
+                                            "initialFrom": {
+                                              "$type": "Local",
+                                              "flushOn": {
+                                                "$type": "OnBlur"
+                                              },
+                                              "format": "<closure>",
+                                              "initialFrom": {
+                                                "$type": "Local",
+                                                "flushOn": {
+                                                  "$type": "OnBlur"
+                                                },
+                                                "format": "<closure>",
+                                                "initialFrom": {
+                                                  "$type": "Local",
+                                                  "flushOn": {
+                                                    "$type": "OnBlur"
+                                                  },
+                                                  "format": "<closure>",
+                                                  "initialFrom": {
+                                                    "$type": "Local",
+                                                    "flushOn": {
+                                                      "$type": "OnBlur"
+                                                    },
+                                                    "format": "<closure>",
+                                                    "initialFrom": {
+                                                      "$type": "Local",
+                                                      "flushOn": {
+                                                        "$type": "OnBlur"
+                                                      },
+                                                      "format": "<closure>",
+                                                      "initialFrom": {
+                                                        "$type": "Static",
+                                                        "value": "ok"
+                                                      },
+                                                      "parse": "<closure>"
+                                                    },
+                                                    "parse": "<closure>"
+                                                  },
+                                                  "parse": "<closure>"
+                                                },
+                                                "parse": "<closure>"
+                                              },
+                                              "parse": "<closure>"
+                                            },
+                                            "parse": "<closure>"
+                                          },
+                                          "parse": "<closure>"
+                                        },
+                                        "parse": "<closure>"
+                                      },
+                                      "parse": "<closure>"
+                                    },
+                                    "parse": "<closure>"
+                                  },
+                                  "parse": "<closure>"
+                                },
+                                "parse": "<closure>"
+                              },
+                              "parse": "<closure>"
+                            },
+                            "parse": "<closure>"
+                          },
+                          "parse": "<closure>"
+                        },
+                        "parse": "<closure>"
+                      },
+                      "parse": "<closure>"
+                    },
+                    "parse": "<closure>"
+                  },
+                  "parse": "<closure>"
+                },
+                "parse": "<closure>"
+              },
+              "parse": "<closure>"
+            },
+            "parse": "<closure>"
+          },
+          "parse": "<closure>"
+        },
+        "parse": "<closure>"
+      }
+    }
+  }
+}

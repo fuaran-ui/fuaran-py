@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "550b6a650392ba6517e09a5764e85d933b56c5c8624509c8682b9efe851910a6"
+IDL_SHA256 = "fb79beda4146656ed42378b654f9e7d1d2635cb9f01be4a3bb619b0b29f93e51"
 IDL_VERSION = 1
 
 
@@ -90,6 +90,7 @@ T_list_record_ColumnErased = T("list", of=T_record_ColumnErased)
 T_record_DefaultSort = T("record", "DefaultSort")
 T_union_Binding_int = T("union", "Binding", args=(T_int,))
 T_record_StaticRows = T("record", "StaticRows")
+T_enum_Orientation = T("enum", "Orientation")
 T_record_DrawingHandle = T("record", "DrawingHandle")
 T_list_record_DrawingHandle = T("list", of=T_record_DrawingHandle)
 T_record_DrawingManipulation = T("record", "DrawingManipulation")
@@ -150,7 +151,6 @@ T_list_float = T("list", of=T_float)
 T_union_Binding_list_float = T("union", "Binding", args=(T_list_float,))
 T_record_SwitchCase = T("record", "SwitchCase")
 T_list_record_SwitchCase = T("list", of=T_record_SwitchCase)
-T_enum_Orientation = T("enum", "Orientation")
 T_record_TabHeader = T("record", "TabHeader")
 T_list_record_TabHeader = T("list", of=T_record_TabHeader)
 T_record_TreeItem = T("record", "TreeItem")
@@ -237,7 +237,7 @@ T_record_StyleDelta = T("record", "StyleDelta")
 
 Appearance = Literal["Auto", "Plain", "Subtle", "Outline", "Solid"]
 BadgeVariant = Literal["Neutral", "Brand", "Success", "Warning", "Critical", "Info"]
-BoxRole = Literal["Dashboard", "Card", "Group", "Separator"]
+BoxRole = Literal["Group", "Section", "Main", "Navigation", "Aside", "Header", "Footer"]
 ButtonVariant = Literal["Primary", "Secondary", "Tertiary", "Destructive"]
 CaptureSource = Literal["Camera", "Microphone"]
 ChannelDirection = Literal["OutOnly", "TwoWay"]
@@ -301,7 +301,7 @@ TrendPolarity = Literal["HigherIsBetter", "LowerIsBetter"]
 ENUM_CASES: dict[str, tuple[str, ...]] = {
     "Appearance": ("Auto", "Plain", "Subtle", "Outline", "Solid"),
     "BadgeVariant": ("Neutral", "Brand", "Success", "Warning", "Critical", "Info"),
-    "BoxRole": ("Dashboard", "Card", "Group", "Separator"),
+    "BoxRole": ("Group", "Section", "Main", "Navigation", "Aside", "Header", "Footer"),
     "ButtonVariant": ("Primary", "Secondary", "Tertiary", "Destructive"),
     "CaptureSource": ("Camera", "Microphone"),
     "ChannelDirection": ("OutOnly", "TwoWay"),
@@ -388,6 +388,7 @@ NodeKindTag = Literal[
     "Custom",
     "DataGrid",
     "Disclosure",
+    "Divider",
     "Drawing",
     "Embed",
     "ErrorBoundary",
@@ -436,6 +437,7 @@ KINDS: tuple[str, ...] = (
     "Custom",
     "DataGrid",
     "Disclosure",
+    "Divider",
     "Drawing",
     "Embed",
     "ErrorBoundary",
@@ -483,6 +485,7 @@ KIND_CATEGORY: dict[str, str] = {
     "Custom": "Meta",
     "DataGrid": "Visualisation",
     "Disclosure": "Layout",
+    "Divider": "Display",
     "Drawing": "Display",
     "Embed": "Display",
     "ErrorBoundary": "Meta",
@@ -530,7 +533,7 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("children", "required", T_list_node),
         F("heading", "optional", T_union_TextSource),
         F("layout", "required", T_union_BoxLayout),
-        F("role", "required", T_enum_BoxRole),
+        F("role", "omitDefault", T_enum_BoxRole, default="Group"),
         F("keepTogether", "omitDefault", T_bool, default=False),
         F("breakBefore", "omitDefault", T_bool, default=False),
     ),
@@ -616,6 +619,10 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("heading", "required", T_union_TextSource),
         F("onToggle", "optional", T_fn),
         F("open", "required", T_union_Binding_bool),
+    ),
+    "Divider": (
+        F("label", "optional", T_union_TextSource),
+        F("orientation", "omitDefault", T_enum_Orientation, default="Horizontal"),
     ),
     "Drawing": (
         F("description", "optional", T_union_TextSource),

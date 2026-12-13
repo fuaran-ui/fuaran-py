@@ -134,7 +134,7 @@ AUTHORING_DEFAULTS: Mapping[str, Mapping[str, str]] = {
     # Phase 2300 — fifteen members left this table when the IDL declared their default
     # (`omitDefault`): a wire-optional member's authoring default is the ordinary case and
     # needs no declaration here.
-    "kind:Box": {"children": _EMPTY, "layout": "a vertical FlexLayout(), the commonest stack", "role": _COMMON_CASE},
+    "kind:Box": {"children": _EMPTY, "layout": "a vertical FlexLayout(), the commonest stack"},
     "kind:Button": {"onClick": "the no-op Chain() action"},
     "kind:Chart": {"kind": _COMMON_CASE},
     "kind:Custom": {"props": "an empty props map"},

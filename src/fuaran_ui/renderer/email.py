@@ -99,7 +99,7 @@ from .seeds import with_state_seeds
 #: name, so a new kind lands as one clean insert.
 SCOPE: Final[tuple[tuple[str, Disposition], ...]] = (
     ("Badge", rendered("an inline pill: the resolved label in a bordered, tone-coloured span")),
-    ("Box", structural("the container becomes a layout table; a Card gains a bordered heading row")),
+    ("Box", structural("the container becomes a layout table; a framed or headed box gains a bordered frame")),
     (
         "Button",
         open_live(
@@ -140,6 +140,7 @@ SCOPE: Final[tuple[tuple[str, Disposition], ...]] = (
             "section is content the reader silently loses"
         ),
     ),
+    ("Divider", rendered("a zero-height bordered hairline row (with an optional centred muted label)")),
     ("Drawing", open_live("inline SVG, for the same reason as Chart")),
     (
         "Embed",
@@ -610,52 +611,12 @@ class _EmailRenderer:
 
     def _box(self, node: Node, fields: dict[str, Value], depth: int) -> str:
         kids = self._children(fields, depth)
-        role = fields.get("role")
         layout = fields.get("layout")
         layout_obj = layout if isinstance(layout, Obj) else None
         layout_mode = layout_obj.tag if layout_obj is not None else None
         layout_fields = layout_obj.fields if layout_obj is not None else {}
 
-        if role == "Separator":
-            # A bordered, zero-height cell rather than `<hr>`: Word's engine gives `<hr>` a
-            # margin no declaration reliably removes.
-            return _layout_table(
-                "",
-                element(
-                    "tr",
-                    [],
-                    element(
-                        "td",
-                        [("style", f"border-top:1px solid {RULE_COLOUR};font-size:0;line-height:0;height:1px;")],
-                        " ",
-                    ),
-                ),
-            )
-        if role == "Card":
-            heading = fields.get("heading")
-            heading_row = ""
-            if heading is not None:
-                heading_row = element(
-                    "tr",
-                    [],
-                    element(
-                        "td",
-                        [
-                            (
-                                "style",
-                                f"padding:12px 16px;border-bottom:1px solid {RULE_COLOUR};background:{PANEL_COLOUR};",
-                            )
-                        ],
-                        text_element(
-                            "p",
-                            [("style", self._text_style("font-size:15px;line-height:20px;font-weight:600;"))],
-                            self._text(heading),
-                        ),
-                    ),
-                )
-            body_row = element("tr", [], element("td", [("style", "padding:16px;")], _stacked(kids)))
-            return _layout_table(f"border:1px solid {RULE_COLOUR};", heading_row + body_row)
-        if role == "Group" and layout_mode in ("Grid", "Masonry"):
+        if layout_mode in ("Grid", "Masonry"):
             # The one place a table earns its keep: N-across KPI rows, which is exactly the
             # shape a digest opens with, and which flex/grid cannot express in an inbox at
             # all. Masonry rides the same emission: column-fill is a browser capability with
@@ -682,8 +643,8 @@ class _EmailRenderer:
                 )
                 for row_kids in _chunk(columns, kids)
             )
-            return _layout_table("", rows)
-        if role == "Group" and layout_mode == "Flex" and layout_fields.get("direction") == "Horizontal":
+            inner = _layout_table("", rows)
+        elif layout_mode == "Flex" and layout_fields.get("direction") == "Horizontal":
             count = max(1, len(kids))
             width = f"{100 // count}%"
             cells = "".join(
@@ -698,8 +659,74 @@ class _EmailRenderer:
                 )
                 for kid in kids
             )
-            return _layout_table("", element("tr", [], cells))
-        return _stacked(kids)
+            inner = _layout_table("", element("tr", [], cells))
+        else:
+            inner = _stacked(kids)
+
+        heading = fields.get("heading")
+        style_obj = node.extras.get("style")
+        style_fields = style_obj.fields if isinstance(style_obj, Obj) else {}
+        has_card_frame = (
+            heading is not None
+            or style_fields.get("surface") == "Region"
+            or style_fields.get("appearance") == "Outline"
+        )
+        if not has_card_frame:
+            return inner
+        heading_row = ""
+        if heading is not None:
+            heading_row = element(
+                "tr",
+                [],
+                element(
+                    "td",
+                    [
+                        (
+                            "style",
+                            f"padding:12px 16px;border-bottom:1px solid {RULE_COLOUR};background:{PANEL_COLOUR};",
+                        )
+                    ],
+                    text_element(
+                        "p",
+                        [("style", self._text_style("font-size:15px;line-height:20px;font-weight:600;"))],
+                        self._text(heading),
+                    ),
+                ),
+            )
+        body_row = element("tr", [], element("td", [("style", "padding:16px;")], inner))
+        return _layout_table(f"border:1px solid {RULE_COLOUR};", heading_row + body_row)
+
+    def _divider(self, node: Node, fields: dict[str, Value], depth: int) -> str:
+        label = fields.get("label")
+        if label is None:
+            return _layout_table(
+                "",
+                element(
+                    "tr",
+                    [],
+                    element(
+                        "td",
+                        [("style", f"border-top:1px solid {RULE_COLOUR};font-size:0;line-height:0;height:1px;")],
+                        " ",
+                    ),
+                ),
+            )
+        return _layout_table(
+            "",
+            element(
+                "tr",
+                [],
+                element(
+                    "td",
+                    [("style", f"border-top:1px solid {RULE_COLOUR};padding:6px 0;text-align:center;")],
+                    text_element(
+                        "p",
+                        [("style", self._text_style(f"font-size:13px;color:{MUTED_COLOUR};"))],
+                        self._text(label),
+                    ),
+                ),
+            ),
+        )
 
     def _split_panel(self, node: Node, fields: dict[str, Value], depth: int) -> str:
         kids = self._children(fields, depth)
@@ -1294,6 +1321,7 @@ _DISPATCH: Final = {
     "Link": _EmailRenderer._link,
     "Image": _EmailRenderer._image,
     "Progress": _EmailRenderer._progress,
+    "Divider": _EmailRenderer._divider,
     "CodeBlock": _EmailRenderer._code_block,
     "Math": _EmailRenderer._math,
     "Toast": _EmailRenderer._toast,

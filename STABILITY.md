@@ -878,3 +878,15 @@ No existing constructor changed: every call that worked on 0.9.0 encodes the sam
 - `_STYLE_DEFAULTS`, `_decode_style_members`, `_decode_style_delta`, and `fuaran_ui.ai_tools.surface._VALUE_SPACE_ENUMS` accept/project `appearance` and `surface`.
 - `fuaran_ui.ui.node` adds `with_appearance` and `with_surface`.
 - `fuaran_ui.renderer.theme.style_class` emits `fuaran-appearance-*` and `fuaran-surface-*` before `fuaran-dir-*` when non-`"Auto"`; `content/fuaran-reference.css` syncs to `fv1:44bd49838d075ac2`.
+
+## Unreleased (Phase 3159)
+
+### breaking — orthogonal landmark `BoxRole`, leaf `NodeKind.Divider`, and `FUARAN199` (D78)
+
+- `fuaran_ui.schema.types` adopts the 7 orthogonal landmark `BoxRole` values (`"Group" | "Section" | "Main" | "Navigation" | "Aside" | "Header" | "Footer"`, omitting at `"Group"`), adds `Section` alongside `Dashboard`/`Card` (`role="Section"`), and adds the leaf `Divider(orientation="Horizontal", label=None)` dataclass.
+- `fuaran_ui.schema.decode` enforces strict 7-case `BoxRole` decode on `Box`, decodes `Divider`, and implements unconditional `WIRE_FORMAT §16` lenient lowering for legacy `"Dashboard"`, `"Card"` (`surface="Region"`, `appearance="Outline"` when unset/`"Auto"`), and childless `"Separator"` (lowered to `Divider`, refusing non-empty `children` with `WRONG_TYPE` at `$.kind.children`).
+- `fuaran_ui.ops.apply` adds `UpdateProp` support for `Box.Role` (strict 7-case enum, omitting `"Group"`) and `Divider.{Label,Orientation}`.
+- `fuaran_ui.ui`: sets `accessibility.dashboard = Accessibility(role="region")`, updates `fuaran.dashboard`, `fuaran.card` (`surface="Region"`, `appearance="Outline"`), and `fuaran.divider` (`t.Divider`), and adds `fuaran.section` and `fuaran.box`.
+- `fuaran_ui.validator`: enforces `FUARAN199` (`MainLandmarkDuplicateOrNested`) per non-hidden document / `Mount` scope and declares it in `validator-coverage.json`.
+- `fuaran_ui.renderer` (`theme`, `render`, `document`, `email`, `speech`): emits `<div|section|main|nav|aside|header|footer>` with `.fuaran-box-{role}` and orthogonal `BoxLayout` across all `BoxRole`s, renders leaf `Divider`, and syncs `content/fuaran-reference.css` to `fv1:f16bfc790fd42bd9`.
+

@@ -101,7 +101,9 @@ def test_nested_layout_recurses_and_wraps_each_child() -> None:
         '"heading":{"$type":"Literal","text":"Insights"},'
         '"layout":{"$type":"Flex","direction":"Vertical","wrap":false},"role":"Card"}}'
     )
-    assert "fuaran-layout-card" in html
+    assert "fuaran-box-section" in html
+    assert "fuaran-appearance-outline" in html
+    assert "fuaran-surface-region" in html
     assert "fuaran-card-heading" in html
     assert "fuaran-card-body" in html
     # the child node gets its own wrapper with its own id

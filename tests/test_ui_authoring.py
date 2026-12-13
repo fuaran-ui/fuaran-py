@@ -263,7 +263,7 @@ def _overview_panel() -> t.UiNode:
                 node.bare(fuaran.badge("badge-1", label="Beta", variant="Info")),
             ),
             t.GridTemplate(cols=2, gap=16),
-            "Card",
+            "Section",
             t.LiteralText("This month"),
         ),
     )
@@ -300,7 +300,7 @@ def _settings_panel() -> t.UiNode:
     )
     return t.UiNode(
         "settings-panel",
-        t.Box((form,), t.FlexLayout("Vertical", False, 12), "Card", t.LiteralText("Preferences")),
+        t.Box((form,), t.FlexLayout("Vertical", False, 12), "Section", t.LiteralText("Preferences")),
     )
 
 
@@ -412,7 +412,15 @@ def _authored() -> dict[str, t.UiNode]:
         "masonry-1": fuaran.masonry_layout("masonry-1", children=[metric_1, markdown_1], cols=3),
         "masonry-gap": fuaran.masonry_layout("masonry-gap", children=[metric_1, markdown_1], cols=4, gap=16),
         "split-1": fuaran.split_panel("split-1", children=[metric_1, markdown_1], weight=0.6),
-        "card-1": node.bare(fuaran.card("card-1", children=[metric_1], heading="Insights")),
+        "card-1": node.bare(
+            fuaran.box(
+                "card-1",
+                layout=t.FlexLayout("Vertical", False),
+                role="Section",
+                children=[metric_1],
+                heading="Insights",
+            )
+        ),
         "step-1": node.bare(fuaran.stepper("step-1", children=[markdown_1, markdown_2], active_step=1)),
         "summary-1": node.bare(fuaran.summary_list("summary-1", children=[lvr_1], heading="Stats")),
         "discl-1": node.bare(
@@ -1995,8 +2003,10 @@ def _authored() -> dict[str, t.UiNode]:
                         )
                     ),
                     node.bare(
-                        fuaran.card(
+                        fuaran.box(
                             "country-detail",
+                            layout=t.FlexLayout("Vertical", False),
+                            role="Section",
                             heading="Country detail",
                             children=[
                                 fuaran.fact(
@@ -2033,8 +2043,10 @@ def _authored() -> dict[str, t.UiNode]:
                         )
                     ),
                     node.bare(
-                        fuaran.card(
+                        fuaran.box(
                             "ticket-detail",
+                            layout=t.FlexLayout("Vertical", False),
+                            role="Section",
                             heading="Ticket detail",
                             children=[
                                 fuaran.fact(
@@ -2079,8 +2091,10 @@ def _authored() -> dict[str, t.UiNode]:
                         )
                     ),
                     node.bare(
-                        fuaran.card(
+                        fuaran.box(
                             "ticket-detail",
+                            layout=t.FlexLayout("Vertical", False),
+                            role="Section",
                             heading="Ticket detail",
                             children=[
                                 fuaran.fact(
@@ -2119,8 +2133,10 @@ def _authored() -> dict[str, t.UiNode]:
                         )
                     ),
                     node.bare(
-                        fuaran.card(
+                        fuaran.box(
                             "ticket-detail",
+                            layout=t.FlexLayout("Vertical", False),
+                            role="Section",
                             heading="Ticket detail",
                             children=[
                                 fuaran.fact(

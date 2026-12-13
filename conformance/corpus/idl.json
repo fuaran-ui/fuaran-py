@@ -68,27 +68,39 @@
     },
     {
       "annotations": {
-        "doc": "What a `Box` container is for: a responsive dashboard, a card, a plain group, or a separator."
+        "doc": "Which semantic landmark element a `Box` container emits, orthogonal to its layout and surface."
       },
       "caseAnnotations": {
-        "Card": {
-          "doc": "A card: a bounded surface, usually with a `heading`."
+        "Aside": {
+          "doc": "A complementary or marginalia landmark (`<aside>`)."
         },
-        "Dashboard": {
-          "doc": "A dashboard surface whose children tile like cards."
+        "Footer": {
+          "doc": "A trailing footer landmark (`<footer>`)."
         },
         "Group": {
-          "doc": "A plain grouping container with no surface of its own."
+          "doc": "A plain grouping container (`<div>`) with no landmark or surface of its own; the default."
         },
-        "Separator": {
-          "doc": "A divider; a childless `Box` with this role renders as a separator line, its `heading` as the label."
+        "Header": {
+          "doc": "An introductory header landmark (`<header>`)."
+        },
+        "Main": {
+          "doc": "The unique primary document content landmark (`<main>`); at most one non-hidden instance per scope."
+        },
+        "Navigation": {
+          "doc": "A navigation link group landmark (`<nav>`)."
+        },
+        "Section": {
+          "doc": "A thematic section landmark (`<section>`)."
         }
       },
       "cases": [
-        "Dashboard",
-        "Card",
         "Group",
-        "Separator"
+        "Section",
+        "Main",
+        "Navigation",
+        "Aside",
+        "Header",
+        "Footer"
       ],
       "name": "BoxRole"
     },
@@ -1365,11 +1377,15 @@
         },
         {
           "annotations": {
-            "doc": "What the container means (`Dashboard`, `Card`, `Group`, `Separator`), which selects the emitted element, ARIA landmark and chrome."
+            "doc": "Which semantic landmark the container represents (`Group`, `Section`, `Main`, `Navigation`, `Aside`, `Header`, `Footer`). Omitted on the wire at `Group`."
           },
           "name": "role",
           "optionality": {
-            "$type": "required"
+            "$type": "omitDefault",
+            "default": {
+              "$type": "enum",
+              "case": "Group"
+            }
           },
           "type": {
             "$type": "enum",
@@ -2479,6 +2495,46 @@
         }
       ],
       "tag": "Disclosure"
+    },
+    {
+      "annotations": {
+        "doc": "Display kind (§4b): a horizontal or vertical thematic break (`<hr>` or `role=\"separator\"`), with an optional text label."
+      },
+      "category": "Display",
+      "fields": [
+        {
+          "annotations": {
+            "doc": "An optional text label centred across the rule. Omitted means an unlabelled divider."
+          },
+          "name": "label",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "TextSource"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The axis along which the divider separates content (`Horizontal` or `Vertical`). Omitted on the wire at `Horizontal`."
+          },
+          "name": "orientation",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "enum",
+              "case": "Horizontal"
+            }
+          },
+          "type": {
+            "$type": "enum",
+            "name": "Orientation"
+          }
+        }
+      ],
+      "tag": "Divider"
     },
     {
       "annotations": {

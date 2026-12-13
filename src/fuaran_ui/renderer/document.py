@@ -105,10 +105,7 @@ SCOPE: Final[tuple[tuple[str, Disposition], ...]] = (
     ("Badge", rendered("bold inline text: markdown has no pill, and a bracketed word reads as a tag anyway")),
     (
         "Box",
-        structural(
-            "a container is a sequence of blocks; a Card contributes its heading as a level-3 "
-            "heading and a Separator a thematic break"
-        ),
+        structural("a container is a sequence of blocks; a box carrying a heading contributes a level-3 heading"),
     ),
     ("Button", open_live("an action needs a runtime; a document has none, so the affordance is a link or a note")),
     ("Callout", rendered("a blockquote led by a bold tone word - the closest CommonMark has to a notice")),
@@ -137,6 +134,7 @@ SCOPE: Final[tuple[tuple[str, Disposition], ...]] = (
             "that survives every renderer"
         ),
     ),
+    ("Divider", rendered("a thematic break `---` (with an optional label)")),
     (
         "Drawing",
         rendered(
@@ -462,15 +460,17 @@ class _MarkdownRenderer:
     # ── Structure ───────────────────────────────────────────────────────────
 
     def _box(self, node: Node, fields: dict[str, Value], depth: int, level: int) -> list[str]:
-        role = fields.get("role")
-        if role == "Separator":
-            return ["---"]
-        if role == "Card":
-            heading = fields.get("heading")
-            if heading is not None:
-                head = _heading_block(level + 1, self._inline(heading))
-                return [head, *self._children(fields, depth, level + 1)]
+        heading = fields.get("heading")
+        if heading is not None:
+            head = _heading_block(level + 1, self._inline(heading))
+            return [head, *self._children(fields, depth, level + 1)]
         return self._children(fields, depth, level)
+
+    def _divider(self, node: Node, fields: dict[str, Value], depth: int, level: int) -> list[str]:
+        label = fields.get("label")
+        if label is not None:
+            return ["---", f"*{self._inline(label)}*"]
+        return ["---"]
 
     def _summary_list(self, node: Node, fields: dict[str, Value], depth: int, level: int) -> list[str]:
         heading = fields.get("heading")
@@ -827,6 +827,7 @@ _DISPATCH: Final = {
     "Link": _MarkdownRenderer._link,
     "Image": _MarkdownRenderer._image,
     "Progress": _MarkdownRenderer._progress,
+    "Divider": _MarkdownRenderer._divider,
     "CodeBlock": _MarkdownRenderer._code_block,
     "Math": _MarkdownRenderer._math,
     "Toast": _MarkdownRenderer._toast,

@@ -178,6 +178,7 @@ SCOPE: Final[tuple[tuple[str, SpeechClass], ...]] = (
     ("Custom", "announced-only"),
     ("DataGrid", "announced-only"),
     ("Disclosure", "derived"),
+    ("Divider", "derived"),
     ("Drawing", "announced-only"),
     ("Embed", "announced-only"),
     ("ErrorBoundary", "derived"),
@@ -521,8 +522,12 @@ class _NodeWalk:
 
     def box(self, f: dict[str, Value]) -> bool:
         heading = f.get("heading")
-        own = _derived([_heading(self.p.text(heading))] if f.get("role") == "Card" and heading is not None else [])
+        own = _derived([_heading(self.p.text(heading))] if heading is not None else [])
         return self.container(own, _child_nodes(f))
+
+    def divider(self, f: dict[str, Value]) -> bool:
+        label = f.get("label")
+        return self.leaf(_derived([_sentence(self.p.text(label))] if label is not None else []))
 
     def plain_container(self, f: dict[str, Value]) -> bool:
         return self.container(_derived([]), _child_nodes(f))
@@ -767,6 +772,7 @@ _ARMS: Final[dict[str, Callable[[_NodeWalk, dict[str, Value]], bool]]] = {
     "Custom": _NodeWalk.custom,
     "DataGrid": _NodeWalk.data_grid,
     "Disclosure": _NodeWalk.disclosure,
+    "Divider": _NodeWalk.divider,
     "Drawing": _NodeWalk.drawing,
     "Embed": _labelled("Embedded view", "title"),
     "ErrorBoundary": _NodeWalk.error_boundary,

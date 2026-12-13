@@ -6,13 +6,13 @@
     {
       "id": "validate-clean-nested",
       "description": "The control: nested Boxes holding Markdown report no defect, so a host that raises anything here disagrees.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"intro\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Intro\"}},{\"id\":\"inner\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Body\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"intro\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Intro\"}},{\"id\":\"inner\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Body\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": []
     },
     {
       "id": "validate-switch-empty-statekey-at-index-1",
       "description": "A Switch with an empty stateKey (FUARAN083) as the second child of a Box. The node's path is $.kind.children[1]: an array index is spelled [i] in a finding's location, as in a decode path (sections 6 and 29.3).",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"intro\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Intro\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sw-a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"A\"}},\"match\":\"a\"}],\"default\":{\"id\":\"sw-d\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"D\"}},\"stateKey\":\"\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"intro\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Intro\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sw-a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"A\"}},\"match\":\"a\"}],\"default\":{\"id\":\"sw-d\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"D\"}},\"stateKey\":\"\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN083",
@@ -25,7 +25,7 @@
     {
       "id": "validate-switch-empty-statekey-at-index-10",
       "description": "The same defect on the eleventh child, so the index has two digits: $.kind.children[10]. A host that orders or compares paths as strings, or spells the index as a dotted segment, disagrees here.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"0\"}},{\"id\":\"m1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"1\"}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"2\"}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"3\"}},{\"id\":\"m4\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"4\"}},{\"id\":\"m5\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"5\"}},{\"id\":\"m6\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"6\"}},{\"id\":\"m7\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"7\"}},{\"id\":\"m8\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"8\"}},{\"id\":\"m9\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"9\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sw-a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"A\"}},\"match\":\"a\"}],\"default\":{\"id\":\"sw-d\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"D\"}},\"stateKey\":\"\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"0\"}},{\"id\":\"m1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"1\"}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"2\"}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"3\"}},{\"id\":\"m4\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"4\"}},{\"id\":\"m5\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"5\"}},{\"id\":\"m6\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"6\"}},{\"id\":\"m7\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"7\"}},{\"id\":\"m8\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"8\"}},{\"id\":\"m9\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"9\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sw-a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"A\"}},\"match\":\"a\"}],\"default\":{\"id\":\"sw-d\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"D\"}},\"stateKey\":\"\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN083",
@@ -63,7 +63,7 @@
     {
       "id": "validate-duplicate-id-across-default-and-child",
       "description": "One id held by a Box's child and by a Switch's default arm (FUARAN-DUP-ID). The defect is located at the id's SECOND node in document order, $.kind.children[1].kind.default: the node to change is the later one. The Switch's state key has no writer, so the reference also warns FUARAN103 on it.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"First\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sw-a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"A\"}},\"match\":\"a\"}],\"default\":{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Second\"}},\"stateKey\":\"view\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"First\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sw-a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"A\"}},\"match\":\"a\"}],\"default\":{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Second\"}},\"stateKey\":\"view\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN103",
@@ -82,7 +82,7 @@
     {
       "id": "validate-duplicate-id-three-times",
       "description": "One id held by three nodes, the third one level down (FUARAN-DUP-ID). Three occurrences are TWO findings, one at each occurrence after the first, in document order: $.kind.children[1] and $.kind.children[2].kind.children[0]. The count of findings is the count of nodes to change.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"thrice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"One\"}},{\"id\":\"thrice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Two\"}},{\"id\":\"inner\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"thrice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Three\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"thrice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"One\"}},{\"id\":\"thrice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Two\"}},{\"id\":\"inner\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"thrice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Three\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -101,7 +101,7 @@
     {
       "id": "validate-duplicate-id-in-a-list-of-twelve",
       "description": "One id held by the third and the eleventh of twelve children (FUARAN-DUP-ID). Document order puts children[2] before children[10], so the one finding is at $.kind.children[10]. A host that walks or orders positions as strings meets children[10] first and reports children[2].",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"0\"}},{\"id\":\"m1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"1\"}},{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"2\"}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"3\"}},{\"id\":\"m4\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"4\"}},{\"id\":\"m5\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"5\"}},{\"id\":\"m6\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"6\"}},{\"id\":\"m7\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"7\"}},{\"id\":\"m8\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"8\"}},{\"id\":\"m9\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"9\"}},{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"10\"}},{\"id\":\"m11\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"11\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"0\"}},{\"id\":\"m1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"1\"}},{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"2\"}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"3\"}},{\"id\":\"m4\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"4\"}},{\"id\":\"m5\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"5\"}},{\"id\":\"m6\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"6\"}},{\"id\":\"m7\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"7\"}},{\"id\":\"m8\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"8\"}},{\"id\":\"m9\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"9\"}},{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"10\"}},{\"id\":\"m11\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"11\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -114,7 +114,7 @@
     {
       "id": "validate-duplicate-id-in-the-node-envelope",
       "description": "One id held by the root's envelope fallback and by its child (FUARAN-DUP-ID). The fallback is walked (section 8.1), and the canonical document lists it before the kind (member order), so the fallback is the first occurrence and the finding is at $.kind.children[0]. A host that walks the kind before the envelope reports $.fallback.",
-      "tree": "{\"fallback\":{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Fallback\"}},\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"fallback\":{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Fallback\"}},\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"twice\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -127,7 +127,7 @@
     {
       "id": "validate-duplicate-id-in-the-state-alternatives",
       "description": "One id held by the root's child and by both of the root's state alternatives (FUARAN-DUP-ID). A state alternative is a member of the node object, so it is part of the document (section 8.1): three occurrences are two findings, at $.state.onEmpty and $.state.onLoading. A host that does not walk the state alternatives reports none.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"},\"state\":{\"onEmpty\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"onLoading\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}},\"state\":{\"onEmpty\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"onLoading\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -146,7 +146,7 @@
     {
       "id": "validate-duplicate-id-in-the-envelope-kind-and-state",
       "description": "One id held by the root's fallback, by its first child and by both state alternatives of its second child (FUARAN-DUP-ID). Document order puts a node's fallback before its kind and its kind before its state, so the fallback is the first occurrence and the three findings are at $.kind.children[0], $.kind.children[1].state.onEmpty and $.kind.children[1].state.onLoading.",
-      "tree": "{\"fallback\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},{\"id\":\"c1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"state\":{\"onEmpty\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"onLoading\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"fallback\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},{\"id\":\"c1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"state\":{\"onEmpty\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"onLoading\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -196,7 +196,7 @@
     {
       "id": "validate-duplicate-id-in-a-state-alternative-then-a-sibling",
       "description": "One id held by the onEmpty alternative of the first child and by the second child (FUARAN-DUP-ID). The alternative comes first in document order, so the one finding is at $.kind.children[1].",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"state\":{\"onEmpty\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}},{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"state\":{\"onEmpty\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}},{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -209,7 +209,7 @@
     {
       "id": "validate-switch-empty-statekey-in-a-state-alternative",
       "description": "A Switch with an empty stateKey (FUARAN083) held as the onLoading alternative of a child. Every rule judges a node in a state alternative as it judges one in the tree, so the finding is at $.kind.children[0].state.onLoading.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"state\":{\"onLoading\":{\"id\":\"s\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sa\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"sd\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"\"}}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"state\":{\"onLoading\":{\"id\":\"s\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sa\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"sd\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"\"}}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN083",
@@ -222,7 +222,7 @@
     {
       "id": "validate-defect-on-the-second-of-two-nodes-sharing-an-id",
       "description": "Two Switches share one id and only the SECOND has an empty stateKey (FUARAN083). A finding is located at the occurrence that raised it, so FUARAN083 is at $.kind.children[1], not at the first node holding the id. The first Switch's state key has no writer: FUARAN103, though judged across the whole tree, is raised by the Switch whose key it names, so it is at $.kind.children[0].",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"k1\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"k1\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN103",
@@ -247,7 +247,7 @@
     {
       "id": "validate-duplicate-id-two-ids-each-twice",
       "description": "Two ids each held twice, in the order a, a, b, b (FUARAN-DUP-ID). One finding at each occurrence after the first: two findings, at $.kind.children[1] and $.kind.children[3].",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"1\"}},{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"2\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"3\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"4\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"1\"}},{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"2\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"3\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"4\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -404,7 +404,7 @@
     {
       "id": "validate-write-back-key-repeated-three-times",
       "description": "Three Forms whose handler-free fields all write back to the state key email (FUARAN085): x, x, x is two findings, at the second and the third writer, each located at the Form that holds it ($.kind.children[1], $.kind.children[2]).",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"f1\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"f2\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"f3\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"f1\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"f2\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"f3\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN085",
@@ -423,7 +423,7 @@
     {
       "id": "validate-write-back-keys-each-repeated",
       "description": "Two Forms whose handler-free fields write back to the keys email and phone, each twice (FUARAN085): x, x, y, y is two findings, one at each writer after the first of its key; both writers after the first are in the second Form, $.kind.children[1].",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"f1\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"},{\"id\":\"phone\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"phone\"}},\"label\":\"phone\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"f2\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"},{\"id\":\"phone\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"phone\"}},\"label\":\"phone\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"f1\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"},{\"id\":\"phone\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"phone\"}},\"label\":\"phone\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"f2\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"},{\"id\":\"phone\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"phone\"}},\"label\":\"phone\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN085",
@@ -442,7 +442,7 @@
     {
       "id": "validate-write-back-key-repeated-on-a-repeated-id",
       "description": "The second writer of the key email is the second of two Forms sharing the id f2 (FUARAN085): the finding is at the occurrence that holds the writer, $.kind.children[2], not at the first node holding f2.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"f1\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"f2\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"phone\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"phone\"}},\"label\":\"phone\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"f2\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"f1\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"f2\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"phone\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"phone\"}},\"label\":\"phone\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"f2\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"email\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"email\"}},\"label\":\"email\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -461,7 +461,7 @@
     {
       "id": "validate-state-seed-declared-three-times",
       "description": "Three Metrics declare the state key k with the defaults 1, 2 and 3 (FUARAN106): the first declaration is the one that takes effect, so x, x, x is two findings, at the second and the third declaration ($.kind.children[1], $.kind.children[2]).",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m2\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m3\",\"value\":{\"$type\":\"State\",\"defaultValue\":3,\"key\":\"k\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m2\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m3\",\"value\":{\"$type\":\"State\",\"defaultValue\":3,\"key\":\"k\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN106",
@@ -480,7 +480,7 @@
     {
       "id": "validate-state-seeds-each-declared-twice",
       "description": "The keys k and j are each declared twice with different defaults (FUARAN106): x, x, y, y is two findings, one at the second declaration of each key ($.kind.children[1], $.kind.children[3]).",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m2\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m3\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"j\"}}},{\"id\":\"m4\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m4\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"j\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m2\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m3\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"j\"}}},{\"id\":\"m4\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m4\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"j\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN106",
@@ -499,7 +499,7 @@
     {
       "id": "validate-state-seed-agreeing-then-disagreeing",
       "description": "The key k is declared 1, 1 and 2 (FUARAN106): a later declaration that agrees with the first changes nothing, so the one finding is at the third, $.kind.children[2].",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m2\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m3\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m2\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m3\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN106",
@@ -512,7 +512,7 @@
     {
       "id": "validate-state-seed-disagreeing-on-a-repeated-id",
       "description": "The key k is declared 1 by m1 and by the first of two Metrics sharing the id m2, and 2 by the second (FUARAN106): the finding is at the declaration that disagrees, $.kind.children[2], not at the first node holding m2.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m2\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m2\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m2\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"m2\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -531,7 +531,7 @@
     {
       "id": "validate-state-seed-in-a-child-then-in-the-own-state-alternative",
       "description": "The key k is declared 1 by the root's child and 2 by the root's own state.onEmpty alternative (FUARAN106). Document order puts a node's kind before its state, so the child's declaration is the first and the finding is at the alternative, $.state.onEmpty.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"a1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"},\"state\":{\"onEmpty\":{\"id\":\"a2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"a2\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}}}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"a1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}},\"state\":{\"onEmpty\":{\"id\":\"a2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"a2\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}}}}",
       "expected": [
         {
           "code": "FUARAN106",
@@ -544,7 +544,7 @@
     {
       "id": "validate-state-seed-in-the-fallback-then-in-the-own-state-alternative",
       "description": "The key k is declared 1 by the root's envelope fallback and 2 by its own state.onEmpty alternative (FUARAN106). The fallback comes first in document order, so the finding is at the alternative, $.state.onEmpty.",
-      "tree": "{\"fallback\":{\"id\":\"a1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"a1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"},\"state\":{\"onEmpty\":{\"id\":\"a2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"a2\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}}}}",
+      "tree": "{\"fallback\":{\"id\":\"a1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"a1\",\"value\":{\"$type\":\"State\",\"defaultValue\":1,\"key\":\"k\"}}},\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}},\"state\":{\"onEmpty\":{\"id\":\"a2\",\"kind\":{\"$type\":\"Metric\",\"label\":\"a2\",\"value\":{\"$type\":\"State\",\"defaultValue\":2,\"key\":\"k\"}}}}}",
       "expected": [
         {
           "code": "FUARAN106",
@@ -557,7 +557,7 @@
     {
       "id": "validate-state-seed-in-a-child-then-in-the-own-visible",
       "description": "The key k is declared true by the visible predicate of the root's child and false by the root's own visible (FUARAN106). Document order puts a node's kind before its visible, so the child's declaration is the first and the finding is at the root, $.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"visible\":{\"$type\":\"State\",\"defaultValue\":true,\"key\":\"k\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"},\"visible\":{\"$type\":\"State\",\"defaultValue\":false,\"key\":\"k\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"visible\":{\"$type\":\"State\",\"defaultValue\":true,\"key\":\"k\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}},\"visible\":{\"$type\":\"State\",\"defaultValue\":false,\"key\":\"k\"}}",
       "expected": [
         {
           "code": "FUARAN106",
@@ -570,7 +570,7 @@
     {
       "id": "validate-state-seed-in-a-child-then-in-the-own-tooltip",
       "description": "The key k is declared \"a\" by the tooltip of the root's child and \"b\" by the root's own tooltip (FUARAN106). Document order puts a node's kind before its tooltip, so the child's declaration is the first and the finding is at the root, $.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"tooltip\":{\"$type\":\"Bound\",\"binding\":{\"$type\":\"State\",\"defaultValue\":\"a\",\"key\":\"k\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"},\"tooltip\":{\"$type\":\"Bound\",\"binding\":{\"$type\":\"State\",\"defaultValue\":\"b\",\"key\":\"k\"}}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"tooltip\":{\"$type\":\"Bound\",\"binding\":{\"$type\":\"State\",\"defaultValue\":\"a\",\"key\":\"k\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}},\"tooltip\":{\"$type\":\"Bound\",\"binding\":{\"$type\":\"State\",\"defaultValue\":\"b\",\"key\":\"k\"}}}",
       "expected": [
         {
           "code": "FUARAN106",
@@ -583,7 +583,7 @@
     {
       "id": "validate-inline-table-in-a-child-then-in-the-own-state-alternative",
       "description": "The root's child and the root's own state.onEmpty alternative carry the same inline table (FUARAN107). Document order puts a node's kind before its state, so the copy is the alternative, $.state.onEmpty.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"g1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"},\"state\":{\"onEmpty\":{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}}}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"g1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}},\"state\":{\"onEmpty\":{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}}}}",
       "expected": [
         {
           "code": "FUARAN107",
@@ -596,7 +596,7 @@
     {
       "id": "validate-inline-table-in-the-fallback-then-in-the-own-state-alternative",
       "description": "The root's envelope fallback and its own state.onEmpty alternative carry the same inline table (FUARAN107). The fallback comes first in document order, so the copy is the alternative, $.state.onEmpty.",
-      "tree": "{\"fallback\":{\"id\":\"g1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"},\"state\":{\"onEmpty\":{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}}}}",
+      "tree": "{\"fallback\":{\"id\":\"g1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}},\"state\":{\"onEmpty\":{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}}}}",
       "expected": [
         {
           "code": "FUARAN107",
@@ -609,7 +609,7 @@
     {
       "id": "validate-filter-edge-in-the-fallback",
       "description": "A Metric held by the root's envelope fallback depends on the filter region, which no Filters chip declares (FUARAN075). Every node of the document is judged (section 8.1), the envelope included, so the finding is at the fallback, $.fallback.",
-      "tree": "{\"fallback\":{\"id\":\"q\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Orders\",\"value\":{\"$type\":\"Query\",\"dependsOn\":[\"region\"],\"name\":\"orders\"}}},\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"fallback\":{\"id\":\"q\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Orders\",\"value\":{\"$type\":\"Query\",\"dependsOn\":[\"region\"],\"name\":\"orders\"}}},\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN075",
@@ -622,7 +622,7 @@
     {
       "id": "validate-filter-edge-in-a-state-alternative",
       "description": "A Metric held by the root's state.onEmpty alternative depends on the filter region, which no Filters chip declares (FUARAN075): the finding is at the alternative, $.state.onEmpty.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"},\"state\":{\"onEmpty\":{\"id\":\"q\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Orders\",\"value\":{\"$type\":\"Query\",\"dependsOn\":[\"region\"],\"name\":\"orders\"}}}}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}},\"state\":{\"onEmpty\":{\"id\":\"q\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Orders\",\"value\":{\"$type\":\"Query\",\"dependsOn\":[\"region\"],\"name\":\"orders\"}}}}}",
       "expected": [
         {
           "code": "FUARAN075",
@@ -635,7 +635,7 @@
     {
       "id": "validate-filter-edge-in-a-nested-state-alternative",
       "description": "A Metric held by the state.onLoading alternative of a child's own state.onEmpty alternative depends on an undeclared filter (FUARAN075): the finding is at $.kind.children[0].state.onEmpty.state.onLoading.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"state\":{\"onEmpty\":{\"id\":\"e\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"state\":{\"onLoading\":{\"id\":\"q\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Orders\",\"value\":{\"$type\":\"Query\",\"dependsOn\":[\"region\"],\"name\":\"orders\"}}}}}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"state\":{\"onEmpty\":{\"id\":\"e\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"},\"state\":{\"onLoading\":{\"id\":\"q\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Orders\",\"value\":{\"$type\":\"Query\",\"dependsOn\":[\"region\"],\"name\":\"orders\"}}}}}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN075",
@@ -648,13 +648,13 @@
     {
       "id": "validate-filter-chip-in-a-state-alternative-grounds-an-edge",
       "description": "The Filters chip region is declared by a node in the root's state.onEmpty alternative, and a Metric in the root's kind depends on it. The declaration is part of the document, so the edge is grounded and there is no FUARAN075.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"q\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Orders\",\"value\":{\"$type\":\"Query\",\"dependsOn\":[\"region\"],\"name\":\"orders\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"},\"state\":{\"onEmpty\":{\"id\":\"chips\",\"kind\":{\"$type\":\"Filters\",\"items\":[{\"kind\":{\"$type\":\"Choice\",\"options\":{\"$type\":\"Static\",\"value\":[{\"label\":\"EMEA\",\"value\":\"emea\"}]}},\"label\":\"Region\",\"name\":\"region\"}]}}}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"q\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Orders\",\"value\":{\"$type\":\"Query\",\"dependsOn\":[\"region\"],\"name\":\"orders\"}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}},\"state\":{\"onEmpty\":{\"id\":\"chips\",\"kind\":{\"$type\":\"Filters\",\"items\":[{\"kind\":{\"$type\":\"Choice\",\"options\":{\"$type\":\"Static\",\"value\":[{\"label\":\"EMEA\",\"value\":\"emea\"}]}},\"label\":\"Region\",\"name\":\"region\"}]}}}}",
       "expected": []
     },
     {
       "id": "validate-form-field-finding-is-located-at-the-form",
       "description": "A Checkbox field carries a format rule (FUARAN100). A form field carries a string id and an object kind, but it sits at no position the vocabulary declares to hold a node, so it is not a node: the finding is located at the Form holding it, $.kind.children[1].",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},{\"id\":\"signup\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"f\",\"kind\":{\"$type\":\"Checkbox\",\"value\":{\"$type\":\"State\",\"key\":\"f\"}},\"label\":\"F\",\"rule\":{\"format\":\"email\"}}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Go\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"c\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},{\"id\":\"signup\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"f\",\"kind\":{\"$type\":\"Checkbox\",\"value\":{\"$type\":\"State\",\"key\":\"f\"}},\"label\":\"F\",\"rule\":{\"format\":\"email\"}}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Go\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN100",
@@ -667,7 +667,7 @@
     {
       "id": "validate-inline-table-repeated-three-times",
       "description": "Three DataGrids carry the same inline table (FUARAN107): x, x, x is two findings, at the second and the third copy ($.kind.children[1], $.kind.children[2]), each naming the first copy; never one per pair.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"g1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},{\"id\":\"g3\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"g1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},{\"id\":\"g3\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN107",
@@ -686,7 +686,7 @@
     {
       "id": "validate-inline-tables-each-repeated",
       "description": "Two inline tables are each carried twice (FUARAN107): x, x, y, y is two findings, one at the second copy of each ($.kind.children[1], $.kind.children[3]).",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"g1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},{\"id\":\"g3\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":3},{\"a\":4}]}}},{\"id\":\"g4\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":3},{\"a\":4}]}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"g1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},{\"id\":\"g3\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":3},{\"a\":4}]}}},{\"id\":\"g4\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":3},{\"a\":4}]}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN107",
@@ -705,7 +705,7 @@
     {
       "id": "validate-inline-table-repeated-on-a-repeated-id",
       "description": "The second copy of a table is the second of two DataGrids sharing the id g2 (FUARAN107): the finding is at that copy, $.kind.children[2], not at the first node holding g2.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"g1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":3},{\"a\":4}]}}},{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"g1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}},{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":3},{\"a\":4}]}}},{\"id\":\"g2\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"a\",\"kind\":{\"$type\":\"Text\"},\"label\":\"a\"}],\"rowKeyField\":\"a\",\"source\":{\"$type\":\"Static\",\"value\":[{\"a\":1},{\"a\":2}]}}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -724,7 +724,7 @@
     {
       "id": "validate-cross-tree-finding-on-the-second-of-two-nodes-sharing-an-id",
       "description": "Two Switches share one id; the first selects on a key a form field writes, the second on a key nothing writes (FUARAN103). A finding judged across the whole tree is raised by the node whose binding it names, so it is located there, $.kind.children[2], though another node holds the same id.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"f\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"k1\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"k1\"}},\"label\":\"k1\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"k1\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"k2\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"f\",\"kind\":{\"$type\":\"Form\",\"fields\":[{\"id\":\"k1\",\"kind\":{\"$type\":\"Text\",\"value\":{\"$type\":\"State\",\"key\":\"k1\"}},\"label\":\"k1\"}],\"onSubmit\":{\"$type\":\"Chain\",\"ops\":[]},\"submitLabel\":\"Send\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"k1\"}},{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"k2\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -743,7 +743,7 @@
     {
       "id": "validate-switch-empty-statekey-in-a-list-of-twelve",
       "description": "Two Switches with an empty stateKey (FUARAN083) at children[2] and children[10] of twelve. The expected findings are listed in document order, so children[2] comes before children[10]: positions compare as section 29.3 orders paths, never as strings.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"0\"}},{\"id\":\"m1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"1\"}},{\"id\":\"sw2\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"\"}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"3\"}},{\"id\":\"m4\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"4\"}},{\"id\":\"m5\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"5\"}},{\"id\":\"m6\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"6\"}},{\"id\":\"m7\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"7\"}},{\"id\":\"m8\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"8\"}},{\"id\":\"m9\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"9\"}},{\"id\":\"sw10\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a10\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d10\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"\"}},{\"id\":\"m11\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"11\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m0\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"0\"}},{\"id\":\"m1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"1\"}},{\"id\":\"sw2\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"\"}},{\"id\":\"m3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"3\"}},{\"id\":\"m4\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"4\"}},{\"id\":\"m5\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"5\"}},{\"id\":\"m6\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"6\"}},{\"id\":\"m7\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"7\"}},{\"id\":\"m8\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"8\"}},{\"id\":\"m9\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"9\"}},{\"id\":\"sw10\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"a10\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"match\":\"a\"}],\"default\":{\"id\":\"d10\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"stateKey\":\"\"}},{\"id\":\"m11\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"11\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN083",
@@ -762,7 +762,7 @@
     {
       "id": "validate-duplicate-id-between-the-document-and-a-slot-argument",
       "description": "One id held by a child of the root and by the tree a FragmentRef passes as its slot argument `content` (FUARAN-DUP-ID). A slot argument is part of the document that carries it, so its ids share the document's one id space (section 8.1): the one finding is at the argument's tree, $.kind.children[2].kind.args.content.tree. A host that does not walk a fragment reference's arguments reports none.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"decl\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"card-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"holes\":[{\"$type\":\"Slot\",\"name\":\"content\"}],\"name\":\"card\"}},{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},{\"id\":\"ref\",\"kind\":{\"$type\":\"FragmentRef\",\"args\":{\"content\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}},\"name\":\"card\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"decl\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"card-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"holes\":[{\"$type\":\"Slot\",\"name\":\"content\"}],\"name\":\"card\"}},{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},{\"id\":\"ref\",\"kind\":{\"$type\":\"FragmentRef\",\"args\":{\"content\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}},\"name\":\"card\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -775,7 +775,7 @@
     {
       "id": "validate-duplicate-id-between-two-slot-arguments",
       "description": "One id held by the trees a FragmentRef passes as two slot arguments, `a` and `b` (FUARAN-DUP-ID). Both are part of the referring document (section 8.1), and its arguments are members of an object, so document order is their member order: the one finding is at $.kind.children[1].kind.args.b.tree.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"decl\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"pair-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"holes\":[{\"$type\":\"Slot\",\"name\":\"a\"},{\"$type\":\"Slot\",\"name\":\"b\"}],\"name\":\"pair\"}},{\"id\":\"ref\",\"kind\":{\"$type\":\"FragmentRef\",\"args\":{\"a\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}},\"b\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}},\"name\":\"pair\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"decl\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"pair-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"holes\":[{\"$type\":\"Slot\",\"name\":\"a\"},{\"$type\":\"Slot\",\"name\":\"b\"}],\"name\":\"pair\"}},{\"id\":\"ref\",\"kind\":{\"$type\":\"FragmentRef\",\"args\":{\"a\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}},\"b\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"X\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}}}},\"name\":\"pair\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN-DUP-ID",
@@ -788,7 +788,7 @@
     {
       "id": "validate-switch-empty-statekey-in-a-slot-argument",
       "description": "A Switch with an empty stateKey (FUARAN083) passed as a FragmentRef's slot argument `content`. Every pre-emit rule applies inside a slot argument, as anywhere else in the document (section 8.1), so the finding is at $.kind.children[1].kind.args.content.tree.",
-      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"decl\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"card-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"holes\":[{\"$type\":\"Slot\",\"name\":\"content\"}],\"name\":\"card\"}},{\"id\":\"ref\",\"kind\":{\"$type\":\"FragmentRef\",\"args\":{\"content\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sw-a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"A\"}},\"match\":\"a\"}],\"default\":{\"id\":\"sw-d\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"D\"}},\"stateKey\":\"\"}}}},\"name\":\"card\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"decl\",\"kind\":{\"$type\":\"FragmentDecl\",\"body\":{\"id\":\"card-body\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"t\"}},\"holes\":[{\"$type\":\"Slot\",\"name\":\"content\"}],\"name\":\"card\"}},{\"id\":\"ref\",\"kind\":{\"$type\":\"FragmentRef\",\"args\":{\"content\":{\"$type\":\"SlotArg\",\"tree\":{\"id\":\"sw\",\"kind\":{\"$type\":\"Switch\",\"cases\":[{\"child\":{\"id\":\"sw-a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"A\"}},\"match\":\"a\"}],\"default\":{\"id\":\"sw-d\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"D\"}},\"stateKey\":\"\"}}}},\"name\":\"card\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
       "expected": [
         {
           "code": "FUARAN083",
@@ -797,6 +797,44 @@
           "path": "$.kind.children[1].kind.args.content.tree"
         }
       ]
+    },
+    {
+      "id": "validate-3159-main-duplicate",
+      "description": "Two non-hidden BoxRole.Main siblings in one root scope (FUARAN199): the second Main at $.kind.children[1] is flagged.",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"t1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Primary\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Main\"}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"t2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Second\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Main\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
+      "expected": [
+        {
+          "code": "FUARAN199",
+          "severity": "Error",
+          "node": "m2",
+          "path": "$.kind.children[1]"
+        }
+      ]
+    },
+    {
+      "id": "validate-3159-main-nested",
+      "description": "A non-hidden BoxRole.Main nested inside another non-hidden BoxRole.Main (FUARAN199): the nested inner Main at $.kind.children[0] is flagged.",
+      "tree": "{\"id\":\"outer\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"inner\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"t1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Inner\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Main\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Main\"}}",
+      "expected": [
+        {
+          "code": "FUARAN199",
+          "severity": "Error",
+          "node": "inner",
+          "path": "$.kind.children[0]"
+        }
+      ]
+    },
+    {
+      "id": "validate-3159-main-hidden-ok",
+      "description": "One non-hidden Main alongside extra Mains hidden statically via Visible=Static false and Accessibility.Hidden=Static true: clean, zero FUARAN199.",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"t1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Visible\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Main\"}},{\"id\":\"m2\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"t2\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Hidden\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Main\"},\"visible\":{\"$type\":\"Static\",\"value\":false}},{\"accessibility\":{\"hidden\":{\"$type\":\"Static\",\"value\":true}},\"id\":\"m3\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"t3\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"A11yHidden\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Main\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
+      "expected": []
+    },
+    {
+      "id": "validate-3159-main-mount-scoped-ok",
+      "description": "One non-hidden Main alongside a Mount isolation boundary: clean, zero FUARAN199.",
+      "tree": "{\"id\":\"root\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"m1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"t1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Primary\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Main\"}},{\"id\":\"guest\",\"kind\":{\"$type\":\"Mount\",\"capabilities\":[],\"channel\":{\"direction\":\"OutOnly\"},\"scopeId\":\"sub\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
+      "expected": []
     }
   ]
 }

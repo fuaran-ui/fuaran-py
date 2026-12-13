@@ -216,6 +216,22 @@ AWAITING_REFERENCE: dict[str, str] = {
     "limit-shape-group-depth-at-max": "the Phase 3035 deep-Group boundary vector, which the pinned reference predates",
     "button-plain-compact-1": "SemanticStyle.appearance/surface, which the pinned reference predates (Phase 3158)",
     "style-appearance-surface-1": "SemanticStyle.appearance/surface, which the pinned reference predates (Phase 3158)",
+    "divider-1": "Divider leaf kind, which the pinned reference predates (Phase 3159)",
+    "divider-labelled-1": "Divider leaf kind, which the pinned reference predates (Phase 3159)",
+    "box-landmarks-1": "Orthogonal BoxRole landmark roles, which the pinned reference predates (Phase 3159)",
+}
+
+# Pre-D78 reference builds (0.98.0) gated Box.heading speech on role == 'Card' and
+# skipped headings on Dashboard boxes. Phase 3159 (Speech.fs:430-436) speaks Box.heading
+# orthogonally across every BoxRole; check the D78 root heading plus exact tail parity.
+_PRE_3159_HEADED_BOX: dict[str, str] = {
+    "filterable-static-dashboard": "Content performance",
+    "filters-dependson-declared": "Catalogue",
+    "filters-dependson-undeclared": "Catalogue",
+    "filters-param-source-declared": "Catalogue",
+    "filters-param-source-undeclared": "Catalogue",
+    "multiselect-chip-list-param": "Spend by department",
+    "transfer-board": "Sprint board",
 }
 
 
@@ -260,6 +276,18 @@ def test_speech_matches_the_reference_host(name: str) -> None:
         # same sources, and the same nodes are omitted for the same reasons.
         said = [u for u in expected["utterances"] if u["nodeId"] in {v["nodeId"] for v in observed["utterances"]}]
         assert observed["utterances"] == said
+        return
+    if name in _PRE_3159_HEADED_BOX:
+        heading = _PRE_3159_HEADED_BOX[name]
+        assert observed["text"] == f"{heading}\n{expected['text']}"
+        assert observed["utterances"][0] == {
+            "nodeId": node.id,
+            "source": "derived",
+            "emphasis": True,
+            "pause": "long",
+        }
+        assert observed["utterances"][1:] == expected["utterances"]
+        assert observed["omissions"] == expected["omissions"]
         return
     assert observed["text"] == expected["text"]
     assert observed["ssml"] == expected["ssml"]

@@ -9437,6 +9437,17 @@
         "viewBox"
       ]
     },
+    "DividerSpec": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/TextSource"
+        },
+        "orientation": {
+          "$ref": "#/$defs/Orientation"
+        }
+      }
+    },
     "DisplayKind": {
       "oneOf": [
         {
@@ -9832,6 +9843,24 @@
             },
             {
               "$ref": "#/$defs/DrawingSpec"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "type": "object",
+              "properties": {
+                "$type": {
+                  "const": "Divider"
+                }
+              },
+              "required": [
+                "$type"
+              ]
+            },
+            {
+              "$ref": "#/$defs/DividerSpec"
             }
           ]
         }
@@ -11089,9 +11118,12 @@
           "type": "string",
           "enum": [
             "Group",
-            "Card",
-            "Dashboard",
-            "Separator"
+            "Section",
+            "Main",
+            "Navigation",
+            "Aside",
+            "Header",
+            "Footer"
           ]
         },
         "keepTogether": {
@@ -11103,8 +11135,7 @@
       },
       "required": [
         "children",
-        "layout",
-        "role"
+        "layout"
       ]
     },
     "FlexLayout": {

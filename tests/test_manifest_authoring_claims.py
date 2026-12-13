@@ -110,7 +110,7 @@ def test_the_control_select_forwards_groups() -> None:
 #: Each claimed ``Kind`` and the ``fuaran`` builders that construct it.
 BUILDERS: dict[str, tuple[str, ...]] = {
     "Badge": ("badge",),
-    "Box": ("divider", "stack", "grid_layout", "masonry_layout", "card", "dashboard"),
+    "Box": ("stack", "grid_layout", "masonry_layout", "card", "dashboard", "section", "box"),
     "Button": ("button",),
     "Callout": ("callout",),
     "Chart": ("chart",),
@@ -118,6 +118,7 @@ BUILDERS: dict[str, tuple[str, ...]] = {
     "Custom": ("custom",),
     "DataGrid": ("grid",),
     "Disclosure": ("disclosure",),
+    "Divider": ("divider",),
     "Drawing": ("drawing",),
     "Embed": ("embed",),
     "ErrorBoundary": ("error_boundary",),
@@ -165,16 +166,11 @@ RENAMED: dict[tuple[str, str], str] = {
 #: A field the CHOICE of builder fixes, so no builder takes it as a parameter.
 DERIVED: dict[tuple[str, str], str] = {
     ("Media", "kind"): "video writes Video and audio writes Audio",
-    ("Box", "layout"): "stack / grid_layout / masonry_layout choose the layout and take its own parameters",
-    ("Box", "role"): "card / dashboard / divider / stack choose the role",
 }
 
 #: A field of a claimed kind that NO builder reaches: the kind is authorable, the member only by
 #: building the record by hand. Each is a finding of this phase, named in its outcome.
-GAPS: dict[tuple[str, str], str] = {
-    ("Box", "keep_together"): "no container builder takes the print flag (fuaran#1473); the record only",
-    ("Box", "break_before"): "no container builder takes the print flag (fuaran#1473); the record only",
-}
+GAPS: dict[tuple[str, str], str] = {}
 
 _MANIFEST = json.loads(MANIFEST.read_text(encoding="utf-8"))
 _CLAIMED = sorted(token.split(".", 1)[1] for token in _MANIFEST["tokens"] if token.startswith("Kind."))

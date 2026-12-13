@@ -202,7 +202,7 @@
       "intrinsic": [],
       "speech": {
         "class": "derived",
-        "note": "no utterance of its own beyond a Card's heading (emphasised); its children speak in authored order"
+        "note": "no utterance of its own beyond a headed box's heading (emphasised); its children speak in authored order"
       },
       "adaptiveCard": {
         "class": "structural",
@@ -210,7 +210,7 @@
           "Container",
           "ColumnSet"
         ],
-        "note": "a Container; a horizontal flex row is a ColumnSet, a grid or masonry layout is a Container of ColumnSet rows; a Card gains the emphasis style and its heading"
+        "note": "a Container; a horizontal flex row is a ColumnSet, a grid or masonry layout is a Container of ColumnSet rows; a Region/Outline Card gains emphasis style and its heading"
       },
       "contract": "WIRE_FORMAT.md 3.2; docs/SSR.md (per-kind server behaviour)"
     },
@@ -443,6 +443,39 @@
         "note": "always expanded: the heading (bold), then the children; a card that hides a section silently loses it"
       },
       "contract": "docs/SSR.md (Layout.Disclosure)"
+    },
+    {
+      "kind": "Divider",
+      "sensitive": false,
+      "source": "the orientation and optional label TextSource",
+      "fallback": "an `<hr class=\"fuaran-divider fuaran-divider-horizontal\">` for unlabelled horizontal rules, or `<div class=\"fuaran-divider ...\" role=\"separator\">` with optional `aria-orientation=\"vertical\"` and `<span class=\"fuaran-divider-label\">`",
+      "rich": {
+        "class": "none",
+        "meaning": "no client-only tier - the parity-checked fallback is the whole render"
+      },
+      "fixtures": [],
+      "obligations": [],
+      "intrinsic": [
+        {
+          "element": "the divider container (when labelled or vertical)",
+          "role": "separator",
+          "condition": "when labelled or vertical (unlabelled horizontal emits native <hr>)",
+          "tier": "bothPipelines"
+        }
+      ],
+      "speech": {
+        "class": "derived",
+        "note": "the resolved label where present; an unlabelled divider says nothing"
+      },
+      "adaptiveCard": {
+        "class": "mapped",
+        "elements": [
+          "Container",
+          "TextBlock"
+        ],
+        "note": "a top-separated subtle TextBlock holding the resolved label when labelled, or an empty top-separated hairline container when unlabelled"
+      },
+      "contract": "WIRE_FORMAT.md 3.2; docs/SSR.md (per-kind server behaviour)"
     },
     {
       "kind": "Drawing",

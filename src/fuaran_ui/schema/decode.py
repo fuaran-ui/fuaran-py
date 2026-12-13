@@ -3519,6 +3519,11 @@ KIND_SCHEMAS: dict[str, list[SchemaEntry]] = {
     # Switch (Phase 392, selector widened Phase 768) — decoded by a dedicated
     # builder (`_decode_switch`), not a flat field schema, because the selector
     # is one-of `stateKey` / `on` with the Phase 768 collapse rule.
+    # Phase 3159 — leaf separator rule (`<hr>` or `role="separator"`), promoted out of BoxRole.Separator.
+    "Divider": _kind_schema(
+        "Divider",
+        {"orientation": _enum_aliased_decoder(ORIENTATION, ORIENTATION_ALIASES, "Orientation")},
+    ),
     # Isolation/embedding boundary (WIRE_FORMAT §4o). scopeId + channel +
     # capabilities are required; inputs is a FragmentArg map (additive) whose
     # non-node cases pass through structurally WITHOUT null-strictness — it embeds
@@ -3620,6 +3625,11 @@ def _decode_box_layout(value: object, path: str) -> Obj:
 # `BoxLayout` cases, `heading` aliases `title` (§3.6, scoped to container kinds), and the fuaran#1473
 # paged-medium declarations (`keepTogether` / `breakBefore`) drop at their IDL default `false`.
 KIND_SCHEMAS["Box"] = _kind_schema("Box", {"layout": _decode_box_layout, "heading": (_decode_text_source, ("title",))})
+_LEGACY_BOX_ROLES = frozenset({"Card", "Dashboard", "Separator"})
+_LEGACY_BOX_SCHEMA: list[SchemaEntry] = [
+    entry if _unpack_schema(entry)[0] != "role" else ("role", False, lambda _v, _p: _DROP, ())
+    for entry in KIND_SCHEMAS["Box"]
+]
 
 
 def _decode_switch_on(value: object, path: str) -> Value:
@@ -3684,14 +3694,7 @@ def _decode_switch(obj: dict, path: str) -> Obj:
     return Obj("Switch", fields)
 
 
-def _decode_kind(value: object, path: str) -> Obj:
-    obj = _expect_object(value, path)
-    tag = _dispatch(obj, path, KNOWN_KINDS, code_unknown=WRONG_NODE_KIND)
-    if tag == "Switch":
-        return _decode_switch(obj, path)
-    if tag in _TITLE_TO_HEADING_KINDS:
-        obj = _title_to_heading(obj)
-    schema = KIND_SCHEMAS[tag]
+def _decode_schema_kind(tag: str, obj: dict, path: str, schema: list[SchemaEntry]) -> Obj:
     precheck = KIND_PRECHECKS.get(tag)
     if precheck is not None:
         precheck(obj, path)
@@ -3739,6 +3742,47 @@ def _decode_kind(value: object, path: str) -> Obj:
     # Retired vocabulary (0.2.0 clean break) is NEVER preserved — the reference
     # decoder does not read it, so carrying it forward would mint a second dialect.
     return Obj(tag, _keep_undeclared(obj, fields, frozenset(known) | _RETIRED_FIELDS.get(tag, frozenset())))
+
+
+def _decode_kind_with_lowering(value: object, path: str) -> tuple[Obj, bool]:
+    obj = _expect_object(value, path)
+    tag = _dispatch(obj, path, KNOWN_KINDS, code_unknown=WRONG_NODE_KIND)
+    if tag == "Switch":
+        return _decode_switch(obj, path), False
+    if tag == "Box":
+        raw_role = obj.get("role")
+        if isinstance(raw_role, str) and raw_role in _LEGACY_BOX_ROLES:
+            box_kind = _decode_schema_kind("Box", obj, path, _LEGACY_BOX_SCHEMA)
+            fields = dict(box_kind.fields)
+            if raw_role == "Separator":
+                children_val = fields.get("children")
+                if isinstance(children_val, Arr) and len(children_val.items) > 0:
+                    _fail(
+                        WRONG_TYPE,
+                        f"{path}.children",
+                        "empty children list when lowering legacy BoxRole.Separator to NodeKind.Divider",
+                        "empty array []",
+                    )
+                div_fields: dict[str, Value] = {}
+                heading = fields.get("heading")
+                if heading is not None:
+                    div_fields["label"] = heading
+                layout = fields.get("layout")
+                if isinstance(layout, Obj) and layout.tag == "Flex" and layout.fields.get("direction") == "Vertical":
+                    div_fields["orientation"] = "Vertical"
+                return Obj("Divider", div_fields), False
+            fields["role"] = "Section"
+            if raw_role == "Dashboard":
+                fields["layout"] = Obj("Auto", {})
+                return Obj("Box", fields), False
+            return Obj("Box", fields), True
+    if tag in _TITLE_TO_HEADING_KINDS:
+        obj = _title_to_heading(obj)
+    return _decode_schema_kind(tag, obj, path, KIND_SCHEMAS[tag]), False
+
+
+def _decode_kind(value: object, path: str) -> Obj:
+    return _decode_kind_with_lowering(value, path)[0]
 
 
 def _select_multiple(obj: dict) -> bool | None:
@@ -5254,7 +5298,7 @@ def _decode_node_value_inner(value: object, path: str) -> Node:
 
     if "kind" not in obj:
         _fail(MISSING_FIELD, f"{path}.kind", "missing required field 'kind'")
-    kind = _decode_kind(obj["kind"], f"{path}.kind")
+    kind, legacy_card = _decode_kind_with_lowering(obj["kind"], f"{path}.kind")
 
     # The optional envelope members are the GENERATED node fields that are on the wire (`motion`,
     # `extraAttributes` and `keptMembers` are `hostOnly` — a host-side animation record, a consumer
@@ -5267,6 +5311,15 @@ def _decode_node_value_inner(value: object, path: str) -> Node:
             decoded = _ENVELOPE_DECODERS[member](obj[member], f"{path}.{member}")
             if decoded is not _DROP:
                 extras[member] = cast(Value, decoded)
+
+    if legacy_card:
+        raw_style = extras.get("style")
+        style_fields = dict(raw_style.fields) if isinstance(raw_style, Obj) else {}
+        if "surface" not in style_fields:
+            style_fields["surface"] = "Region"
+        if "appearance" not in style_fields:
+            style_fields["appearance"] = "Outline"
+        extras["style"] = Obj(None, style_fields)
 
     return Node(raw_id, kind, _keep_undeclared(obj, extras, _ENVELOPE_DECLARED))  # type: ignore[arg-type]
 

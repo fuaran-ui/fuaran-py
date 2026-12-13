@@ -527,7 +527,7 @@ class accessibility:  # noqa: N801 — namespace object
     callout = Accessibility(role="alert", live_region="assertive")
     progress = Accessibility(role="progressbar", live_region="polite")
     metric = Accessibility(live_region="polite")
-    dashboard = Accessibility(role="main")
+    dashboard = Accessibility(role="region")
     card = Accessibility(role="region")
     summary_list = Accessibility(role="region")
     disclosure = Accessibility(role="region")
@@ -644,6 +644,40 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         return _node(id, kind, accessibility.dashboard)
 
     @staticmethod
+    def section(
+        id: str,  # noqa: A002
+        *,
+        children: list[UiNode] | None = None,
+        heading: t.TextInput | None = None,
+    ) -> UiNode:
+        kind = t.Section(tuple(children or ()), _text(heading) if heading is not None else None)
+        return _node(id, kind, accessibility.none)
+
+    @staticmethod
+    def box(
+        id: str,  # noqa: A002
+        *,
+        children: list[UiNode] | None = None,
+        layout: t.BoxLayout | None = None,
+        role: t.BoxRole = "Group",
+        heading: t.TextInput | None = None,
+        keep_together: bool = False,
+        break_before: bool = False,
+    ) -> UiNode:
+        return _node(
+            id,
+            t.Box(
+                children=tuple(children or ()),
+                layout=layout or t.AutoLayout(),
+                role=role,
+                heading=_text(heading) if heading is not None else None,
+                keep_together=keep_together,
+                break_before=break_before,
+            ),
+            accessibility.none,
+        )
+
+    @staticmethod
     def stack(
         id: str,  # noqa: A002
         *,
@@ -726,8 +760,11 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         children: list[UiNode] | None = None,
         heading: t.TextInput | None = None,
     ) -> UiNode:
-        return _node(
-            id, t.Card(tuple(children or ()), _text(heading) if heading is not None else None), accessibility.card
+        return UiNode(
+            id=id,
+            kind=t.Card(tuple(children or ()), _text(heading) if heading is not None else None),
+            accessibility=accessibility.card,
+            style=SemanticStyle(surface="Region", appearance="Outline"),
         )
 
     @staticmethod
@@ -1128,15 +1165,16 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         )
 
     @staticmethod
-    def divider(id: str) -> UiNode:  # noqa: A002
-        """A separator — a plain horizontal rule (Phase 459: the retired ``Divider``,
-        now a ``Box`` with the ``Separator`` role). Renders
-        ``<hr class="fuaran-layout-separator">``. For a labelled / vertical separator,
-        author a :func:`box` with ``role="Separator"`` directly (mirrors ``Fuaran.divider``).
-        """
+    def divider(
+        id: str,  # noqa: A002
+        *,
+        orientation: t.Orientation = "Horizontal",
+        label: t.TextInput | None = None,
+    ) -> UiNode:
+        """A divider rule (`NodeKind.Divider`, D78) — ``<hr>`` or ``role="separator"``."""
         return _node(
             id,
-            t.Box(children=(), layout=t.FlexLayout(direction="Horizontal", wrap=False), role="Separator"),
+            t.Divider(orientation=orientation, label=_text(label) if label is not None else None),
             accessibility.none,
         )
 

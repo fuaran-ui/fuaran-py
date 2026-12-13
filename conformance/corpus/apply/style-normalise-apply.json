@@ -59,12 +59,12 @@
       "case": "UpdateStyle",
       "description": "The first vector one level down: a styled child of a layout parent is restyled to the all-default record and stores the absent slot, while its styled sibling is carried through unchanged.",
       "input": {
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"a\"},\"style\":{\"direction\":\"rtl\",\"emphasis\":\"Loud\",\"role\":\"Eyebrow\",\"tone\":\"Success\",\"voice\":\"Display\",\"weight\":\"Spacious\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Success\",\"weight\":\"Spacious\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false},\"role\":\"Group\"}}",
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"a\"},\"style\":{\"direction\":\"rtl\",\"emphasis\":\"Loud\",\"role\":\"Eyebrow\",\"tone\":\"Success\",\"voice\":\"Display\",\"weight\":\"Spacious\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Success\",\"weight\":\"Spacious\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":false}}}",
         "op": "{\"$type\":\"UpdateStyle\",\"style\":{},\"target\":\"a\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"a\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Success\",\"weight\":\"Spacious\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"},\"role\":\"Group\"}}"
+        "tree": "{\"id\":\"r\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"a\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"a\"}},{\"id\":\"b\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"b\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Success\",\"weight\":\"Spacious\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}"
       }
     }
   ]

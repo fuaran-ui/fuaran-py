@@ -40,6 +40,7 @@ def validate_node(node: Node) -> list[Finding]:
     findings: list[Finding] = []
     seen_ids: set[str] = set()
     _walk(node, "$", findings, seen_ids)
+    _check_main_landmarks(node, "$", findings)
     _check_filter_edges(node, findings)
     return findings
 
@@ -1400,6 +1401,71 @@ def _filter_edge_uses(value: Value, reader: str, path: str, out: list[tuple[str,
 
     for key, field_value in value.fields.items():
         _filter_edge_uses(field_value, reader, f"{path}.{key}", out)
+
+
+def _is_statically_hidden(node: Node) -> bool:
+    vis = node.extras.get("visible")
+    if vis is False or (isinstance(vis, Obj) and vis.tag == "Static" and vis.fields.get("value") is False):
+        return True
+    a11y = node.extras.get("accessibility")
+    if isinstance(a11y, Obj):
+        hid = a11y.fields.get("hidden")
+        if hid is True or (isinstance(hid, Obj) and hid.tag == "Static" and hid.fields.get("value") is True):
+            return True
+    return False
+
+
+def _check_main_landmarks(node: Node, path: str, findings: list[Finding]) -> None:
+    """FUARAN199 (Error; Phase 3159 / D78) — at most one non-hidden ``Main`` box per scope, never nested."""
+    scope_first_main: list[str | None] = [None]
+
+    def walk(
+        cur: Node,
+        cur_path: str,
+        first_main_ref: list[str | None],
+        hidden_depth: int,
+        active_main_id: str | None,
+    ) -> None:
+        self_hidden = _is_statically_hidden(cur)
+        effectively_hidden = hidden_depth > 0 or self_hidden
+        is_non_hidden_main = not effectively_hidden and cur.kind.tag == "Box" and cur.kind.fields.get("role") == "Main"
+        if is_non_hidden_main:
+            if active_main_id is not None:
+                findings.append(
+                    Finding(
+                        "FUARAN199",
+                        f"{cur_path}.kind.role",
+                        f"node '{cur.id}' declares BoxRole.Main which is nested inside ancestor main landmark "
+                        f"'{active_main_id}' — a document/mount scope may contain at most one statically non-hidden "
+                        "main landmark and it must not nest inside another main landmark (Phase 3159)",
+                    )
+                )
+            elif first_main_ref[0] is not None:
+                findings.append(
+                    Finding(
+                        "FUARAN199",
+                        f"{cur_path}.kind.role",
+                        f"node '{cur.id}' declares BoxRole.Main which duplicates main landmark "
+                        f"'{first_main_ref[0]}' — a document/mount scope may contain at most one statically non-hidden "
+                        "main landmark and it must not nest inside another main landmark (Phase 3159)",
+                    )
+                )
+            else:
+                first_main_ref[0] = cur.id
+
+        next_hidden = hidden_depth + (1 if self_hidden else 0)
+        next_active_main = cur.id if is_non_hidden_main else active_main_id
+        for slot in sorted(slots(cur), key=_document_order):
+            child_path = cur_path + "".join(
+                f"[{step}]" if isinstance(step, int) else f".{step}" for step in slot.address
+            )
+            if cur.kind.tag == "Mount" and slot.address[:2] == ("kind", "inputs"):
+                # Mount (§4o) is a separate document/mount scope for its SlotArg inputs.
+                walk(slot.node, child_path, [None], 0, None)
+            else:
+                walk(slot.node, child_path, first_main_ref, next_hidden, next_active_main)
+
+    walk(node, path, scope_first_main, 0, None)
 
 
 def _check_filter_edges(node: Node, findings: list[Finding]) -> None:

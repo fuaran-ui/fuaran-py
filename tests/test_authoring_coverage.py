@@ -255,7 +255,7 @@ AUTHORED: Mapping[str, Callable[[], t.UiNode]] = {
                 ),
             ),
             t.AutoLayout(),
-            "Dashboard",
+            "Section",
         ),
     ),
     "grid-action-column-clean": lambda: t.UiNode(

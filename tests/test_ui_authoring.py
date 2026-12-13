@@ -1705,6 +1705,20 @@ def _authored() -> dict[str, t.UiNode]:
             ],
         ),
         "drawing-empty": fuaran.drawing("drawing-empty", view_box=t.ViewBox(0, 0, 100, 100)),
+        "limit-shape-group-depth-at-max": node.bare(
+            fuaran.drawing(
+                "sg",
+                view_box=t.ViewBox(0, 0, 200, 100),
+                shapes=[
+                    (
+                        lambda: [
+                            s := t.Circle(5, 5, 2),
+                            *[s := t.Group((s,)) for _ in range(23)],
+                        ][-1]
+                    )()
+                ],
+            )
+        ),
         "drawing-handles": fuaran.drawing(
             "drawing-handles",
             view_box=t.ViewBox(0, 0, 100, 64),

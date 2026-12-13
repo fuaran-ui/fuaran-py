@@ -1,0 +1,61 @@
+{
+  "id": "skel-frag",
+  "kind": {
+    "$type": "Box",
+    "layout": {
+      "$type": "Auto"
+    },
+    "role": "Group",
+    "children": [
+      {
+        "id": "decl-sk",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "sk",
+          "body": {
+            "id": "sk-body",
+            "kind": {
+              "$type": "Skeleton",
+              "rows": 4000
+            }
+          }
+        }
+      },
+      {
+        "id": "ref-0",
+        "kind": {
+          "$type": "FragmentRef",
+          "name": "sk"
+        }
+      },
+      {
+        "id": "ref-1",
+        "kind": {
+          "$type": "FragmentRef",
+          "name": "sk"
+        }
+      },
+      {
+        "id": "ref-2",
+        "kind": {
+          "$type": "FragmentRef",
+          "name": "sk"
+        }
+      },
+      {
+        "id": "ref-3",
+        "kind": {
+          "$type": "FragmentRef",
+          "name": "sk"
+        }
+      },
+      {
+        "id": "ref-4",
+        "kind": {
+          "$type": "FragmentRef",
+          "name": "sk"
+        }
+      }
+    ]
+  }
+}

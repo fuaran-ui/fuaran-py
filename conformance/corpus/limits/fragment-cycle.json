@@ -1,0 +1,47 @@
+{
+  "id": "cycle-root",
+  "kind": {
+    "$type": "Box",
+    "layout": {
+      "$type": "Auto"
+    },
+    "role": "Group",
+    "children": [
+      {
+        "id": "decl-a",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "a",
+          "body": {
+            "id": "ref-b",
+            "kind": {
+              "$type": "FragmentRef",
+              "name": "b"
+            }
+          }
+        }
+      },
+      {
+        "id": "decl-b",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "b",
+          "body": {
+            "id": "ref-a",
+            "kind": {
+              "$type": "FragmentRef",
+              "name": "a"
+            }
+          }
+        }
+      },
+      {
+        "id": "entry",
+        "kind": {
+          "$type": "FragmentRef",
+          "name": "a"
+        }
+      }
+    ]
+  }
+}

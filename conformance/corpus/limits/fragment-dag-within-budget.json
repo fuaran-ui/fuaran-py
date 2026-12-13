@@ -1,0 +1,113 @@
+{
+  "id": "dag-ok-root",
+  "kind": {
+    "$type": "Box",
+    "layout": {
+      "$type": "Auto"
+    },
+    "role": "Group",
+    "children": [
+      {
+        "id": "dag-ok-decl-0",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f0",
+          "body": {
+            "id": "dag-ok-box-0",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-ok-ref-0-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f1"
+                  }
+                },
+                {
+                  "id": "dag-ok-ref-0-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f1"
+                  }
+                },
+                {
+                  "id": "dag-ok-ref-0-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f1"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-ok-decl-1",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f1",
+          "body": {
+            "id": "dag-ok-box-1",
+            "kind": {
+              "$type": "Box",
+              "layout": {
+                "$type": "Auto"
+              },
+              "role": "Group",
+              "children": [
+                {
+                  "id": "dag-ok-ref-1-0",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f2"
+                  }
+                },
+                {
+                  "id": "dag-ok-ref-1-1",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f2"
+                  }
+                },
+                {
+                  "id": "dag-ok-ref-1-2",
+                  "kind": {
+                    "$type": "FragmentRef",
+                    "name": "f2"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-ok-decl-2",
+        "kind": {
+          "$type": "FragmentDecl",
+          "name": "f2",
+          "body": {
+            "id": "dag-ok-leaf",
+            "kind": {
+              "$type": "Text",
+              "text": "leaf"
+            }
+          }
+        }
+      },
+      {
+        "id": "dag-ok-entry",
+        "kind": {
+          "$type": "FragmentRef",
+          "name": "f0"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "description": "WIRE_FORMAT.md §21 — shared adversarial amplification, recursion depth, and O(N) inline scanning vectors across all conformant hosts.",
+  "groups": [
+    {
+      "id": "fragment-dag-amplification",
+      "specSection": "21.11",
+      "cases": [
+        {
+          "id": "fragment-dag-explosion",
+          "file": "fragment-dag-explosion.json",
+          "invariant": "budget-capped",
+          "maxExpandedNodes": 100000,
+          "requiredMarker": "data-fuaran-fragment-budget=\"exceeded\"",
+          "description": "9-hop 4-way DAG within MaxNodeDepth=24 expands past 100,000 nodes unless capped."
+        },
+        {
+          "id": "fragment-dag-within-budget",
+          "file": "fragment-dag-within-budget.json",
+          "invariant": "untruncated",
+          "forbiddenMarker": "data-fuaran-fragment-budget",
+          "mustContain": "leaf",
+          "description": "Small DAG well within MaxNodes=100,000 renders completely."
+        },
+        {
+          "id": "fragment-cycle",
+          "file": "fragment-cycle.json",
+          "invariant": "cycle-stopped",
+          "requiredMarker": "fuaran-fragment-cycle-placeholder",
+          "description": "Mutual FragmentRef cycle must terminate safely with cycle marker."
+        }
+      ]
+    },
+    {
+      "id": "skeleton-cumulative-rows",
+      "specSection": "21.11",
+      "cases": [
+        {
+          "id": "skeleton-cumulative-over-limit",
+          "file": "skeleton-cumulative-over-limit.json",
+          "invariant": "skeleton-capped",
+          "maxSkeletonRows": 10000,
+          "requiredAttribute": "data-fuaran-skeleton-truncated=\"true\"",
+          "description": "5 Skeletons x 5000 rows = 25,000 requested; cumulative rendered rows capped at 10,000."
+        },
+        {
+          "id": "skeleton-cumulative-via-fragment",
+          "file": "skeleton-cumulative-via-fragment.json",
+          "invariant": "skeleton-capped",
+          "maxSkeletonRows": 10000,
+          "requiredAttribute": "data-fuaran-skeleton-truncated=\"true\"",
+          "description": "5 FragmentRefs to one 4000-row Skeleton = 20,000 requested; cumulative rendered rows capped at 10,000."
+        },
+        {
+          "id": "skeleton-cumulative-within-limit",
+          "file": "skeleton-cumulative-within-limit.json",
+          "invariant": "skeleton-complete",
+          "expectedSkeletonRows": 10000,
+          "forbiddenAttribute": "data-fuaran-skeleton-truncated",
+          "description": "2 Skeletons x 5000 rows = 10,000 total; must render all 10,000 rows untruncated."
+        }
+      ]
+    },
+    {
+      "id": "markdown-adversarial",
+      "specSection": "21.10",
+      "file": "markdown-adversarial.json"
+    },
+    {
+      "id": "theme-and-recursion",
+      "specSection": "21.5 / 21.12",
+      "cases": [
+        {
+          "id": "theme-json-over-max-depth",
+          "file": "theme-json-over-max-depth.json",
+          "invariant": "reject",
+          "expectedCode": "LIMIT_EXCEEDED",
+          "description": "258-level JSON input exceeds MaxJsonDepth=256 and refuses without throwing."
+        },
+        {
+          "id": "theme-manifest-at-max-depth",
+          "file": "theme-manifest-at-max-depth.json",
+          "invariant": "accept",
+          "description": "256-level DTCG manifest sits at MaxJsonDepth=256 and decodes cleanly."
+        },
+        {
+          "id": "theme-manifest-over-max-depth",
+          "file": "theme-manifest-over-max-depth.json",
+          "invariant": "reject",
+          "expectedCode": "LIMIT_EXCEEDED",
+          "description": "257-level DTCG manifest exceeds MaxJsonDepth=256 and refuses cleanly."
+        },
+        {
+          "id": "shape-group-over-max-depth",
+          "file": "shape-group-over-max-depth.json",
+          "invariant": "reject-decode-and-cap-render",
+          "expectedCode": "LIMIT_EXCEEDED",
+          "requiredSvgMarker": "data-fuaran-drawing-depth=\"exceeded\"",
+          "description": "25-deep Shape.Group exceeds MaxNodeDepth=24 at decode and caps SVG rendering."
+        },
+        {
+          "id": "binding-over-max-depth",
+          "file": "binding-over-max-depth.json",
+          "invariant": "reject-decode-and-cap-eval",
+          "expectedCode": "LIMIT_EXCEEDED",
+          "description": "25-deep Binding.Local chain exceeds MaxNodeDepth=24 at decode and surfaces error at eval."
+        }
+      ]
+    }
+  ]
+}

@@ -39,6 +39,7 @@ import math
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
+from ..limits import MAX_NODE_DEPTH, MAX_NODES, MAX_SKELETON_ROWS
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import FRAGMENT_SCOPE, walk
 from . import markdown
@@ -363,6 +364,11 @@ class Renderer:
         # Phase 2804 — whether a lowered chart offers its data table (host chrome,
         # never wire): ``"Offer"`` by default, ``"Off"`` renders as before.
         self.chart_table = chart_table
+        self._depth: int = 0
+        self._id_prefix: str = ""
+        self._expanding: set[str] = set()
+        self._expanded_nodes: int = 0
+        self._skeleton_rows: int = 0
 
     # ── text / value helpers ────────────────────────────────────────────────
 
@@ -444,6 +450,42 @@ class Renderer:
     # ── the node wrapper ─────────────────────────────────────────────────────
 
     def render_node(self, node: Node) -> str:
+        depth = self._depth + 1
+        eff_node = node if not self._id_prefix else Node(f"{self._id_prefix}.{node.id}", node.kind, node.extras)
+        if depth > MAX_NODE_DEPTH:
+            return text_element(
+                "div",
+                [
+                    ("id", eff_node.id),
+                    ("data-fuaran-node-id", eff_node.id),
+                    ("data-fuaran-depth-exceeded", str(MAX_NODE_DEPTH)),
+                    ("class", "fuaran-depth-exceeded"),
+                    ("role", "note"),
+                ],
+                f"[subtree omitted: nesting exceeds the wire limit MaxDepth = {MAX_NODE_DEPTH}]",
+            )
+        if self._expanding:
+            self._expanded_nodes += 1
+            if self._expanded_nodes > MAX_NODES:
+                return text_element(
+                    "div",
+                    [
+                        ("id", eff_node.id),
+                        ("data-fuaran-node-id", eff_node.id),
+                        ("class", "fuaran-depth-exceeded"),
+                        ("data-fuaran-fragment-budget", "exceeded"),
+                        ("role", "note"),
+                    ],
+                    f"[subtree omitted: expanded fragment budget exceeded (MaxNodes = {MAX_NODES})]",
+                )
+        prev_depth = self._depth
+        self._depth = depth
+        try:
+            return self._render_node_inner(eff_node)
+        finally:
+            self._depth = prev_depth
+
+    def _render_node_inner(self, node: Node) -> str:
         # fuaran#1535 — CONDITIONAL PRESENCE, before anything else is computed. A
         # resolved ``False`` on the envelope's ``visible`` predicate emits
         # NOTHING: no element, no placeholder, no ``aria-hidden``, nothing in the
@@ -991,10 +1033,16 @@ class Renderer:
         return element("div", [("class", f"fuaran-progress fuaran-progress-{tone}{indeterminate}")], "".join(parts))
 
     def _skeleton(self, node: Node, fields: dict[str, Value]) -> str:
-        rows = fields.get("rows")
-        rows = rows if isinstance(rows, int) and rows > 0 else 1
-        body = "".join(element("div", [("class", "fuaran-skeleton-row")], "") for _ in range(rows))
-        return element("div", [("class", "fuaran-skeleton")], body)
+        raw_rows = fields.get("rows")
+        requested = raw_rows if isinstance(raw_rows, int) and not isinstance(raw_rows, bool) and raw_rows > 0 else 1
+        remaining = max(0, MAX_SKELETON_ROWS - self._skeleton_rows)
+        allowed = min(requested, remaining)
+        self._skeleton_rows += allowed
+        attrs: list[tuple[str, str]] = [("class", "fuaran-skeleton")]
+        if requested > allowed:
+            attrs.append(("data-fuaran-skeleton-truncated", "true"))
+        body = "".join(element("div", [("class", "fuaran-skeleton-row")], "") for _ in range(allowed))
+        return element("div", attrs, body)
 
     def _icon(self, node: Node, fields: dict[str, Value]) -> str:
         # Phase 821 — the standalone icon-only display kind. The glyph NAME
@@ -1803,7 +1851,9 @@ class Renderer:
             return "/>"
         return f">{self._draw_tip_child(style)}</{element_name}>"
 
-    def _draw_shape(self, sh: Value) -> str:
+    def _draw_shape(self, sh: Value, depth: int = 1) -> str:
+        if depth > MAX_NODE_DEPTH:
+            return '<g class="fuaran-drawing-group fuaran-depth-exceeded" data-fuaran-drawing-depth="exceeded"/>'
         if not isinstance(sh, Obj):
             return ""
         tag = sh.tag
@@ -1811,7 +1861,7 @@ class Renderer:
         style = f.get("style")
         if tag == "Group":
             children = f.get("children")
-            inner = "".join(self._draw_shape(c) for c in children.items) if isinstance(children, Arr) else ""
+            inner = "".join(self._draw_shape(c, depth + 1) for c in children.items) if isinstance(children, Arr) else ""
             return (
                 f'<g class="fuaran-drawing-group"{self._draw_style_attrs(style, False)}>'
                 f"{self._draw_tip_child(style)}{inner}</g>"
@@ -2708,9 +2758,36 @@ class Renderer:
     def _fragment_ref(self, node: Node, fields: dict[str, Value]) -> str:
         name = fields.get("name")
         if isinstance(name, str):
+            if name in self._expanding:
+                return text_element(
+                    "div",
+                    [
+                        ("class", "fuaran-fragment-cycle-placeholder"),
+                        ("data-fuaran-fragment-cycle", name),
+                    ],
+                    f"[fuaran:fragment cycle '{name}']",
+                )
+            if self._expanded_nodes >= MAX_NODES:
+                return text_element(
+                    "div",
+                    [
+                        ("class", "fuaran-depth-exceeded"),
+                        ("data-fuaran-fragment-budget", "exceeded"),
+                        ("data-fuaran-fragment", name),
+                        ("role", "note"),
+                    ],
+                    f"[subtree omitted: expanded fragment budget exceeded (MaxNodes = {MAX_NODES})]",
+                )
             body = self.fragments.get(name)
             if body is not None:
-                return self.render_node(body)
+                prev_prefix = self._id_prefix
+                self._id_prefix = node.id
+                self._expanding.add(name)
+                try:
+                    return self.render_node(body)
+                finally:
+                    self._expanding.discard(name)
+                    self._id_prefix = prev_prefix
             return text_element(
                 "div",
                 [

@@ -35,6 +35,7 @@ from datetime import UTC, datetime
 from typing import Protocol, cast
 
 from ..compute import ComputeErr, ComputeOk, evaluate_transform
+from ..limits import MAX_NODE_DEPTH
 from ..model import Arr, Obj, Value
 
 
@@ -284,7 +285,7 @@ def render_text(text: Value, sources: BindingSourcesLike | None = None) -> str:
     return ""
 
 
-def resolve_binding(binding: Value, sources: BindingSourcesLike | None = None) -> object | None:
+def resolve_binding(binding: Value, sources: BindingSourcesLike | None = None, *, _depth: int = 1) -> object | None:
     """Resolve a decoded binding to its value, or ``None`` if not resolvable.
 
     ``Static`` → its embedded value; ``State`` / ``Query`` / ``Filter`` /
@@ -297,64 +298,26 @@ def resolve_binding(binding: Value, sources: BindingSourcesLike | None = None) -
     :raises WireSurvivabilityError: for a decoded ``Computed`` (Phase 1667) —
         the ERROR channel, which is a third outcome beside a value and absence.
     """
+    if _depth > MAX_NODE_DEPTH:
+        return None
     if isinstance(binding, Obj):
         if binding.tag == "Static":
             return binding.fields.get("value")
         if binding.tag == "Expr":
-            # Phase 1534 - the scalar expression in a slot with no coercion. A
-            # null result is ABSENCE (``None``), which is what this function's
-            # unresolved branch already means; a failed evaluation is the same
-            # ``None`` here because this seam has no error channel - a text or
-            # numeric slot goes through ``resolve_scalar_*`` above, which does.
             tag, value = _scalar_cell(_expr_as_transform(binding), sources)
             return value if tag == "resolved" else None
         if binding.tag == "Computed":
-            # A decoded ``Computed`` has nothing to compute WITH: the case's whole
-            # payload is a host closure and it crosses the wire as
-            # ``"<closure>"``. WIRE_FORMAT §5 therefore says it resolves to an
-            # ERROR naming its replacements, never to a value — and Phase 1667
-            # gave this seam the channel to say so. This arm is explicit rather
-            # than a fall-through so it stays that way: the case carries no
-            # ``key`` / ``name`` / ``nodeId`` today, but a future member named
-            # like one of those would otherwise turn a host-only computation into
-            # a resolved value through the lookup below.
-            #
-            # It RAISES rather than returning a sentinel because ``None`` here
-            # already means the slot has no value YET, and a slot that can never
-            # have one is a different fact. An exception is Python's channel for
-            # that distinction, and it is total in the only sense available: this
-            # arm never answers.
             raise WireSurvivabilityError(DECODED_COMPUTED_MESSAGE)
         if binding.tag == "Now":
-            # Phase 1663 — the host-furnished instant. The clock is NOT read
-            # here: ``sources.now`` was resolved once, host-side, for the whole
-            # render pass, which is what makes a replayed op-stream reproduce its
-            # original render instead of drifting to replay-time "now".
-            #
-            # An unset instant is ABSENCE (``None``), so the slot renders its
-            # empty surface. Deliberately loud — a host that forgets to furnish
-            # the clock must not silently render a plausible wrong date.
-            #
-            # The declared GRAIN truncates the instant BEFORE anything projects
-            # it. Before, not after: a ``Transform`` param projecting this into
-            # ``dateDiffDays`` reads only the leading ``YYYY-MM-DD``, so the
-            # truncation has to be upstream of every projection or it is not the
-            # document's declaration at all. Absent grain is ``Second``, the
-            # identity.
             instant = as_sources(sources).now
             if not instant:
                 return None
             grain = binding.fields.get("grain")
             return truncate_to_grain(grain, instant) if isinstance(grain, str) else instant
         if binding.tag == "Format":
-            # Phase 1663 — the locale-aware numeric projection. The
-            # locale-independent cases render directly and the four
-            # locale-database cases through the ``LocaleFormatter`` seam (Phase
-            # 1920); see ``_format_projection``.
-            return _format_projection(binding, sources)
-        # `State` keys on `key`; `Query` / `Filter` key on `name`; `Selection`
-        # keys on `nodeId` (0.2.0 — the accessor sentinel is off the wire, the
-        # name/id IS the lookup key).
+            return _format_projection(binding, sources, _depth=_depth + 1)
+        if binding.tag == "Local":
+            return None
         key = binding.fields.get("key")
         if key is None:
             key = binding.fields.get("name")
@@ -363,9 +326,6 @@ def resolve_binding(binding: Value, sources: BindingSourcesLike | None = None) -
         values = as_sources(sources).values
         if isinstance(key, str) and key in values:
             return values[key]
-        # Phase 629 — an unwritten `Selection` / `Filter` (or a `State` with no
-        # host value) resolves to its declared default: resolution-time
-        # defaulting IS the preselected mechanism, no store seeding.
         if "defaultValue" in binding.fields:
             return binding.fields.get("defaultValue")
     return None
@@ -409,14 +369,10 @@ def _read_default(slot: str, value: object) -> tuple[bool, object]:
     return (True, value) if readable else (False, None)
 
 
-def _resolve_at(binding: Value, sources: BindingSourcesLike | None, slot: str) -> object | None:
-    """:func:`resolve_binding` at a typed scalar slot (Phase 2945).
-
-    An unwritten ``State`` / ``Filter`` / ``Selection`` resolves to its declared
-    default only where the slot can read it (:func:`_read_default`); one it cannot
-    read resolves to nothing for the reader that declares it (ruled 2026-12-03).
-    A written value is the host's and resolves as :func:`resolve_binding` says.
-    """
+def _resolve_at(binding: Value, sources: BindingSourcesLike | None, slot: str, *, _depth: int = 1) -> object | None:
+    """:func:`resolve_binding` at a typed scalar slot (Phase 2945)."""
+    if _depth > MAX_NODE_DEPTH:
+        return None
     if isinstance(binding, Obj) and binding.tag in ("State", "Filter", "Selection"):
         if "defaultValue" in binding.fields:
             key = binding.fields.get("key")
@@ -427,7 +383,7 @@ def _resolve_at(binding: Value, sources: BindingSourcesLike | None, slot: str) -
             if not (isinstance(key, str) and key in as_sources(sources).values):
                 readable, value = _read_default(slot, binding.fields["defaultValue"])
                 return value if readable else None
-    return resolve_binding(binding, sources)
+    return resolve_binding(binding, sources, _depth=_depth)
 
 
 def resolve_display_string(binding: Value, sources: BindingSourcesLike | None = None) -> str | None:
@@ -617,11 +573,13 @@ def _scalar_cell(transform: Obj, sources: BindingSourcesLike | None) -> _ScalarO
     return ("error", None)  # >1 row — ambiguous
 
 
-def resolve_scalar_text(binding: Value, sources: BindingSourcesLike | None = None) -> str | None:
+def resolve_scalar_text(binding: Value, sources: BindingSourcesLike | None = None, *, _depth: int = 1) -> str | None:
     """Resolve a binding in a **text scalar slot** to a plain string, or ``None``
     when unresolved / ambiguous (the caller renders ``""``). A ``Transform``
     resolves to its 1×1 result cell; every other binding resolves as
     :func:`resolve_binding` then stringifies."""
+    if _depth > MAX_NODE_DEPTH:
+        return None
     if _is_expr(binding):
         assert isinstance(binding, Obj)
         tag, value = _scalar_cell(_expr_as_transform(binding), sources)
@@ -630,15 +588,19 @@ def resolve_scalar_text(binding: Value, sources: BindingSourcesLike | None = Non
         assert isinstance(binding, Obj)
         tag, value = _scalar_cell(binding, sources)
         return _cell_value_to_text(value) if tag == "resolved" else None
-    resolved = _resolve_at(binding, sources, "str")
+    resolved = _resolve_at(binding, sources, "str", _depth=_depth)
     return str(resolved) if resolved is not None else None
 
 
-def resolve_scalar_number(binding: Value, sources: BindingSourcesLike | None = None) -> float | None:
+def resolve_scalar_number(
+    binding: Value, sources: BindingSourcesLike | None = None, *, _depth: int = 1
+) -> float | None:
     """Resolve a binding in a **numeric scalar slot** to a float, or ``None`` when
     unresolved / ambiguous / non-numeric (the caller renders the em-dash). A
     ``Transform`` resolves to its 1×1 result cell (coerced numerically); every
     other binding resolves as :func:`resolve_binding` then coerces."""
+    if _depth > MAX_NODE_DEPTH:
+        return None
     if _is_expr(binding):
         assert isinstance(binding, Obj)
         tag, value = _scalar_cell(_expr_as_transform(binding), sources)
@@ -647,7 +609,7 @@ def resolve_scalar_number(binding: Value, sources: BindingSourcesLike | None = N
         assert isinstance(binding, Obj)
         tag, value = _scalar_cell(binding, sources)
         return _cell_value_to_float(value) if tag == "resolved" else None
-    resolved = _resolve_at(binding, sources, "float")
+    resolved = _resolve_at(binding, sources, "float", _depth=_depth)
     if isinstance(resolved, bool):
         return None
     if isinstance(resolved, (int, float)):
@@ -655,21 +617,11 @@ def resolve_scalar_number(binding: Value, sources: BindingSourcesLike | None = N
     return None
 
 
-def resolve_scalar_bool(binding: Value, sources: BindingSourcesLike | None = None) -> bool | None:
+def resolve_scalar_bool(binding: Value, sources: BindingSourcesLike | None = None, *, _depth: int = 1) -> bool | None:
     """Resolve a binding in a **boolean scalar slot**, or ``None`` when
-    unresolved / ambiguous / non-boolean (fuaran#1535).
-
-    The third of the trio beside :func:`resolve_scalar_text` and
-    :func:`resolve_scalar_number`, so a ``Transform`` or an ``Expr`` reaches a
-    boolean slot through the same 1×1 seam a text or numeric one does.
-
-    STRICT: only a genuine boolean resolves. ``0``, ``""`` and ``"false"`` are
-    all ``None`` rather than ``False``, because every language that has guessed
-    at truthiness has guessed differently and five hosts agreeing on a rendering
-    is the whole point of the corpus. The vocabulary already carries the total
-    spellings (``isNull``, ``=``, ``not``), so refusing costs an author nothing
-    but the explicit operator.
-    """
+    unresolved / ambiguous / non-boolean (fuaran#1535)."""
+    if _depth > MAX_NODE_DEPTH:
+        return None
     if _is_expr(binding):
         assert isinstance(binding, Obj)
         tag, value = _scalar_cell(_expr_as_transform(binding), sources)
@@ -678,7 +630,7 @@ def resolve_scalar_bool(binding: Value, sources: BindingSourcesLike | None = Non
         assert isinstance(binding, Obj)
         tag, value = _scalar_cell(binding, sources)
         return value if tag == "resolved" and isinstance(value, bool) else None
-    resolved = _resolve_at(binding, sources, "bool")
+    resolved = _resolve_at(binding, sources, "bool", _depth=_depth)
     return resolved if isinstance(resolved, bool) else None
 
 
@@ -1034,23 +986,16 @@ def resolve_locale_tag(binding: Value, sources: BindingSourcesLike | None = None
     return None
 
 
-def _format_projection(binding: Obj, sources: BindingSourcesLike | None) -> str | None:
-    """``Binding.Format`` in a slot: its numeric source projected to a string.
-
-    The locale-independent cases render here (:data:`_LOCALE_INDEPENDENT_FORMATS`);
-    the four locale-database cases render through the pass's
-    :class:`LocaleFormatter` under the resolved locale tag
-    (:data:`_LOCALE_DATABASE_FORMATS`). ``Since`` is the one case whose text is a
-    function of the HOST INSTANT as well as of its source, so the delta is taken
-    here, where the instant lives, and the phrasing helpers stay pure projections
-    of their arguments.
-    """
+def _format_projection(binding: Obj, sources: BindingSourcesLike | None, *, _depth: int = 1) -> str | None:
+    """``Binding.Format`` in a slot: its numeric source projected to a string."""
+    if _depth > MAX_NODE_DEPTH:
+        return None
     fmt = binding.fields.get("format")
     if not isinstance(fmt, Obj) or not isinstance(fmt.tag, str):
         return None
     if fmt.tag not in _LOCALE_INDEPENDENT_FORMATS and fmt.tag not in _LOCALE_DATABASE_FORMATS:
         return None
-    value = resolve_scalar_number(binding.fields.get("source"), sources)
+    value = resolve_scalar_number(binding.fields.get("source"), sources, _depth=_depth)
     if value is None:
         return None
     if fmt.tag in _LOCALE_DATABASE_FORMATS:

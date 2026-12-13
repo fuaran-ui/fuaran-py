@@ -152,7 +152,14 @@ def _carried_default(raw: object) -> Value | None:
     return None if holds_null(pruned) else from_json(pruned)
 
 
-def _structural(value: object, t: _g.T, path: str | None = None) -> Value:
+def _structural(
+    value: object,
+    t: _g.T,
+    path: str | None = None,
+    *,
+    _entered_binding: bool = False,
+    _depth_path: str | None = None,
+) -> Value:
     """A value carried structurally at a position of IDL type ``t`` (§15.8, D45).
 
     Where ``t`` names an object shape (a record, a union case by ``$type``, a kind, an op), a
@@ -166,22 +173,38 @@ def _structural(value: object, t: _g.T, path: str | None = None) -> Value:
     position is refused at its own path (``_from_json_strict``), as the action payloads are, while
     an undeclared member holding one is still dropped rather than refused.
     """
+    dpath = path if _depth_path is None else _depth_path
     if t.kind == "hosted" and t.wire_type is not None:
         t = t.wire_type
+    if not _entered_binding and t.kind == "union" and t.name == "Binding":
+        token = _enter_binding(dpath or "$")
+        try:
+            return _structural(value, t, path, _entered_binding=True, _depth_path=dpath)
+        finally:
+            _binding_depth.reset(token)
 
     def at(suffix: str) -> str | None:
         return None if path is None else path + suffix
 
+    def dat(suffix: str) -> str | None:
+        return None if dpath is None else dpath + suffix
+
     if isinstance(value, list):
         if t.kind == "list" and t.of is not None:
-            return Arr([_structural(item, t.of, at(f"[{i}]")) for i, item in enumerate(value)])
+            return Arr(
+                [_structural(item, t.of, at(f"[{i}]"), _depth_path=dat(f"[{i}]")) for i, item in enumerate(value)]
+            )
         return from_json(value) if path is None else _from_json_strict(value, path)
     if not isinstance(value, dict):
         return from_json(value) if path is None else _from_json_strict(value, path)
     if t.kind == "map" and t.of is not None:
         return Obj(
             None,
-            {k: _structural(v, t.of, at(f".{k}")) for k, v in value.items() if v is not None or path is not None},
+            {
+                k: _structural(v, t.of, at(f".{k}"), _depth_path=dat(f".{k}"))
+                for k, v in value.items()
+                if v is not None or path is not None
+            },
         )
     tag = value.get("$type")
     table = _table_for(t, tag)
@@ -196,7 +219,7 @@ def _structural(value: object, t: _g.T, path: str | None = None) -> Value:
             if not holds_null(raw):
                 fields[key] = from_json(raw)
         elif raw is not None or path is not None:
-            fields[key] = _structural(raw, member_type, at(f".{key}"))
+            fields[key] = _structural(raw, member_type, at(f".{key}"), _depth_path=dat(f".{key}"))
     return Obj(tag if isinstance(tag, str) else None, fields)
 
 
@@ -636,25 +659,29 @@ def _decode_binding(value: object, path: str) -> Value:
 
 
 def _decode_binding_case(value: object, path: str) -> Value:
-    # §3.6 lenient shape coercion: a bare JSON array or scalar where a Binding
-    # is expected is `Static` with that value (every Binding case is a
-    # `$type`-discriminated object, so an array/scalar can only mean Static).
-    if isinstance(value, list) or isinstance(value, (str, int, float, bool)):
-        return Obj("Static", {"value": from_json(value)})
-    obj = _expect_object(value, path)
-    tag = _dispatch(obj, path, BINDING_CASES | {"Bound"})
-    if tag == "Static":
-        # Phase 677 — absence is structural: a MISSING `value` means the binding
-        # carries none, and the legacy `"value": null` spelling normalises to the
-        # same thing (§16 shorthand). Neither emits a key on re-encode.
-        raw = obj.get("value")
-        static: dict[str, Value] = {} if "value" not in obj or raw is None else {"value": from_json(raw)}
-        return Obj("Static", _keep_undeclared(obj, static, _STATIC_MEMBERS))
-    if tag == "Bound":
-        # Phase 633 — the `TextSource.Bound` wrapper convention transferred to a
-        # bare-Binding slot unwraps one-to-one: decode the inner binding in place.
-        return _decode_binding(_require(obj, "binding", path), f"{path}.binding")
-    return _normalise_binding_obj(obj, path)
+    token = _enter_binding(path)
+    try:
+        # §3.6 lenient shape coercion: a bare JSON array or scalar where a Binding
+        # is expected is `Static` with that value (every Binding case is a
+        # `$type`-discriminated object, so an array/scalar can only mean Static).
+        if isinstance(value, list) or isinstance(value, (str, int, float, bool)):
+            return Obj("Static", {"value": from_json(value)})
+        obj = _expect_object(value, path)
+        tag = _dispatch(obj, path, BINDING_CASES | {"Bound"})
+        if tag == "Static":
+            # Phase 677 — absence is structural: a MISSING `value` means the binding
+            # carries none, and the legacy `"value": null` spelling normalises to the
+            # same thing (§16 shorthand). Neither emits a key on re-encode.
+            raw = obj.get("value")
+            static: dict[str, Value] = {} if "value" not in obj or raw is None else {"value": from_json(raw)}
+            return Obj("Static", _keep_undeclared(obj, static, _STATIC_MEMBERS))
+        if tag == "Bound":
+            # Phase 633 — the `TextSource.Bound` wrapper convention transferred to a
+            # bare-Binding slot unwraps one-to-one: decode the inner binding in place.
+            return _decode_binding(_require(obj, "binding", path), f"{path}.binding")
+        return _normalise_binding_obj(obj, path)
+    finally:
+        _binding_depth.reset(token)
 
 
 # ── Typed Binding.Static positions (WIRE_FORMAT.md §"Typed Static payloads", Phase 429) ─
@@ -704,85 +731,70 @@ def _typed_static_binding(
     parser can: a default it refuses is carried as the document wrote it (WIRE_FORMAT §5, ruled 2026-11-30), the
     options slots' reading (Phase 2925).
     """
-    if isinstance(value, list) or isinstance(value, (str, int, float, bool)):
-        return Obj("Static", {"value": on_typed(value, path)})
-    obj = _expect_object(value, path)
-    tag = _dispatch(obj, path, BINDING_CASES | {"Bound"})
-    if tag == "Static":
-        # Phase 677 — a MISSING `value` and an explicit `null` both mean "no
-        # payload" and share the slot's `on_null` normalisation. Where that
-        # normalisation is itself absence (`on_null=None`, e.g. the string slot)
-        # the key is omitted entirely; where the slot has a typed empty (options
-        # normalise to `[]`) that empty is emitted, so "no selection" and
-        # "selected nothing" stay distinguishable.
-        raw = obj.get("value")
-        if "value" not in obj or raw is None:
-            normalised = on_null
-        elif raw == OPAQUE:
-            normalised = on_opaque
-        else:
-            normalised = on_typed(raw, f"{path}.value")
-        static: dict[str, Value] = {} if normalised is None else {"value": normalised}
-        return Obj("Static", _keep_undeclared(obj, static, _STATIC_MEMBERS))
-    if tag == "Bound":
-        return _typed_static_binding(
-            _require(obj, "binding", path),
-            f"{path}.binding",
-            on_typed,
-            on_opaque,
-            on_null,
-            typed_default=typed_default,
-            carry_unreadable=carry_unreadable,
-        )
-    if typed_default:
+    token = _enter_binding(path)
+    try:
+        if isinstance(value, list) or isinstance(value, (str, int, float, bool)):
+            return Obj("Static", {"value": on_typed(value, path)})
+        obj = _expect_object(value, path)
+        tag = _dispatch(obj, path, BINDING_CASES | {"Bound"})
+        if tag == "Static":
+            raw = obj.get("value")
+            if "value" not in obj or raw is None:
+                normalised = on_null
+            elif raw == OPAQUE:
+                normalised = on_opaque
+            else:
+                normalised = on_typed(raw, f"{path}.value")
+            static: dict[str, Value] = {} if normalised is None else {"value": normalised}
+            return Obj("Static", _keep_undeclared(obj, static, _STATIC_MEMBERS))
+        if tag == "Bound":
+            return _typed_static_binding(
+                _require(obj, "binding", path),
+                f"{path}.binding",
+                on_typed,
+                on_opaque,
+                on_null,
+                typed_default=typed_default,
+                carry_unreadable=carry_unreadable,
+            )
+        if typed_default:
 
-        def _default(raw: object, p: str) -> Value | None:
-            if raw == OPAQUE:
-                return on_opaque
-            if not carry_unreadable:
-                return on_typed(raw, p)
-            try:
-                return on_typed(raw, p)
-            except _Fail as refused:
-                if refused.error.code == LIMIT_EXCEEDED:
-                    raise
-                return _carried_default(raw)
+            def _default(raw: object, p: str) -> Value | None:
+                if raw == OPAQUE:
+                    return on_opaque
+                if not carry_unreadable:
+                    return on_typed(raw, p)
+                try:
+                    return on_typed(raw, p)
+                except _Fail as refused:
+                    if refused.error.code == LIMIT_EXCEEDED:
+                        raise
+                    return _carried_default(raw)
 
-        return _normalise_binding_obj(obj, path, on_default=_default)
-    return _normalise_binding_obj(obj, path)
+            return _normalise_binding_obj(obj, path, on_default=_default)
+        return _normalise_binding_obj(obj, path)
+    finally:
+        _binding_depth.reset(token)
 
 
 def _decode_binding_scalar(value: object, path: str, expect: Callable[[object, str], Value], what: str) -> Value:
-    """A ``Binding<str>`` / ``Binding<bool>`` slot — the typed SCALAR positions.
-
-    Written out rather than routed through :func:`_typed_static_binding` for one
-    reason: an absent / ``null`` ``Static`` payload at a scalar slot is a REFUSAL
-    on the reference host (``requireString``/``requireBool`` reject ``JNull``),
-    and that helper's ``on_null`` parameter can only normalise, never refuse.
-
-    §3.6's bare-scalar coercion is about SHAPE — every ``Binding`` case is a
-    ``$type``-discriminated object, so a bare scalar can only mean ``Static`` —
-    and the slot's own ``'T`` still governs the VALUE. Without the type check
-    ``{"hidden": "yes"}`` decoded happily with its value preserved, which is why
-    this host answered none of the corpus's a11y reject vectors.
-
-    The non-``Static`` arms keep the untyped ``defaultValue`` handling the
-    pre-429 typed slots already have (see :func:`_typed_static_binding`'s
-    ``typed_default`` note): routing those onto the slot parser is a separate
-    behaviour change with no fixture pinning it.
-    """
-    if isinstance(value, list) or isinstance(value, (str, int, float, bool)):
-        return Obj("Static", {"value": expect(value, path)})
-    obj = _expect_object(value, path)
-    tag = _dispatch(obj, path, BINDING_CASES | {"Bound"})
-    if tag == "Static":
-        raw = obj.get("value")
-        if "value" not in obj or raw is None:
-            _fail(WRONG_TYPE, f"{path}.value", f"expected {what} at {path}.value")
-        return Obj("Static", _keep_undeclared(obj, {"value": expect(raw, f"{path}.value")}, _STATIC_MEMBERS))
-    if tag == "Bound":
-        return _decode_binding_scalar(_require(obj, "binding", path), f"{path}.binding", expect, what)
-    return _normalise_binding_obj(obj, path)
+    """A ``Binding<str>`` / ``Binding<bool>`` slot — the typed SCALAR positions."""
+    token = _enter_binding(path)
+    try:
+        if isinstance(value, list) or isinstance(value, (str, int, float, bool)):
+            return Obj("Static", {"value": expect(value, path)})
+        obj = _expect_object(value, path)
+        tag = _dispatch(obj, path, BINDING_CASES | {"Bound"})
+        if tag == "Static":
+            raw = obj.get("value")
+            if "value" not in obj or raw is None:
+                _fail(WRONG_TYPE, f"{path}.value", f"expected {what} at {path}.value")
+            return Obj("Static", _keep_undeclared(obj, {"value": expect(raw, f"{path}.value")}, _STATIC_MEMBERS))
+        if tag == "Bound":
+            return _decode_binding_scalar(_require(obj, "binding", path), f"{path}.binding", expect, what)
+        return _normalise_binding_obj(obj, path)
+    finally:
+        _binding_depth.reset(token)
 
 
 def _decode_binding_string(value: object, path: str) -> Value:
@@ -1703,7 +1715,7 @@ def _decode_local_binding(obj: dict, path: str) -> Value:
                 " different places depending on who read it",
             )
         _expect_string(obj["commitTo"], f"{path}.commitTo")
-    return _structural(obj, _BINDING)
+    return _structural(obj, _BINDING, _entered_binding=True, _depth_path=path)
 
 
 def _check_locale_source(value: object, path: str) -> None:
@@ -1748,7 +1760,7 @@ def _normalise_binding_obj(
         # §16 lenient alias, so the alias normalises here and re-encodes canonical.
         # The `locale` is read as the `LocaleSource` it is declared (Phase 2961).
         _check_locale_source(_require(obj, "locale", path), f"{path}.locale")
-        format_fields = cast(Obj, _structural(obj, _BINDING)).fields
+        format_fields = cast(Obj, _structural(obj, _BINDING, _entered_binding=True, _depth_path=path)).fields
         fmt = format_fields.get("format")
         if isinstance(fmt, Obj) and fmt.tag == "Date":
             format_fields["format"] = Obj("DateTime", fmt.fields)
@@ -1809,7 +1821,7 @@ def _normalise_binding_obj(
         # ``defaultValue`` is carried by ``_carried_default`` (WIRE_FORMAT §5, rule 4): a default still
         # holding a ``null`` array element is no default, never written. The structural pass kept that
         # ``null`` and wrote it, where every other host drops it. Every other argument is unchanged.
-        out = cast(Obj, _structural(obj, _BINDING))
+        out = cast(Obj, _structural(obj, _BINDING, _entered_binding=True, _depth_path=path))
         args_raw, args = obj.get("args"), out.fields.get("args")
         if isinstance(args_raw, dict) and isinstance(args, Obj):
             for name, arg in args_raw.items():
@@ -1818,13 +1830,13 @@ def _normalise_binding_obj(
         return out
     if tag == "Filter" and "defaultValue" in obj:
         # Phase 2911 — the Filter's default is carried as State's and Selection's are.
-        out = cast(Obj, _structural(obj, _BINDING))
+        out = cast(Obj, _structural(obj, _BINDING, _entered_binding=True, _depth_path=path))
         out.fields.pop("defaultValue", None)
         default = decode_default(obj["defaultValue"], f"{path}.defaultValue")
         if default is not None:
             out.fields["defaultValue"] = default
         return out
-    return _structural(obj, _BINDING)
+    return _structural(obj, _BINDING, _entered_binding=True, _depth_path=path)
 
 
 def _expr_walk(expr: object, seen: list[str], counter: list[int]) -> bool:
@@ -2698,6 +2710,14 @@ def _decode_curve_command_array(value: object, path: str) -> Value:
 
 @_keeping_case("Shape")
 def _decode_shape(value: object, path: str) -> Value:
+    token = _enter_shape(path)
+    try:
+        return _decode_shape_inner(value, path)
+    finally:
+        _shape_depth.reset(token)
+
+
+def _decode_shape_inner(value: object, path: str) -> Value:
     obj = _expect_object(value, path)
     tag = _dispatch(obj, path, DRAW_SHAPE_CASES)
     style = _decode_draw_style(obj["style"], f"{path}.style") if "style" in obj else Obj(None, {})
@@ -5151,11 +5171,37 @@ if set(_ENVELOPE_MEMBERS) != set(_ENVELOPE_DECODERS):
 
 _walk_depth: ContextVar[int] = ContextVar("fuaran_walk_depth", default=0)
 _walk_nodes: ContextVar[int] = ContextVar("fuaran_walk_nodes", default=0)
+_binding_depth: ContextVar[int] = ContextVar("fuaran_binding_depth", default=0)
+_shape_depth: ContextVar[int] = ContextVar("fuaran_shape_depth", default=0)
 
 
 def _reset_walk() -> None:
     _walk_depth.set(0)
     _walk_nodes.set(0)
+    _binding_depth.set(0)
+    _shape_depth.set(0)
+
+
+def _enter_binding(path: str):
+    depth = _binding_depth.get()
+    if depth >= MAX_NODE_DEPTH:
+        _fail(
+            LIMIT_EXCEEDED,
+            path,
+            f"binding nesting deeper than the wire limit MAX_NODE_DEPTH = {MAX_NODE_DEPTH}",
+        )
+    return _binding_depth.set(depth + 1)
+
+
+def _enter_shape(path: str):
+    depth = _shape_depth.get()
+    if depth >= MAX_NODE_DEPTH:
+        _fail(
+            LIMIT_EXCEEDED,
+            path,
+            f"shape group nesting deeper than the wire limit MAX_NODE_DEPTH = {MAX_NODE_DEPTH}",
+        )
+    return _shape_depth.set(depth + 1)
 
 
 def _decode_node_value(value: object, path: str) -> Node:

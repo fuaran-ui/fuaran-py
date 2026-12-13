@@ -58,7 +58,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from ..limits import MAX_NODE_DEPTH
+from ..limits import MAX_NODE_DEPTH, MAX_NODES
 from ..model import Arr, Node, Obj, Value
 from . import markdown as _markdown
 from .bindings import (
@@ -509,6 +509,8 @@ class _EmailRenderer:
         self.options = options
         self.sources = sources
         self.fragments = fragments
+        self._expanding: set[str] = set()
+        self._expanded_nodes: int = 0
 
     # ── text + style helpers ────────────────────────────────────────────────
 
@@ -577,6 +579,14 @@ class _EmailRenderer:
                 [("style", self._text_in(MUTED_COLOUR, "font-size:13px;"))],
                 f"[subtree omitted: nesting exceeds the wire limit MaxDepth = {MAX_NODE_DEPTH}]",
             )
+        if self._expanding:
+            self._expanded_nodes += 1
+            if self._expanded_nodes > MAX_NODES:
+                return text_element(
+                    "p",
+                    [("style", self._text_in(MUTED_COLOUR, "font-size:13px;"))],
+                    f"[subtree omitted: expanded fragment budget exceeded (MaxNodes = {MAX_NODES})]",
+                )
         # fuaran#1535 — conditional presence. A digest that shows a node the page
         # removed is not a digest of the page.
         if not is_node_visible(node.extras.get("visible"), self.sources):
@@ -757,9 +767,25 @@ class _EmailRenderer:
     def _fragment_ref(self, node: Node, fields: dict[str, Value], depth: int) -> str:
         name = fields.get("name")
         if isinstance(name, str):
+            if name in self._expanding:
+                return text_element(
+                    "p",
+                    [("style", self._text_in(MUTED_COLOUR, "font-size:13px;"))],
+                    f"[fuaran:fragment cycle '{name}']",
+                )
+            if self._expanded_nodes >= MAX_NODES:
+                return text_element(
+                    "p",
+                    [("style", self._text_in(MUTED_COLOUR, "font-size:13px;"))],
+                    f"[subtree omitted: expanded fragment budget exceeded (MaxNodes = {MAX_NODES})]",
+                )
             body = self.fragments.get(name)
             if body is not None:
-                return self.render(body, depth + 1)
+                self._expanding.add(name)
+                try:
+                    return self.render(body, depth + 1)
+                finally:
+                    self._expanding.discard(name)
             return text_element(
                 "p",
                 [("style", self._text_in(MUTED_COLOUR, "font-size:13px;"))],

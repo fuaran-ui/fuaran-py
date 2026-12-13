@@ -20,7 +20,10 @@ import json
 from fuaran_ui.limits import (
     MAX_ARRAY_LENGTH,
     MAX_JSON_DEPTH,
+    MAX_MARKDOWN_DEPTH,
     MAX_NODE_DEPTH,
+    MAX_NODES,
+    MAX_SKELETON_ROWS,
     MAX_STRING_LENGTH,
 )
 from fuaran_ui.ops.decode import decode_op
@@ -184,3 +187,127 @@ def test_a_shape_failure_does_not_poison_the_next_decode() -> None:
 def test_a_refused_op_decode_does_not_poison_the_next() -> None:
     assert not decode_op(nested_batch(MAX_NODE_DEPTH + 1)).ok
     assert decode_op(nested_batch(MAX_NODE_DEPTH)).ok
+
+
+def _nested_local_binding(levels: int) -> str:
+    head = '{"$type":"Local","flushOn":{"$type":"OnBlur"},"format":"<closure>","initialFrom":'
+    leaf = '{"$type":"Static","value":"ok"}'
+    inner = head * (levels - 1) + leaf + ',"parse":"<closure>"}' * (levels - 1)
+    return json.dumps({"id": "lb", "kind": {"$type": "Text", "text": {"$type": "Bound", "binding": json.loads(inner)}}})
+
+
+def _nested_shape_groups(levels: int) -> str:
+    shape: dict = {"$type": "Circle", "cx": 5, "cy": 5, "r": 2, "style": {}}
+    for _ in range(levels - 1):
+        shape = {"$type": "Group", "children": [shape], "style": {}}
+    return json.dumps(
+        {
+            "id": "sg",
+            "kind": {
+                "$type": "Drawing",
+                "shapes": [shape],
+                "style": {},
+                "viewBox": {"height": 100, "minX": 0, "minY": 0, "width": 200},
+            },
+        }
+    )
+
+
+def test_binding_and_shape_group_depth_boundaries() -> None:
+    assert MAX_MARKDOWN_DEPTH == 32
+    ok_binding = decode_node(_nested_local_binding(MAX_NODE_DEPTH))
+    assert ok_binding.ok, getattr(ok_binding, "error", None)
+    bad_binding = decode_node(_nested_local_binding(MAX_NODE_DEPTH + 1))
+    assert not bad_binding.ok
+    assert bad_binding.error.code == LIMIT_EXCEEDED
+
+    ok_shape = decode_node(_nested_shape_groups(MAX_NODE_DEPTH))
+    assert ok_shape.ok, getattr(ok_shape, "error", None)
+    bad_shape = decode_node(_nested_shape_groups(MAX_NODE_DEPTH + 1))
+    assert not bad_shape.ok
+    assert bad_shape.error.code == LIMIT_EXCEEDED
+
+
+def test_renderer_fragment_cycle_budget_skeleton_drawing_and_binding_caps() -> None:
+    from fuaran_ui.model import Arr, Node, Obj
+    from fuaran_ui.renderer import render_email, render_html, render_markdown
+    from fuaran_ui.renderer.render import Renderer
+    from fuaran_ui.renderer.speech import project as project_speech
+
+    # Hand-built >24-deep Shape.Group and Format chain exercise renderer-layer truncation too.
+    deep_shape: Obj = Obj("Circle", {"cx": 5, "cy": 5, "r": 2, "style": Obj(None, {})})
+    for _ in range(MAX_NODE_DEPTH + 3):
+        deep_shape = Obj("Group", {"children": Arr([deep_shape]), "style": Obj(None, {})})
+    drawing_doc = Node(
+        "d",
+        Obj("Drawing", {"shapes": Arr([deep_shape]), "viewBox": Obj(None, {"width": 10, "height": 10})}),
+        {},
+    )
+    svg_html = render_html(drawing_doc)
+    assert 'data-fuaran-drawing-depth="exceeded"' in svg_html
+
+    fmt_chain: Obj = Obj("Static", {"value": 42})
+    for _ in range(MAX_NODE_DEPTH + 4):
+        fmt_chain = Obj(
+            "Format",
+            {
+                "format": Obj("Number", {}),
+                "locale": Obj("Ambient", {}),
+                "source": fmt_chain,
+            },
+        )
+    deep_fmt_node = Node("f", Obj("Text", {"text": Obj("Bound", {"binding": fmt_chain})}), {})
+    assert render_html(deep_fmt_node)  # does not raise RecursionError
+
+    # Shared limits/ corpus fixtures when present.
+    from _corpus import CORPUS_ROOT
+
+    limits_dir = CORPUS_ROOT / "limits"
+    if not (limits_dir / "manifest.json").is_file():
+        return
+
+    for name in ("binding-over-max-depth.json", "shape-group-over-max-depth.json", "theme-json-over-max-depth.json"):
+        res = decode_node((limits_dir / name).read_text(encoding="utf-8"))
+        assert not res.ok, name
+        assert res.error.code == LIMIT_EXCEEDED, name
+
+    cyc = decode_node((limits_dir / "fragment-cycle.json").read_text(encoding="utf-8"))
+    assert cyc.ok, getattr(cyc, "error", None)
+    cyc_html = render_html(cyc.value)
+    assert "data-fuaran-fragment-cycle" in cyc_html
+    assert render_markdown(cyc.value)
+    assert render_email(cyc.value)
+    project_speech(cyc.value)
+
+    dag_over = decode_node((limits_dir / "fragment-dag-explosion.json").read_text(encoding="utf-8"))
+    assert dag_over.ok, getattr(dag_over, "error", None)
+    over_html = render_html(dag_over.value)
+    assert 'data-fuaran-fragment-budget="exceeded"' in over_html
+    assert render_markdown(dag_over.value)
+    assert render_email(dag_over.value)
+    project_speech(dag_over.value)
+
+    dag_within = decode_node((limits_dir / "fragment-dag-within-budget.json").read_text(encoding="utf-8"))
+    assert dag_within.ok, getattr(dag_within, "error", None)
+    within_html = render_html(dag_within.value)
+    assert 'data-fuaran-fragment-budget="exceeded"' not in within_html
+
+    skel_over = decode_node((limits_dir / "skeleton-cumulative-over-limit.json").read_text(encoding="utf-8"))
+    assert skel_over.ok, getattr(skel_over, "error", None)
+    skel_over_html = render_html(skel_over.value)
+    assert skel_over_html.count("fuaran-skeleton-row") == MAX_SKELETON_ROWS
+    assert 'data-fuaran-skeleton-truncated="true"' in skel_over_html
+
+    skel_frag = decode_node((limits_dir / "skeleton-cumulative-via-fragment.json").read_text(encoding="utf-8"))
+    assert skel_frag.ok, getattr(skel_frag, "error", None)
+    skel_frag_html = render_html(skel_frag.value)
+    assert skel_frag_html.count("fuaran-skeleton-row") == MAX_SKELETON_ROWS
+    assert 'data-fuaran-skeleton-truncated="true"' in skel_frag_html
+
+    skel_within = decode_node((limits_dir / "skeleton-cumulative-within-limit.json").read_text(encoding="utf-8"))
+    assert skel_within.ok, getattr(skel_within, "error", None)
+    skel_within_html = render_html(skel_within.value)
+    assert skel_within_html.count("fuaran-skeleton-row") == MAX_SKELETON_ROWS
+    assert 'data-fuaran-skeleton-truncated="true"' not in skel_within_html
+    assert isinstance(Renderer(None, {}), Renderer)
+    assert MAX_NODES == 100000

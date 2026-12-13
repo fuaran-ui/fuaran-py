@@ -44,9 +44,12 @@ marker — see :func:`_markdown_destination`.
 
 from __future__ import annotations
 
+from bisect import bisect_left
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from ..limits import MAX_MARKDOWN_DEPTH
 from .egress import (
     EGRESS_REFUSAL_URL,
     PERMISSIVE_EGRESS,
@@ -137,7 +140,7 @@ _NAMED_ENTITIES = {
 
 def _try_decode_entity(text: str, i: int) -> tuple[str, int] | None:
     """Decode an entity at ``text[i]`` (``&``). Returns ``(chars, next)`` or None."""
-    semi = text.find(";", i)
+    semi = text.find(";", i, i + 36)
     if semi < 0 or semi == i + 1:
         return None
     body = text[i + 1 : semi]
@@ -176,31 +179,170 @@ def _norm_label(s: str) -> str:
     return "".join(out)
 
 
-def _scan_code_span(text: str, i: int) -> tuple[tuple, int] | None:
+@dataclass
+class _InlineIndex:
+    """O(N) pre-indexed punctuation & bracket tables for inline scanning."""
+
+    bt_end: dict[int, int]
+    runs_by_len: dict[int, list[int]]
+    bracket_match: dict[int, int]
+    gt_pos: list[int] | None
+    dq_pos: list[int] | None
+    sq_pos: list[int] | None
+    next_non_ws: list[int] | None
+    bare_stop: dict[int, tuple[int, bool]]
+
+
+def _collect_char_positions(text: str, ch: str) -> list[int]:
+    out: list[int] = []
+    pos = text.find(ch)
+    while pos >= 0:
+        out.append(pos)
+        pos = text.find(ch, pos + 1)
+    return out
+
+
+def _next_pos(positions: list[int], start: int) -> int:
+    idx = bisect_left(positions, start)
+    return positions[idx] if idx < len(positions) else -1
+
+
+def _code_span_end_idx(bt_end: dict[int, int], runs_by_len: dict[int, list[int]], i: int) -> int:
+    open_end = bt_end.get(i, -1)
+    if open_end < 0:
+        return -1
+    open_len = open_end - i
+    positions = runs_by_len.get(open_len)
+    if not positions:
+        return -1
+    idx = bisect_left(positions, open_end)
+    return bt_end[positions[idx]] if idx < len(positions) else -1
+
+
+def _build_inline_index(text: str) -> _InlineIndex:
     n = len(text)
-    j = i
-    while j < n and text[j] == "`":
-        j += 1
-    open_len = j - i
-    k = j
-    close_start = -1
-    while k < n and close_start < 0:
-        if text[k] == "`":
-            m = k
+    bt_end: dict[int, int] = {}
+    runs_by_len: dict[int, list[int]] = {}
+    if "`" in text:
+        k = text.find("`")
+        while k >= 0:
+            m = k + 1
             while m < n and text[m] == "`":
                 m += 1
-            if m - k == open_len:
-                close_start = k
-            k = m
-        else:
-            k += 1
-    if close_start < 0:
+            bt_end[k] = m
+            runs_by_len.setdefault(m - k, []).append(k)
+            k = text.find("`", m)
+
+    bracket_match: dict[int, int] = {}
+    if "[" in text and "]" in text:
+        open_stack: list[int] = []
+        i = 0
+        while i < n:
+            c = text[i]
+            if c == "\\" and i + 1 < n:
+                i += 2
+            elif c == "`":
+                ce = _code_span_end_idx(bt_end, runs_by_len, i)
+                i = ce if ce >= 0 else i + 1
+            elif c == "[":
+                open_stack.append(i)
+                i += 1
+            elif c == "]":
+                if open_stack:
+                    bracket_match[open_stack.pop()] = i
+                i += 1
+            else:
+                i += 1
+
+    nnw: list[int] | None = None
+    bare_stop: dict[int, tuple[int, bool]] = {}
+    if bracket_match and "(" in text:
+        start_after_paren = [close + 2 for close in bracket_match.values() if close + 1 < n and text[close + 1] == "("]
+        if start_after_paren:
+            nnw = [n] * (n + 1)
+            cur = n
+            for k in range(n - 1, -1, -1):
+                if text[k] not in " \t\n":
+                    cur = k
+                nnw[k] = cur
+            url_starts = {nnw[s] for s in start_after_paren if nnw[s] < n and text[nnw[s]] != "<"}
+            if url_starts:
+                depth = 0
+                buckets: defaultdict[int, list[int]] = defaultdict(list)
+                p = 0
+                while p < n:
+                    c = text[p]
+                    if p in url_starts:
+                        buckets[depth].append(p)
+                    if c in " \t\n":
+                        if buckets:
+                            for u_list in buckets.values():
+                                for u0 in u_list:
+                                    bare_stop[u0] = (p, True)
+                            buckets.clear()
+                        depth = 0
+                        p += 1
+                    elif c == "\\":
+                        if p + 1 < n and _is_ascii_punct(text[p + 1]):
+                            p += 2
+                        else:
+                            p += 1
+                    elif c == "(":
+                        depth += 1
+                        p += 1
+                    elif c == ")":
+                        closing = buckets.pop(depth, None)
+                        if closing:
+                            for u0 in closing:
+                                bare_stop[u0] = (p, False)
+                        if depth > 0:
+                            depth -= 1
+                        p += 1
+                    else:
+                        p += 1
+                for u_list in buckets.values():
+                    for u0 in u_list:
+                        bare_stop[u0] = (n, False)
+
+    return _InlineIndex(
+        bt_end=bt_end,
+        runs_by_len=runs_by_len,
+        bracket_match=bracket_match,
+        gt_pos=None,
+        dq_pos=None,
+        sq_pos=None,
+        next_non_ws=nnw,
+        bare_stop=bare_stop,
+    )
+
+
+def _find_char(idx: _InlineIndex, text: str, ch: str, start: int) -> int:
+    if ch == ">":
+        if idx.gt_pos is None:
+            idx.gt_pos = _collect_char_positions(text, ">")
+        return _next_pos(idx.gt_pos, start)
+    if ch == '"':
+        if idx.dq_pos is None:
+            idx.dq_pos = _collect_char_positions(text, '"')
+        return _next_pos(idx.dq_pos, start)
+    if idx.sq_pos is None:
+        idx.sq_pos = _collect_char_positions(text, "'")
+    return _next_pos(idx.sq_pos, start)
+
+
+def _scan_code_span(idx: _InlineIndex, text: str, i: int) -> tuple[tuple, int] | None:
+    open_end = idx.bt_end.get(i, -1)
+    if open_end < 0:
         return None
-    raw = text[j:close_start]
+    open_len = open_end - i
+    close_end = _code_span_end_idx(idx.bt_end, idx.runs_by_len, i)
+    if close_end < 0:
+        return None
+    raw = text[open_end : close_end - open_len]
     collapsed = raw.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
     if len(collapsed) >= 2 and collapsed[0] == " " and collapsed[-1] == " " and collapsed.strip() != "":
         collapsed = collapsed[1:-1]
-    return (("raw", "<code>" + _escape_html(collapsed) + "</code>"), close_start + open_len)
+    return (("raw", "<code>" + _escape_html(collapsed) + "</code>"), close_end)
 
 
 def _is_scheme_char(c: str) -> bool:
@@ -250,8 +392,8 @@ def _egress_attrs(markers: list[tuple[str, str]]) -> str:
     return "".join(" " + k + '="' + _escape_html(v) + '"' for k, v in markers)
 
 
-def _scan_autolink(policy: EgressPolicy, text: str, i: int) -> tuple[tuple, int] | None:
-    close = text.find(">", i)
+def _scan_autolink(idx: _InlineIndex, policy: EgressPolicy, text: str, i: int) -> tuple[tuple, int] | None:
+    close = _find_char(idx, text, ">", i + 1)
     if close < 0:
         return None
     body = text[i + 1 : close]
@@ -300,121 +442,123 @@ def _scan_autolink(policy: EgressPolicy, text: str, i: int) -> tuple[tuple, int]
     return None
 
 
-def _scan_inline_destination(text: str, start: int) -> tuple[str, str | None, int] | None:
+def _scan_inline_destination(idx: _InlineIndex, text: str, start: int) -> tuple[str, str | None, int] | None:
     n = len(text)
-    i = start
-    while i < n and text[i] in " \n\t":
-        i += 1
+    if start >= n:
+        return None
+    i = idx.next_non_ws[start] if idx.next_non_ws is not None else start
+    if idx.next_non_ws is None:
+        while i < n and text[i] in " \n\t":
+            i += 1
     url = ""
+    url_start = -1
+    stop_idx = -1
     ok = True
     if i < n and text[i] == "<":
-        close = text.find(">", i)
+        close = _find_char(idx, text, ">", i + 1)
         if close < 0:
             ok = False
         else:
             url = text[i + 1 : close]
             i = close + 1
     else:
-        depth = 0
-        parts: list[str] = []
-        go = True
-        while go and i < n:
-            c = text[i]
-            if c in " \t\n":
-                go = False
-            elif c == "(":
-                depth += 1
-                parts.append(c)
-                i += 1
-            elif c == ")":
-                if depth == 0:
-                    go = False
-                else:
-                    depth -= 1
-                    parts.append(c)
-                    i += 1
-            elif c == "\\" and i + 1 < n and _is_ascii_punct(text[i + 1]):
-                parts.append(text[i + 1])
-                i += 2
-            else:
-                parts.append(c)
-                i += 1
-        url = "".join(parts)
+        stop_info = idx.bare_stop.get(i)
+        if stop_info is None:
+            return None
+        stop_idx, _hit_ws = stop_info
+        url_start = i
+        i = stop_idx
     title: str | None = None
     if ok:
-        j = i
-        while j < n and text[j] in " \t\n":
-            j += 1
+        j = idx.next_non_ws[i] if idx.next_non_ws is not None else i
+        if idx.next_non_ws is None:
+            while j < n and text[j] in " \t\n":
+                j += 1
         if j < n and text[j] in "\"'":
             q = text[j]
-            t_close = text.find(q, j + 1)
+            t_close = _find_char(idx, text, q, j + 1)
             if t_close >= 0:
                 title = text[j + 1 : t_close]
-                i = t_close + 1
-                while i < n and text[i] in " \t\n":
-                    i += 1
+                after_title = t_close + 1
+                i = idx.next_non_ws[after_title] if idx.next_non_ws is not None else after_title
+                if idx.next_non_ws is None:
+                    while i < n and text[i] in " \t\n":
+                        i += 1
     if not ok:
         return None
     if i < n and text[i] == ")":
+        if url_start >= 0:
+            # Decode backslash escapes only on accepted destinations.
+            parts: list[str] = []
+            k = url_start
+            while k < stop_idx:
+                c = text[k]
+                if c == "\\" and k + 1 < n and _is_ascii_punct(text[k + 1]):
+                    parts.append(text[k + 1])
+                    k += 2
+                else:
+                    parts.append(c)
+                    k += 1
+            url = "".join(parts)
         return (url, title, i + 1)
     return None
 
 
-def _match_bracket(text: str, open0: int) -> int:
-    n = len(text)
-    i = open0 + 1
-    depth = 1
-    while i < n:
-        c = text[i]
-        if c == "\\" and i + 1 < n:
-            i += 2
-        elif c == "`":
-            cs = _scan_code_span(text, i)
-            i = cs[1] if cs else i + 1
-        elif c == "[":
-            depth += 1
-            i += 1
-        elif c == "]":
-            depth -= 1
-            if depth == 0:
-                return i
-            i += 1
-        else:
-            i += 1
-    return -1
+def _match_bracket(idx: _InlineIndex, _text: str, open0: int) -> int:
+    return idx.bracket_match.get(open0, -1)
 
 
 def _render_inlines(nodes: list) -> str:
     out: list[str] = []
-    for node in nodes:
-        tag = node[0]
-        if tag == "text":
-            out.append(_escape_html(node[1]))
-        elif tag == "raw":
-            out.append(node[1])
-        elif tag == "emph":
-            out.append("<em>" + _render_inlines(node[1]) + "</em>")
-        elif tag == "strong":
-            out.append("<strong>" + _render_inlines(node[1]) + "</strong>")
-        elif tag == "strike":
-            out.append("<del>" + _render_inlines(node[1]) + "</del>")
-        elif tag == "soft":
-            out.append("\n")
-        elif tag == "hard":
-            out.append("<br />\n")
+    stack: list[tuple[str, list | str]] = [("seq", nodes)]
+    while stack:
+        kind, payload = stack.pop()
+        if kind == "lit":
+            assert isinstance(payload, str)
+            out.append(payload)
+            continue
+        assert isinstance(payload, list)
+        # Push remaining items in reverse onto stack so order is preserved iteratively.
+        for item in reversed(payload):
+            tag = item[0]
+            if tag == "text":
+                stack.append(("lit", _escape_html(item[1])))
+            elif tag == "raw":
+                stack.append(("lit", item[1]))
+            elif tag == "emph":
+                stack.append(("lit", "</em>"))
+                stack.append(("seq", item[1]))
+                stack.append(("lit", "<em>"))
+            elif tag == "strong":
+                stack.append(("lit", "</strong>"))
+                stack.append(("seq", item[1]))
+                stack.append(("lit", "<strong>"))
+            elif tag == "strike":
+                stack.append(("lit", "</del>"))
+                stack.append(("seq", item[1]))
+                stack.append(("lit", "<del>"))
+            elif tag == "soft":
+                stack.append(("lit", "\n"))
+            elif tag == "hard":
+                stack.append(("lit", "<br />\n"))
     return "".join(out)
 
 
 def _plain_text(nodes: list) -> str:
     out: list[str] = []
-    for node in nodes:
-        tag = node[0]
-        if tag == "text":
-            out.append(node[1])
-        elif tag in ("emph", "strong", "strike"):
-            out.append(_plain_text(node[1]))
-        elif tag in ("soft", "hard"):
-            out.append(" ")
+    stack: list[list] = [nodes]
+    while stack:
+        seq = stack.pop()
+        for item in reversed(seq):
+            tag = item[0]
+            if tag == "text":
+                stack.append([("_lit", item[1])])
+            elif tag == "_lit":
+                out.append(item[1])
+            elif tag in ("emph", "strong", "strike"):
+                stack.append(item[1])
+            elif tag in ("soft", "hard"):
+                out.append(" ")
     return "".join(out)
 
 
@@ -464,7 +608,37 @@ def _cited_span(citation: Citation, title_attr: str, inner: str) -> str:
     )
 
 
-def _tokenize(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, text: str) -> list:
+def _lookup_ref(refs: dict, max_ref_len: int, text: str, start: int, end: int) -> tuple | None:
+    """CommonMark ref-label match bounded by max_ref_len so unmatched deep brackets run in O(1)."""
+    if not refs:
+        return None
+    while start < end and _is_ws(text[start]):
+        start += 1
+    while end > start and _is_ws(text[end - 1]):
+        end -= 1
+    out: list[str] = []
+    in_ws = False
+    k = start
+    while k < end:
+        ch = text[k]
+        if _is_ws(ch):
+            in_ws = True
+        else:
+            if in_ws:
+                out.append(" ")
+                if len(out) > max_ref_len:
+                    return None
+                in_ws = False
+            out.append(ch.lower())
+            if len(out) > max_ref_len:
+                return None
+        k += 1
+    return refs.get("".join(out))
+
+
+def _tokenize(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, text: str, depth: int = 0) -> list:
+    idx = _build_inline_index(text)
+    max_ref_len = max((len(k) for k in refs), default=0)
     toks: list = []
     n = len(text)
     i = 0
@@ -480,7 +654,7 @@ def _tokenize(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, t
 
     def make_image(label_text: str, url: str, title_opt: str | None) -> None:
         flush()
-        alt = _plain_text(_parse_inlines(policy, citations, refs, label_text))
+        alt = _plain_text(_parse_inlines(policy, citations, refs, label_text, depth + 1))
         safe, markers = _markdown_destination(policy, EgressClass.MEDIA, url)
         title_attr = (' title="' + _escape_html(title_opt) + '"') if title_opt is not None else ""
         toks.append(
@@ -502,7 +676,7 @@ def _tokenize(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, t
 
     def make_link(label_text: str, url: str, title_opt: str | None) -> None:
         flush()
-        inner = _render_inlines(_parse_inlines(policy, citations, refs, label_text))
+        inner = _render_inlines(_parse_inlines(policy, citations, refs, label_text, depth + 1))
         title_attr = (' title="' + _escape_html(title_opt) + '"') if title_opt is not None else ""
         citation = next((c for c in citations if "cite:" + c.name == url), None)
         if citation is not None:
@@ -529,7 +703,7 @@ def _tokenize(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, t
             pending.append(text[i + 1])
             i += 2
         elif c == "`":
-            cs = _scan_code_span(text, i)
+            cs = _scan_code_span(idx, text, i)
             if cs:
                 flush()
                 toks.append(("node", cs[0]))
@@ -545,8 +719,8 @@ def _tokenize(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, t
             else:
                 pending.append(c)
                 i += 1
-        elif c == "<":
-            al = _scan_autolink(policy, text, i)
+        elif c == "<" and depth < MAX_MARKDOWN_DEPTH:
+            al = _scan_autolink(idx, policy, text, i)
             if al:
                 flush()
                 toks.append(("node", al[0]))
@@ -554,62 +728,70 @@ def _tokenize(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, t
             else:
                 pending.append(c)
                 i += 1
-        elif c == "!" and i + 1 < n and text[i + 1] == "[":
-            close = _match_bracket(text, i + 1)
+        elif c == "!" and i + 1 < n and text[i + 1] == "[" and depth < MAX_MARKDOWN_DEPTH:
+            close = _match_bracket(idx, text, i + 1)
             if close == -1:
                 pending.append(c)
                 i += 1
             else:
-                label_text = text[i + 2 : close]
+                label_start = i + 2
                 if close + 1 < n and text[close + 1] == "(":
-                    dest = _scan_inline_destination(text, close + 2)
+                    dest = _scan_inline_destination(idx, text, close + 2)
                     if dest:
-                        make_image(label_text, dest[0], dest[1])
+                        make_image(text[label_start:close], dest[0], dest[1])
                         i = dest[2]
                     else:
                         pending.append(c)
                         i += 1
+                elif not refs:
+                    pending.append(c)
+                    i += 1
                 else:
-                    ref_label, consumed_to = label_text, close + 1
+                    ref_start, ref_end, consumed_to = label_start, close, close + 1
                     if close + 1 < n and text[close + 1] == "[":
-                        r2 = _match_bracket(text, close + 1)
+                        r2 = _match_bracket(idx, text, close + 1)
                         if r2 > 0:
                             inner = text[close + 2 : r2]
-                            ref_label = label_text if inner.strip() == "" else inner
+                            if inner.strip() != "":
+                                ref_start, ref_end = close + 2, r2
                             consumed_to = r2 + 1
-                    found = refs.get(_norm_label(ref_label))
+                    found = _lookup_ref(refs, max_ref_len, text, ref_start, ref_end)
                     if found is not None:
-                        make_image(label_text, found[0], found[1])
+                        make_image(text[label_start:close], found[0], found[1])
                         i = consumed_to
                     else:
                         pending.append(c)
                         i += 1
-        elif c == "[":
-            close = _match_bracket(text, i)
+        elif c == "[" and depth < MAX_MARKDOWN_DEPTH:
+            close = _match_bracket(idx, text, i)
             if close == -1:
                 pending.append(c)
                 i += 1
             else:
-                label_text = text[i + 1 : close]
+                label_start = i + 1
                 if close + 1 < n and text[close + 1] == "(":
-                    dest = _scan_inline_destination(text, close + 2)
+                    dest = _scan_inline_destination(idx, text, close + 2)
                     if dest:
-                        make_link(label_text, dest[0], dest[1])
+                        make_link(text[label_start:close], dest[0], dest[1])
                         i = dest[2]
                     else:
                         pending.append(c)
                         i += 1
+                elif not refs:
+                    pending.append(c)
+                    i += 1
                 else:
-                    ref_label, consumed_to = label_text, close + 1
+                    ref_start, ref_end, consumed_to = label_start, close, close + 1
                     if close + 1 < n and text[close + 1] == "[":
-                        r2 = _match_bracket(text, close + 1)
+                        r2 = _match_bracket(idx, text, close + 1)
                         if r2 > 0:
                             inner = text[close + 2 : r2]
-                            ref_label = label_text if inner.strip() == "" else inner
+                            if inner.strip() != "":
+                                ref_start, ref_end = close + 2, r2
                             consumed_to = r2 + 1
-                    found = refs.get(_norm_label(ref_label))
+                    found = _lookup_ref(refs, max_ref_len, text, ref_start, ref_end)
                     if found is not None:
-                        make_link(label_text, found[0], found[1])
+                        make_link(text[label_start:close], found[0], found[1])
                         i = consumed_to
                     else:
                         pending.append(c)
@@ -657,7 +839,7 @@ def _tokenize(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, t
             flush()
             toks.append(("node", ("hard",) if hard else ("soft",)))
             i += 1
-        elif c in "hw" and (i == 0 or _is_ws(prev_char()) or prev_char() in "(*_~"):
+        elif c in "hw" and depth < MAX_MARKDOWN_DEPTH and (i == 0 or _is_ws(prev_char()) or prev_char() in "(*_~"):
             ba = _scan_bare_autolink(policy, text, i)
             if ba:
                 flush()
@@ -676,96 +858,170 @@ def _tokenize(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, t
 
 
 def _process_emphasis(toks: list) -> list:
-    closer_idx = 0
-    while closer_idx < len(toks):
-        closer = toks[closer_idx]
-        if not (
-            isinstance(closer, dict)
-            and closer.get("kind") == "delim"
-            and closer["canClose"]
-            and closer["active"]
-            and closer["count"] > 0
-        ):
-            closer_idx += 1
+    if not toks:
+        return []
+    # Intrusive doubly-linked array (head -> tail), plus delimiter-only links for O(N).
+    n_toks = len(toks)
+    inline_arr: list[tuple | None] = [None] * n_toks
+    delim_arr: list[dict | None] = [None] * n_toks
+    prev_arr = [i - 1 for i in range(n_toks)]
+    next_arr = [i + 1 if i + 1 < n_toks else -1 for i in range(n_toks)]
+    d_prev = [-1] * n_toks
+    d_next = [-1] * n_toks
+    head = 0
+    d_head = -1
+    d_tail = -1
+    for i, t in enumerate(toks):
+        if t.get("kind") == "node":
+            inline_arr[i] = t["node"]
+        else:
+            delim_arr[i] = t
+            if d_head < 0:
+                d_head = i
+            if d_tail >= 0:
+                d_next[d_tail] = i
+                d_prev[i] = d_tail
+            d_tail = i
+
+    def unlink(idx: int) -> None:
+        nonlocal head, d_head, d_tail
+        p = prev_arr[idx]
+        nx = next_arr[idx]
+        if p >= 0:
+            next_arr[p] = nx
+        else:
+            head = nx
+        if nx >= 0:
+            prev_arr[nx] = p
+        if delim_arr[idx] is not None:
+            dp = d_prev[idx]
+            dn = d_next[idx]
+            if dp >= 0:
+                d_next[dp] = dn
+            else:
+                d_head = dn
+            if dn >= 0:
+                d_prev[dn] = dp
+            else:
+                d_tail = dp
+            d_prev[idx] = -1
+            d_next[idx] = -1
+
+    # CommonMark 18-bucket openers_bottom keyed by (ch_idx * 6 + (count % 3) * 2 + can_open_bit).
+    bottoms = [-1] * 18
+    ch_map = {"*": 0, "_": 1, "~": 2}
+    cur = d_head
+    while cur >= 0:
+        cd = delim_arr[cur]
+        assert cd is not None
+        if not (cd["canClose"] and cd["active"] and cd["count"] > 0):
+            cur = d_next[cur]
             continue
-        opener_idx = closer_idx - 1
+        ch_idx = ch_map[cd["ch"]]
+        bucket = ch_idx * 6 + (cd["count"] % 3) * 2 + (1 if cd["canOpen"] else 0)
+        bottom = bottoms[bucket]
+        o_idx = d_prev[cur]
         found = -1
-        while opener_idx >= 0 and found < 0:
-            o = toks[opener_idx]
-            if (
-                isinstance(o, dict)
-                and o.get("kind") == "delim"
-                and o["ch"] == closer["ch"]
-                and o["canOpen"]
-                and o["active"]
-                and o["count"] > 0
-            ):
-                if (o["canClose"] or closer["canOpen"]) and closer["ch"] != "~":
-                    sum_ok = (o["count"] + closer["count"]) % 3 != 0 or (
-                        o["count"] % 3 == 0 and closer["count"] % 3 == 0
-                    )
+        while o_idx >= 0 and o_idx != bottom:
+            od = delim_arr[o_idx]
+            if od is not None and od["ch"] == cd["ch"] and od["canOpen"] and od["active"] and od["count"] > 0:
+                if (od["canClose"] or cd["canOpen"]) and cd["ch"] != "~":
+                    sum_ok = (od["count"] + cd["count"]) % 3 != 0 or (od["count"] % 3 == 0 and cd["count"] % 3 == 0)
                 else:
                     sum_ok = True
                 if sum_ok:
-                    found = opener_idx
-                else:
-                    opener_idx -= 1
-            else:
-                opener_idx -= 1
+                    found = o_idx
+                    break
+            o_idx = d_prev[o_idx]
+
         if found < 0:
-            if not closer["canOpen"]:
-                closer["active"] = False
-                toks[closer_idx] = {"kind": "node", "node": ("text", closer["ch"] * closer["count"])}
-            closer_idx += 1
+            bottoms[bucket] = d_prev[cur]
+            if not cd["canOpen"]:
+                cd["active"] = False
+                inline_arr[cur] = ("text", cd["ch"] * cd["count"])
+                delim_arr[cur] = None
+                dp = d_prev[cur]
+                dn = d_next[cur]
+                if dp >= 0:
+                    d_next[dp] = dn
+                else:
+                    d_head = dn
+                if dn >= 0:
+                    d_prev[dn] = dp
+                else:
+                    d_tail = dp
+                cur = dn
+            else:
+                cur = d_next[cur]
             continue
-        opener = toks[found]
-        if closer["ch"] == "~":
+
+        od = delim_arr[found]
+        assert od is not None
+        if cd["ch"] == "~":
             use_count = 2
-        elif opener["count"] >= 2 and closer["count"] >= 2:
+        elif od["count"] >= 2 and cd["count"] >= 2:
             use_count = 2
         else:
             use_count = 1
         inner: list = []
-        for k in range(found + 1, closer_idx):
-            tk = toks[k]
-            if isinstance(tk, dict) and tk.get("kind") == "node":
-                inner.append(tk["node"])
-            elif isinstance(tk, dict) and tk.get("kind") == "delim" and tk["count"] > 0:
-                inner.append(("text", tk["ch"] * tk["count"]))
-        if closer["ch"] == "~":
-            wrapped = ("strike", inner)
+        scan = next_arr[found]
+        while scan >= 0 and scan != cur:
+            nxt = next_arr[scan]
+            in_node = inline_arr[scan]
+            in_del = delim_arr[scan]
+            if in_node is not None:
+                inner.append(in_node)
+            elif in_del is not None and in_del["count"] > 0:
+                inner.append(("text", in_del["ch"] * in_del["count"]))
+            unlink(scan)
+            scan = nxt
+        if cd["ch"] == "~":
+            wrapped: tuple = ("strike", inner)
         elif use_count == 2:
             wrapped = ("strong", inner)
         else:
             wrapped = ("emph", inner)
-        opener["count"] -= use_count
-        closer["count"] -= use_count
-        rebuilt: list = []
-        rebuilt.extend(toks[:found])
-        if opener["count"] > 0:
-            rebuilt.append({"kind": "node", "node": ("text", opener["ch"] * opener["count"])})
-        rebuilt.append({"kind": "node", "node": wrapped})
-        if closer["count"] > 0:
-            rebuilt.append({"kind": "node", "node": ("text", closer["ch"] * closer["count"])})
-        rebuilt.extend(toks[closer_idx + 1 :])
-        toks[:] = rebuilt
-        closer_idx = found
+        wrap_idx = len(inline_arr)
+        before_cur = prev_arr[cur]
+        inline_arr.append(wrapped)
+        delim_arr.append(None)
+        prev_arr.append(before_cur)
+        next_arr.append(cur)
+        d_prev.append(-1)
+        d_next.append(-1)
+        if before_cur >= 0:
+            next_arr[before_cur] = wrap_idx
+        else:
+            head = wrap_idx
+        prev_arr[cur] = wrap_idx
+        od["count"] -= use_count
+        cd["count"] -= use_count
+        if od["count"] <= 0:
+            unlink(found)
+        if cd["count"] <= 0:
+            next_cur = d_next[cur]
+            unlink(cur)
+            cur = next_cur
 
     result: list = []
-    for t in toks:
-        if isinstance(t, dict) and t.get("kind") == "node":
-            result.append(t["node"])
-        elif isinstance(t, dict) and t.get("kind") == "delim" and t["count"] > 0:
-            result.append(("text", t["ch"] * t["count"]))
+    p = head
+    while p >= 0:
+        in_node = inline_arr[p]
+        in_del = delim_arr[p]
+        if in_node is not None:
+            result.append(in_node)
+        elif in_del is not None and in_del["count"] > 0:
+            result.append(("text", in_del["ch"] * in_del["count"]))
+        p = next_arr[p]
     return result
 
 
-def _parse_inlines(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, text: str) -> list:
-    return _process_emphasis(_tokenize(policy, citations, refs, text))
+def _parse_inlines(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, text: str, depth: int = 0) -> list:
+    return _process_emphasis(_tokenize(policy, citations, refs, text, depth))
 
 
 def _render_inline(policy: EgressPolicy, citations: Sequence[Citation], refs: dict, text: str) -> str:
-    return _render_inlines(_parse_inlines(policy, citations, refs, text))
+    return _render_inlines(_parse_inlines(policy, citations, refs, text, 0))
 
 
 # ── Block parsing ─────────────────────────────────────────────────────────────
@@ -913,7 +1169,7 @@ def _is_list_marker(s: str) -> bool:
 # A list item is {"task": None|bool, "blocks": [blocks]}.
 
 
-def _parse_blocks(lines: list[str]) -> list:
+def _parse_blocks(lines: list[str], depth: int = 0) -> list:
     blocks: list = []
     n = len(lines)
     i = 0
@@ -961,14 +1217,14 @@ def _parse_blocks(lines: list[str]) -> list:
                 content.pop()
             blocks.append(("indented", "\n".join(content)))
             i = j
-        elif trimmed_start.startswith(">"):
+        elif trimmed_start.startswith(">") and depth < MAX_MARKDOWN_DEPTH:
             inner: list[str] = []
             j = i
             while j < n and lines[j].lstrip(" \t").startswith(">"):
                 ln = lines[j].lstrip(" \t")[1:]
                 inner.append(ln[1:] if ln.startswith(" ") else ln)
                 j += 1
-            blocks.append(("blockquote", _parse_blocks(inner)))
+            blocks.append(("blockquote", _parse_blocks(inner, depth + 1)))
             i = j
         elif (
             "|" in line
@@ -985,8 +1241,8 @@ def _parse_blocks(lines: list[str]) -> list:
                 j += 1
             blocks.append(("table", headers, aligns, rows))
             i = j
-        elif _is_list_marker(trimmed_start):
-            list_block, nxt = _parse_list(lines, i)
+        elif _is_list_marker(trimmed_start) and depth < MAX_MARKDOWN_DEPTH:
+            list_block, nxt = _parse_list(lines, i, depth)
             blocks.append(list_block)
             i = nxt
         else:
@@ -1010,8 +1266,8 @@ def _parse_blocks(lines: list[str]) -> list:
                 elif j > i and (
                     _is_thematic_break(ln)
                     or _try_atx_heading(ln) is not None
-                    or ln.lstrip(" ").startswith(">")
-                    or _is_list_marker(ln.lstrip(" \t"))
+                    or (depth < MAX_MARKDOWN_DEPTH and ln.lstrip(" ").startswith(">"))
+                    or (depth < MAX_MARKDOWN_DEPTH and _is_list_marker(ln.lstrip(" \t")))
                 ):
                     stop = True
                 else:
@@ -1032,7 +1288,7 @@ def _split_ws(s: str) -> list[str]:
     return [s] if idx < 0 else [s[:idx], s[idx + 1 :]]
 
 
-def _parse_list(lines: list[str], start: int):
+def _parse_list(lines: list[str], start: int, depth: int):
     n = len(lines)
     first = lines[start].lstrip(" \t")
     ordered = _is_digit(first[0])
@@ -1105,7 +1361,7 @@ def _parse_list(lines: list[str], start: int):
                 saw_blank_between = True
             if any(ln == "" for ln in item_lines):
                 tight = False
-            items.append({"task": task, "blocks": _parse_blocks(item_lines)})
+            items.append({"task": task, "blocks": _parse_blocks(item_lines, depth + 1)})
         else:
             go = False
 

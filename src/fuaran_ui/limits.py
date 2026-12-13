@@ -134,3 +134,6 @@ MAX_SKELETON_ROWS = 10000
 # ACCEPT, quietly lowering the node ceiling while leaving its stated value in the
 # table. 32 MiB leaves about 335 bytes per node there.
 MAX_DOCUMENT_BYTES = 33554432
+
+#: WIRE_FORMAT §21.9 — maximum Markdown container / inline-link nesting depth.
+MAX_MARKDOWN_DEPTH = 32

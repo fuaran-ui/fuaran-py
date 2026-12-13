@@ -1,0 +1,1 @@
+{"id":"r-3160-btn","kind":{"$type":"Button","label":"Go","onClick":{"$type":"Chain","ops":[]},"variant":"Ghost"}}

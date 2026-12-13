@@ -427,8 +427,6 @@ WEIGHT = _g.ENUM_SETS["StyleWeight"]
 EMPHASIS = _g.ENUM_SETS["Emphasis"]
 TEXT_ANCHOR = _g.ENUM_SETS["TextAnchor"]
 ORIENTATION = _g.ENUM_SETS["Orientation"]
-BADGE_VARIANT = _g.ENUM_SETS["BadgeVariant"]
-HEADING_VARIANT = _g.ENUM_SETS["HeadingVariant"]
 STYLE_ROLE = _g.ENUM_SETS["StyleRole"]
 FONT_VOICE = _g.ENUM_SETS["FontVoice"]
 APPEARANCE = _g.ENUM_SETS["Appearance"]
@@ -496,7 +494,6 @@ CURVE_METHOD = _g.ENUM_SETS["CurveMethod"]
 MATH_DISPLAY = _g.ENUM_SETS["MathDisplay"]
 BOX_ROLE = _g.ENUM_SETS["BoxRole"]  # Phase 390
 BOX_LAYOUT_CASES = frozenset(_g.UNION_CASES["BoxLayout"])  # Phase 390; Masonry §3.6.7
-BUTTON_VARIANT = _g.ENUM_SETS["ButtonVariant"]
 LINK_PROTECTION = _g.ENUM_SETS["LinkProtection"]  # Phase 812 — anti-scraper render strategy
 # Phase 819 — the Duration / RelativeTime format enums (shared by CellFormat
 # and the Binding.Format vocabulary).
@@ -524,10 +521,43 @@ TREND_POLARITY = _g.ENUM_SETS["TrendPolarity"]
 # language's `weight` means density (Compact|Standard|Spacious).
 TONE_ALIASES = {"Positive": "Success", "Danger": "Critical", "Negative": "Critical", "Neutral": "Default"}
 EMPHASIS_ALIASES = {"Strong": "Loud", "Bold": "Loud", "Subtle": "Quiet", "Muted": "Quiet"}
-HEADING_VARIANT_ALIASES = {"Default": "Standard"}
-BADGE_VARIANT_ALIASES = {"Default": "Neutral", "Danger": "Critical"}
-BUTTON_VARIANT_ALIASES = {"Danger": "Destructive"}
 ORIENTATION_ALIASES = {"Row": "Horizontal", "row": "Horizontal", "Column": "Vertical", "column": "Vertical"}
+
+# Phase 3160 (D79) — legacy enum lowering tables for the three retired spec variant enums.
+_LEGACY_HEADING_VARIANTS = frozenset({"Standard", "Eyebrow", "Caption", "Lead"})
+_LEGACY_BADGE_VARIANTS = frozenset({"Neutral", "Brand", "Success", "Warning", "Critical", "Info"})
+_LEGACY_BUTTON_VARIANTS = frozenset({"Primary", "Secondary", "Tertiary", "Destructive"})
+_HEADING_VARIANT_TO_ROLE = {"Standard": "None", "Eyebrow": "Eyebrow", "Caption": "Caption", "Lead": "Lede"}
+_BADGE_VARIANT_TO_TONE = {
+    "Neutral": "Subdued",
+    "Brand": "Brand",
+    "Success": "Success",
+    "Warning": "Warning",
+    "Critical": "Critical",
+    "Info": "Info",
+}
+_BUTTON_VARIANT_TO_STYLE: dict[str, tuple[str, str]] = {
+    "Primary": ("Brand", "Solid"),
+    "Secondary": ("Default", "Outline"),
+    "Tertiary": ("Brand", "Plain"),
+    "Destructive": ("Critical", "Solid"),
+}
+
+
+def _decode_legacy_heading_variant(value: object, path: str) -> str:
+    v = _enum_aliased(value, path, _LEGACY_HEADING_VARIANTS, {"Default": "Standard"}, "HeadingVariant")
+    return _HEADING_VARIANT_TO_ROLE[v]
+
+
+def _decode_legacy_badge_variant(value: object, path: str) -> str:
+    v = _enum_aliased(value, path, _LEGACY_BADGE_VARIANTS, {"Default": "Neutral", "Danger": "Critical"}, "BadgeVariant")
+    return _BADGE_VARIANT_TO_TONE[v]
+
+
+def _decode_legacy_button_variant(value: object, path: str) -> tuple[str, str]:
+    v = _enum_aliased(value, path, _LEGACY_BUTTON_VARIANTS, {"Danger": "Destructive"}, "ButtonVariant")
+    return _BUTTON_VARIANT_TO_STYLE[v]
+
 
 # 0.2.0 cross-vocabulary coercion (2026-07-19 sweep, both directions): the
 # `emphasis` name collides across two vocabularies — the style ENUM
@@ -3125,8 +3155,36 @@ def _check_drawing_cross_slot_keys(fields: dict[str, Value], path: str) -> None:
 # preserved (`Metric.source` / `LabelValueRow.source`; `source` is reserved
 # for collection feeds).
 _RETIRED_FIELDS: dict[str, frozenset[str]] = {
-    "Metric": frozenset({"source"}),
-    "LabelValueRow": frozenset({"source"}),
+    "Metric": frozenset({"source", "tone", "weight", "emphasis"}),
+    "LabelValueRow": frozenset({"source", "emphasis"}),
+    "Heading": frozenset({"variant"}),
+    "Badge": frozenset({"variant"}),
+    "Button": frozenset({"variant"}),
+    "Callout": frozenset({"tone"}),
+    "Toast": frozenset({"tone"}),
+    "Progress": frozenset({"tone"}),
+    "Icon": frozenset({"tone"}),
+    "Fact": frozenset({"tone", "emphasis"}),
+}
+
+_LEGACY_STYLE_VALIDATORS: dict[str, dict[str, FieldDecoder]] = {
+    "Heading": {"variant": _decode_legacy_heading_variant},
+    "Badge": {"variant": _decode_legacy_badge_variant},
+    "Button": {"variant": _decode_legacy_button_variant},
+    "Callout": {"tone": lambda v, p: _enum_aliased(v, p, TONE, TONE_ALIASES, "tone")},
+    "Toast": {"tone": lambda v, p: _enum_aliased(v, p, TONE, TONE_ALIASES, "tone")},
+    "Progress": {"tone": lambda v, p: _enum_aliased(v, p, TONE, TONE_ALIASES, "tone")},
+    "Icon": {"tone": lambda v, p: _enum_aliased(v, p, TONE, TONE_ALIASES, "tone")},
+    "Metric": {
+        "tone": lambda v, p: _enum_aliased(v, p, TONE, TONE_ALIASES, "tone"),
+        "weight": lambda v, p: _enum_aliased(v, p, WEIGHT, {}, "weight"),
+        "emphasis": _decode_emphasis_enum,
+    },
+    "Fact": {
+        "tone": lambda v, p: _enum_aliased(v, p, TONE, TONE_ALIASES, "tone"),
+        "emphasis": _decode_emphasis_flag,
+    },
+    "LabelValueRow": {"emphasis": _decode_emphasis_flag},
 }
 
 FieldDecoder = Callable[[object, str], object]
@@ -3289,46 +3347,31 @@ def _kind_schema(kind: str, overrides: dict[str, Override] | None = None) -> lis
 KIND_PRECHECKS: dict[str, Callable[[dict, str], None]] = {}
 
 KIND_SCHEMAS: dict[str, list[SchemaEntry]] = {
-    "Heading": _kind_schema(
-        "Heading", {"variant": _enum_aliased_decoder(HEADING_VARIANT, HEADING_VARIANT_ALIASES, "variant")}
-    ),
-    # Phase 460 — `format` / `tone` / `weight` / `emphasis` are omitted-when-default.
+    "Heading": _kind_schema("Heading"),
     # 0.2.0 rename law (clean break): the scalar displayed value is `value`
     # (`data` stays a web-prior alias); the retired `source` is NOT accepted.
-    # fuaran#867 — `trendPolarity` is omitted-when-`HigherIsBetter` (§3.6's
-    # omit-when-default table). An absent `trend` makes the slot inert: a
-    # Metric with no trend that declares a polarity is legal and says nothing,
-    # so nothing here couples the two.
+    # fuaran#867 — `trendPolarity` is omitted-when-`HigherIsBetter`.
     "Metric": _kind_schema(
         "Metric",
         {
-            "emphasis": _decode_emphasis_enum,
             "value": (_decode_binding_float, ("data",)),
-            "tone": _enum_aliased_decoder(TONE, TONE_ALIASES, "tone"),
         },
     ),
-    # The labeled TEXT fact (2026-07-17) — Metric's complementary kind: only
-    # `label` + `value` required; `tone` / `emphasis` omitted-when-default on
-    # BOTH boundaries; optional `help` / `icon`. `emphasis` is the behavioural
-    # BOOL (cross-vocab coercion via `_decode_emphasis_flag`).
-    "Fact": _kind_schema(
-        "Fact", {"emphasis": _decode_emphasis_flag, "tone": _enum_aliased_decoder(TONE, TONE_ALIASES, "tone")}
-    ),
-    "Badge": _kind_schema("Badge", {"variant": _enum_aliased_decoder(BADGE_VARIANT, BADGE_VARIANT_ALIASES, "variant")}),
+    # The labeled TEXT fact (2026-07-17) — Metric's complementary kind: only `label` + `value` required.
+    "Fact": _kind_schema("Fact"),
+    "Badge": _kind_schema("Badge"),
     # 0.2.0 — omitted-when-false on both boundaries.
     "Callout": _kind_schema(
         "Callout",
-        {"tone": _enum_aliased_decoder(TONE, TONE_ALIASES, "tone"), "heading": (_decode_text_source, ("title",))},
+        {"heading": (_decode_text_source, ("title",))},
     ),
     # 0.2.0 — omitted-when-false on both boundaries.
-    "Progress": _kind_schema("Progress", {"tone": _enum_aliased_decoder(TONE, TONE_ALIASES, "tone")}),
+    "Progress": _kind_schema("Progress"),
     # Phase 1666 - the §21.9 row bound rides the field's own decoder, so the
     # table stays the single statement of what a Skeleton's shape is.
     "Skeleton": _kind_schema("Skeleton", {"rows": _decode_skeleton_rows}),
-    # Phase 821 — the standalone icon-only display kind: `size` omitted-when-
-    # `Medium`, `tone` omitted-when-`Default` (the Phase 460 discipline),
-    # `label` omitted-when-decorative.
-    "Icon": _kind_schema("Icon", {"tone": _enum_aliased_decoder(TONE, TONE_ALIASES, "tone")}),
+    # Phase 821 — the standalone icon-only display kind: `size` omitted-when-`Medium`, `label` omitted-when-decorative.
+    "Icon": _kind_schema("Icon"),
     # Phase 429 — `source` is a typed Static float-series position; `data` alias (§3.6).
     "Sparkline": _kind_schema("Sparkline", {"source": (_decode_binding_float_seq, ("data",))}),
     # Phase 429 — Map `source` is a typed Static marker-list position; `source` aliases
@@ -3336,12 +3379,8 @@ KIND_SCHEMAS: dict[str, list[SchemaEntry]] = {
     # `centreLongitude`, `zoom`) passed through structurally until Phase 2296; the IDL
     # declares them required, and the generated table types them.
     "Map": _kind_schema("Map", {"source": (_decode_binding_marker_seq, ("data", "markers"))}),
-    # `emphasis` is the behavioural bool (cross-vocab coerced) — 0.2.2:
-    # omitted-when-false. `format` omitted-when-default. 0.2.0 rename law:
-    # the scalar value is `value` (`data` alias; retired `source` NOT accepted).
-    "LabelValueRow": _kind_schema(
-        "LabelValueRow", {"emphasis": _decode_emphasis_flag, "value": (_decode_binding_float, ("data",))}
-    ),
+    # 0.2.0 rename law: the scalar value is `value` (`data` alias; retired `source` NOT accepted).
+    "LabelValueRow": _kind_schema("LabelValueRow", {"value": (_decode_binding_float, ("data",))}),
     # Phase 812 — optional closed enumeration; unknown case rejects
     # UNKNOWN_DU_CASE at $.kind.protection via the _enum default-deny.
     "Link": _kind_schema("Link"),
@@ -3444,7 +3483,7 @@ KIND_SCHEMAS: dict[str, list[SchemaEntry]] = {
         },
     ),
     # 0.2.0 — the one omit-when-TRUE (a toast is dismissable unless said otherwise).
-    "Toast": _kind_schema("Toast", {"tone": _enum_aliased_decoder(TONE, TONE_ALIASES, "tone")}),
+    "Toast": _kind_schema("Toast"),
     # Phase 524 — geometry static; the closed Shape / CurveCommand DUs
     # default-deny an unknown discriminator; DrawStyle carries the bindings.
     "Drawing": _kind_schema("Drawing"),
@@ -3511,7 +3550,6 @@ KIND_SCHEMAS: dict[str, list[SchemaEntry]] = {
     "Button": _kind_schema(
         "Button",
         {
-            "variant": _enum_aliased_decoder(BUTTON_VARIANT, BUTTON_VARIANT_ALIASES, "variant"),
             # Phase 2517 — a button is a CLICK: its patterns name no slot (WIRE_FORMAT §31.2).
             "affordance": _decode_affordance_click,
         },
@@ -3737,6 +3775,11 @@ def _decode_schema_kind(tag: str, obj: dict, path: str, schema: list[SchemaEntry
     elif tag == "Drawing":
         # Phase 3077 — cross-slot stateKey uniqueness across manipulation and handles.
         _check_drawing_cross_slot_keys(fields, path)
+    legacy_validators = _LEGACY_STYLE_VALIDATORS.get(tag)
+    if legacy_validators is not None:
+        for lkey, ldec in legacy_validators.items():
+            if lkey in obj:
+                ldec(obj[lkey], f"{path}.{lkey}")
     # Preserve any extra (unknown) keys structurally so the round-trip is lossless
     # and tolerant of fields a later spec version adds (decoder tolerance, §2 rule 2).
     # Retired vocabulary (0.2.0 clean break) is NEVER preserved — the reference
@@ -5312,13 +5355,47 @@ def _decode_node_value_inner(value: object, path: str) -> Node:
             if decoded is not _DROP:
                 extras[member] = cast(Value, decoded)
 
+    raw_style = extras.get("style")
+    style_fields: dict[str, Value] = dict(raw_style.fields) if isinstance(raw_style, Obj) else {}
+
+    def _set_style_axis(axis: str, val: str) -> None:
+        if axis not in style_fields and val != _STYLE_DEFAULTS[axis]:
+            style_fields[axis] = val
+
     if legacy_card:
-        raw_style = extras.get("style")
-        style_fields = dict(raw_style.fields) if isinstance(raw_style, Obj) else {}
-        if "surface" not in style_fields:
-            style_fields["surface"] = "Region"
-        if "appearance" not in style_fields:
-            style_fields["appearance"] = "Outline"
+        _set_style_axis("surface", "Region")
+        _set_style_axis("appearance", "Outline")
+    else:
+        raw_kind = obj["kind"]
+        if isinstance(raw_kind, dict):
+            ktag = kind.tag
+            if ktag == "Heading" and "variant" in raw_kind:
+                _set_style_axis("role", _decode_legacy_heading_variant(raw_kind["variant"], ""))
+            elif ktag == "Badge" and "variant" in raw_kind:
+                _set_style_axis("tone", _decode_legacy_badge_variant(raw_kind["variant"], ""))
+            elif ktag == "Button" and "variant" in raw_kind:
+                btone, bapp = _decode_legacy_button_variant(raw_kind["variant"], "")
+                _set_style_axis("tone", btone)
+                _set_style_axis("appearance", bapp)
+            elif ktag in ("Callout", "Toast", "Progress", "Icon") and "tone" in raw_kind:
+                _set_style_axis("tone", _enum_aliased(raw_kind["tone"], "", TONE, TONE_ALIASES, "tone"))
+            elif ktag == "Metric":
+                if "tone" in raw_kind:
+                    _set_style_axis("tone", _enum_aliased(raw_kind["tone"], "", TONE, TONE_ALIASES, "tone"))
+                if "weight" in raw_kind:
+                    _set_style_axis("weight", _enum_aliased(raw_kind["weight"], "", WEIGHT, {}, "weight"))
+                if "emphasis" in raw_kind:
+                    _set_style_axis("emphasis", _decode_emphasis_enum(raw_kind["emphasis"], ""))
+            elif ktag == "Fact":
+                if "tone" in raw_kind:
+                    _set_style_axis("tone", _enum_aliased(raw_kind["tone"], "", TONE, TONE_ALIASES, "tone"))
+                if "emphasis" in raw_kind and _decode_emphasis_flag(raw_kind["emphasis"], "") is True:
+                    _set_style_axis("emphasis", "Loud")
+            elif ktag == "LabelValueRow" and "emphasis" in raw_kind:
+                if _decode_emphasis_flag(raw_kind["emphasis"], "") is True:
+                    _set_style_axis("emphasis", "Loud")
+
+    if style_fields:
         extras["style"] = Obj(None, style_fields)
 
     return Node(raw_id, kind, _keep_undeclared(obj, extras, _ENVELOPE_DECLARED))  # type: ignore[arg-type]

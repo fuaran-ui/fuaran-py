@@ -84,8 +84,11 @@ from .sanitize import (
 )
 from .seeds import with_state_seeds
 from .theme import (
+    badge_variant_class,
     box_role_tag_and_class,
+    button_variant_class,
     grid_row_interactive_class,
+    heading_variant_class,
     node_class_name,
     sanitise_class_fragment,
     text_direction_attrs,
@@ -97,6 +100,21 @@ if TYPE_CHECKING:
 
 # Unresolved-binding placeholder — matches the F# SSR renderer's em-dash.
 _EM_DASH = "—"
+
+
+def _node_style(node: Node) -> Obj | None:
+    s = node.extras.get("style")
+    return s if isinstance(s, Obj) else None
+
+
+def _style_tone(node: Node) -> str:
+    s = _node_style(node)
+    return str(s.fields.get("tone", "Default")).lower() if s is not None else "default"
+
+
+def _is_loud_emphasis(node: Node) -> bool:
+    s = _node_style(node)
+    return bool(s is not None and s.fields.get("emphasis") == "Loud")
 
 
 def metric_value_text(fields: dict[str, Value], value: object, sources: BindingSourcesLike | None = None) -> str:
@@ -855,12 +873,7 @@ class Renderer:
     # ── displays ─────────────────────────────────────────────────────────────
 
     def _heading(self, node: Node, fields: dict[str, Value]) -> str:
-        variant = fields.get("variant")
-        suffix = {
-            "Eyebrow": " fuaran-heading-eyebrow",
-            "Caption": " fuaran-heading-caption",
-            "Lead": " fuaran-heading-lead",
-        }.get(str(variant), "")
+        suffix = heading_variant_class(_node_style(node))
         level = fields.get("level")
         level = level if isinstance(level, int) and 1 <= level <= 6 else 6
         return text_element(f"h{level}", [("class", f"fuaran-heading{suffix}")], self._text(fields.get("text")))
@@ -899,7 +912,7 @@ class Renderer:
             loading = self._state_loading(node)
             if loading is not None:
                 return self.render_node(loading)
-        tone = str(fields.get("tone", "Default")).lower()
+        tone = _style_tone(node)
         value_text = metric_value_text(fields, value, self.sources)
         parts = [
             text_element("div", [("class", "fuaran-metric-label")], self._text(fields.get("label"))),
@@ -972,13 +985,13 @@ class Renderer:
         return element("div", [("class", f"fuaran-metric fuaran-metric-{tone}")], "".join(parts))
 
     def _badge(self, node: Node, fields: dict[str, Value]) -> str:
-        variant = str(fields.get("variant", "Neutral")).lower()
+        variant = badge_variant_class(_node_style(node))
         return text_element(
             "span", [("class", f"fuaran-badge fuaran-badge-{variant}")], self._text(fields.get("label"))
         )
 
     def _callout(self, node: Node, fields: dict[str, Value]) -> str:
-        tone = str(fields.get("tone", "Default")).lower()
+        tone = _style_tone(node)
         parts = []
         heading = fields.get("heading")
         if heading is not None:
@@ -993,7 +1006,7 @@ class Renderer:
             if loading is not None:
                 return self.render_node(loading)
         fraction = float(resolved) if isinstance(resolved, (int, float)) else 0.0
-        tone = str(fields.get("tone", "Default")).lower()
+        tone = _style_tone(node)
         indeterminate = " fuaran-progress-indeterminate" if fields.get("indeterminate") is True else ""
         parts = []
         label = fields.get("label")
@@ -1026,7 +1039,7 @@ class Renderer:
         # decorative (no label) emits `aria-hidden="true"`; labelled emits
         # `role="img"` + `aria-label`. Mirrors the F# SSR renderer byte-for-byte.
         size = str(fields.get("size", "Medium")).lower()
-        tone = str(fields.get("tone", "Default")).lower()
+        tone = _style_tone(node)
         icon = fields.get("icon")
         attrs: list[tuple[str, str]] = [
             ("class", f"fuaran-icon fuaran-icon--{size} fuaran-icon-{tone}"),
@@ -1096,7 +1109,7 @@ class Renderer:
             loading = self._state_loading(node)
             if loading is not None:
                 return self.render_node(loading)
-        emphasis = " fuaran-label-value-row-emphasis" if fields.get("emphasis") is True else ""
+        emphasis = " fuaran-label-value-row-emphasis" if _is_loud_emphasis(node) else ""
         # 0.2.0 rename law — the scalar displayed value is `value`.
         value_text = format_number(fields.get("format"), value, self.sources) if value is not None else _EM_DASH
         label = text_element("span", [("class", "fuaran-label-value-row-label")], self._text(fields.get("label")))
@@ -1108,8 +1121,8 @@ class Renderer:
         # `render_text` resolves Literal / Bound / I18n identically on both
         # surfaces, so a `Bound` `Selection` shows its `defaultValue` (Phase 629)
         # and a `Bound` `Transform` its 1×1 result cell (Phase 632/648).
-        tone = str(fields.get("tone", "Default")).lower()
-        emphasis = " fuaran-fact-emphasis" if fields.get("emphasis") is True else ""
+        tone = _style_tone(node)
+        emphasis = " fuaran-fact-emphasis" if _is_loud_emphasis(node) else ""
         icon = fields.get("icon")
         icon_html = text_element("span", [("class", "fuaran-fact-icon")], icon) if isinstance(icon, str) else ""
         value_html = icon_html + text_element("span", [], self._text(fields.get("value")))
@@ -1671,7 +1684,7 @@ class Renderer:
         # Overlay render-fidelity contract (server half): ALWAYS emitted; closed =
         # the `hidden` attribute. role="status" + aria-live="polite".
         is_open = resolve_binding(fields.get("open"), self.sources) is True
-        tone = str(fields.get("tone", "Default")).lower()
+        tone = _style_tone(node)
         parts = [text_element("span", [("class", "fuaran-toast-message")], self._text(fields.get("message")))]
         if fields.get("dismissable") is True:
             parts.append(
@@ -2026,7 +2039,7 @@ class Renderer:
     # ── inputs (inert — no dispatch server-side) ─────────────────────────────
 
     def _button(self, node: Node, fields: dict[str, Value], semantic_attrs: Sequence[tuple[str, str]] = ()) -> str:
-        variant = str(fields.get("variant", "Primary")).lower()
+        variant = button_variant_class(_node_style(node))
         disabled = resolve_binding(fields.get("disabled"), self.sources)
         attrs: list[tuple[str, str]] = [("class", f"fuaran-button fuaran-button-{variant}")]
         tooltip = fields.get("tooltip")

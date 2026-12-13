@@ -92,14 +92,14 @@ def _leaf() -> st.SearchStrategy:
             st.lists(_shape, max_size=4),
         ),
         st.builds(
-            lambda i, label, value, tone, emphasis: fuaran.fact(
-                i, label=label, value=value, tone=tone, emphasis=emphasis
+            lambda i, label, value, tone, emphasis: node_ops.with_emphasis(
+                emphasis, node_ops.with_tone(tone, fuaran.fact(i, label=label, value=value))
             ),
             _ids,
             _text,
             _text,
             st.sampled_from(["Default", "Brand", "Critical"]),
-            st.booleans(),
+            st.sampled_from(["Normal", "Loud"]),
         ),
         st.builds(
             lambda i, scope, caps, direction, on_bubble: fuaran.mount(

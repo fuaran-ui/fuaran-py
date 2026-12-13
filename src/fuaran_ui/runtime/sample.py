@@ -30,7 +30,7 @@ def counter_tree() -> Node:
         "counter-root",
         children=[
             fuaran.metric(_COUNT_ID, label="Count", value=0),
-            fuaran.button(_INC_ID, label="+1", variant="Primary"),
+            fuaran.primary_button(_INC_ID, label="+1"),
         ],
     )
     decoded = decode_node(encode(app))

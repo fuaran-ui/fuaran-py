@@ -38,11 +38,11 @@ def test_node_wrapper_carries_id_and_kind_and_style_classes() -> None:
     assert 'id="badge-1"' in html
     assert 'data-fuaran-node-id="badge-1"' in html
     cls = _classes(html)
-    # kind hook + default semantic-style vocabulary on the wrapper
+    # kind hook + lowered semantic-style vocabulary on the wrapper
     assert {
         "fuaran-kind-badge",
         "fuaran-node",
-        "fuaran-tone-default",
+        "fuaran-tone-info",
         "fuaran-weight-standard",
         "fuaran-emphasis-normal",
     } <= cls

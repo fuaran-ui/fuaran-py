@@ -44,9 +44,6 @@ Tone = _g.ToneVariant
 Weight = _g.StyleWeight
 Emphasis = _g.Emphasis
 Orientation = _g.Orientation
-BadgeVariant = _g.BadgeVariant
-HeadingVariant = _g.HeadingVariant
-ButtonVariant = _g.ButtonVariant
 ChartKind = _g.ChartKind
 #: Which edge of the chart the series legend occupies — or ``"None"``, which
 #: suppresses it entirely. A WIRE vocabulary: WHERE an author wants the legend is
@@ -1675,13 +1672,9 @@ class ScrollArea:
 class Heading:
     text: TextSource
     level: int = 2
-    variant: HeadingVariant = "Standard"
 
     def to_wire(self) -> Obj:
-        return _obj(
-            "Heading",
-            {"level": self.level, "text": self.text, "variant": None if self.variant == "Standard" else self.variant},
-        )
+        return _obj("Heading", {"level": self.level, "text": self.text})
 
 
 @dataclass(frozen=True)
@@ -1754,9 +1747,6 @@ class Metric:
     label: TextSource
     value: Binding
     format: CellFormat = field(default_factory=FormatNone)
-    tone: Tone = "Default"
-    weight: Weight = "Standard"
-    emphasis: Emphasis = "Normal"
     icon: str | None = None
     subtext: TextSource | None = None
     trend: Binding | None = None
@@ -1768,24 +1758,20 @@ class Metric:
     comparisons: tuple[MetricComparison, ...] = ()
 
     def to_wire(self) -> Obj:
-        # Phase 460 — the stylistic fields are omitted-when-default (WIRE_FORMAT §3.6).
         return _obj(
             "Metric",
             {
                 "comparisons": list(self.comparisons) if self.comparisons else None,
-                "emphasis": None if self.emphasis == "Normal" else self.emphasis,
                 "format": None if isinstance(self.format, FormatNone) else self.format,
                 "icon": self.icon,
                 "label": self.label,
                 "subtext": self.subtext,
-                "tone": None if self.tone == "Default" else self.tone,
                 "trend": self.trend,
                 "trendFormat": self.trend_format,
                 # fuaran#867 — omitted-when-`HigherIsBetter`, so every Metric
                 # authored before the slot existed encodes byte-identically.
                 "trendPolarity": None if self.trend_polarity == "HigherIsBetter" else self.trend_polarity,
                 "value": self.value,
-                "weight": None if self.weight == "Standard" else self.weight,
             },
         )
 
@@ -1796,22 +1782,11 @@ class Fact:
 
     Where a ``Metric`` carries a NUMBER through a :class:`CellFormat`, a ``Fact``
     carries a ``TextSource``: "Patient — Alice Smith", "Today — <the host's
-    instant>". That is why ``value`` is a ``TextSource`` rather than a ``Binding``
-    — the corpus binds it through ``Bound`` (a ``Now`` for an environment
-    reading, a ``Selection`` for a master-detail pane), and a literal is the bare
-    string.
-
-    ``emphasis`` is the behavioural BOOL rather than the three-valued display
-    :data:`Emphasis` the rest of the surface uses — the wire spells it that way,
-    and it is omitted at ``False``; ``tone`` is omitted at ``"Default"``. Both
-    omissions are the §3.6 rule, so a Fact that declares neither is the minimal
-    two-key document the corpus carries.
+    instant>". Visual tone and emphasis live on ``Node.style`` (D79).
     """
 
     label: TextSource
     value: TextSource
-    tone: Tone = "Default"
-    emphasis: bool = False
     help: TextSource | None = None
     icon: str | None = None
     # WIRE_FORMAT 3.6.31 - the Fact this figure cites, opaque to the language.
@@ -1821,12 +1796,10 @@ class Fact:
         return _obj(
             "Fact",
             {
-                "emphasis": True if self.emphasis else None,
                 "help": self.help,
                 "icon": self.icon,
                 "reference": self.reference,
                 "label": self.label,
-                "tone": None if self.tone == "Default" else self.tone,
                 "value": self.value,
             },
         )
@@ -1835,10 +1808,9 @@ class Fact:
 @dataclass(frozen=True)
 class Badge:
     label: TextSource
-    variant: BadgeVariant = "Neutral"
 
     def to_wire(self) -> Obj:
-        return _obj("Badge", {"label": self.label, "variant": None if self.variant == "Neutral" else self.variant})
+        return _obj("Badge", {"label": self.label})
 
 
 @dataclass(frozen=True)
@@ -1852,7 +1824,6 @@ class Sparkline:
 @dataclass(frozen=True)
 class Callout:
     body: TextSource
-    tone: Tone = "Info"
     dismissable: bool = False
     heading: TextSource | None = None
     icon: str | None = None
@@ -1866,7 +1837,6 @@ class Callout:
                 "dismissable": True if self.dismissable else None,
                 "heading": self.heading,
                 "icon": self.icon,
-                "tone": None if self.tone == "Default" else self.tone,
             },
         )
 
@@ -1875,7 +1845,6 @@ class Callout:
 class Progress:
     fraction: Binding
     indeterminate: bool = False
-    tone: Tone = "Default"
     label: TextSource | None = None
     caveat: TextSource | None = None
 
@@ -1888,7 +1857,6 @@ class Progress:
                 # 0.2.0 — omitted-when-false.
                 "indeterminate": True if self.indeterminate else None,
                 "label": self.label,
-                "tone": None if self.tone == "Default" else self.tone,
             },
         )
 
@@ -1910,7 +1878,6 @@ class Icon:
 
     icon: str
     size: IconSize = "Medium"
-    tone: Tone = "Default"
     label: str | None = None
 
     def to_wire(self) -> Obj:
@@ -1919,10 +1886,8 @@ class Icon:
             {
                 "icon": self.icon,
                 "label": self.label,
-                # `size` omitted-when-`Medium`, `tone` omitted-when-`Default`
-                # (the Phase 460 discipline).
+                # `size` omitted-when-`Medium` (the Phase 460 discipline).
                 "size": None if self.size == "Medium" else self.size,
-                "tone": None if self.tone == "Default" else self.tone,
             },
         )
 
@@ -1951,16 +1916,12 @@ class LabelValueRow:
     label: TextSource
     value: Binding
     format: CellFormat = field(default_factory=FormatNone)
-    emphasis: bool = False
     help: TextSource | None = None
 
     def to_wire(self) -> Obj:
         return _obj(
             "LabelValueRow",
             {
-                # `emphasis` is the behavioural bool — 0.2.2: omitted-when-false;
-                # `format` is omitted-when-default (Phase 460).
-                "emphasis": True if self.emphasis else None,
                 "format": None if isinstance(self.format, FormatNone) else self.format,
                 "help": self.help,
                 "label": self.label,
@@ -2325,7 +2286,6 @@ class List:
 class Toast:
     message: TextSource
     open: Binding = field(default_factory=lambda: Static(False))
-    tone: Tone = "Default"
     dismissable: bool = True
 
     def to_wire(self) -> Obj:
@@ -2336,7 +2296,6 @@ class Toast:
                 "dismissable": None if self.dismissable else False,
                 "message": self.message,
                 "open": self.open,
-                "tone": None if self.tone == "Default" else self.tone,
             },
         )
 
@@ -2778,7 +2737,6 @@ class Drawing:
 class Button:
     label: TextSource
     on_click: Action = field(default_factory=Chain)
-    variant: ButtonVariant = "Secondary"
     disabled: Binding | None = None
     icon: str | None = None
 
@@ -2791,7 +2749,6 @@ class Button:
                 "icon": self.icon,
                 "label": self.label,
                 "onClick": self.on_click,
-                "variant": None if self.variant == "Secondary" else self.variant,
             },
         )
 

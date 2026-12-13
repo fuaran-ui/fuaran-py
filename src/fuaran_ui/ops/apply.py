@@ -277,9 +277,6 @@ _FIELDS: dict[str, dict[str, str]] = {
         # 0.2.0 rename law - the scalar displayed value is `Value`.
         "Value": "value",
         "Format": "format",
-        "Tone": "tone",
-        "Weight": "weight",
-        "Emphasis": "emphasis",
         "Trend": "trend",
         "TrendFormat": "trendFormat",
         # fuaran#867 — the UpdateProp twin of the decoder's `trendPolarity`
@@ -292,7 +289,6 @@ _FIELDS: dict[str, dict[str, str]] = {
     "Heading": {
         "Level": "level",
         "Text": "text",
-        "Variant": "variant",
     },
     "Markdown": {"Text": "text"},
     "Text": {"Text": "text"},
@@ -300,15 +296,12 @@ _FIELDS: dict[str, dict[str, str]] = {
     "Fact": {
         "Label": "label",
         "Value": "value",
-        "Tone": "tone",
-        "Emphasis": "emphasis",
         "Help": "help",
         "Icon": "icon",
         "Reference": "reference",
     },
     "Badge": {
         "Label": "label",
-        "Variant": "variant",
     },
     "Skeleton": {"Rows": "rows"},
     "Divider": {"Label": "label", "Orientation": "orientation"},
@@ -317,11 +310,9 @@ _FIELDS: dict[str, dict[str, str]] = {
     "Icon": {
         "Icon": "icon",
         "Size": "size",
-        "Tone": "tone",
         "Label": "label",
     },
     "Callout": {
-        "Tone": "tone",
         "Body": "body",
         "Dismissable": "dismissable",
         "Heading": "heading",
@@ -330,7 +321,6 @@ _FIELDS: dict[str, dict[str, str]] = {
     "Progress": {
         "Fraction": "fraction",
         "Indeterminate": "indeterminate",
-        "Tone": "tone",
         "Label": "label",
         "Caveat": "caveat",
     },
@@ -339,7 +329,6 @@ _FIELDS: dict[str, dict[str, str]] = {
         # 0.2.0 rename law - the scalar displayed value is `Value`.
         "Value": "value",
         "Format": "format",
-        "Emphasis": "emphasis",
         "Help": "help",
     },
     "Link": {

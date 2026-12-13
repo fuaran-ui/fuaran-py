@@ -69,14 +69,16 @@ def test_authored_metric_invoke_matches_corpus() -> None:
 
     expected = (CORPUS_ROOT / "nodes" / "metric-invoke.json").read_text(encoding="utf-8").rstrip("\n")
     metric = node.bare(
-        F.metric(
-            "metric-invoke",
-            label="Revenue",
-            value=invoke("forecast.revenue", horizon="12", scenario="base"),
-            format=format.currency("GBP"),
-            tone="Brand",
-            icon="trending-up",
-            subtext="vs last month",
+        node.with_tone(
+            "Brand",
+            F.metric(
+                "metric-invoke",
+                label="Revenue",
+                value=invoke("forecast.revenue", horizon="12", scenario="base"),
+                format=format.currency("GBP"),
+                icon="trending-up",
+                subtext="vs last month",
+            ),
         )
     )
     assert encode(metric) == expected
@@ -86,9 +88,7 @@ def test_authored_metric_invoke_matches_corpus() -> None:
 def test_authored_button_invoke_matches_corpus() -> None:
     """``Action.Invoke`` as a Button onClick, authored end-to-end, matches the fixture."""
     expected = (CORPUS_ROOT / "nodes" / "btn-invoke.json").read_text(encoding="utf-8").rstrip("\n")
-    btn = node.bare(
-        F.button("btn-invoke", label="Run model", on_click=invoke("model.score", rows="all"), variant="Primary")
-    )
+    btn = node.bare(F.primary_button("btn-invoke", label="Run model", on_click=invoke("model.score", rows="all")))
     assert encode(btn) == expected
 
 

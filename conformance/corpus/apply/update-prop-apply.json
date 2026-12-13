@@ -71,29 +71,29 @@
       }
     },
     {
-      "id": "updateprop-callout-tone-default-is-omitted",
+      "id": "updateprop-divider-orientation-default-is-omitted",
       "case": "UpdateProp",
-      "description": "Tone set to its declared default, Default (section 3.6). The applied tree encodes byte-identical to the one that never set it: the member is absent, so encode(apply(op)) is a canonical fixed point. A host that stored the string it was handed would emit `\"tone\":\"Default\"`, which no decode produces.",
+      "description": "Orientation set to its declared default, Horizontal (section 3.6). The applied tree encodes byte-identical to the one that never set it: the member is absent, so encode(apply(op)) is a canonical fixed point. A host that stored the string it was handed would emit `\"orientation\":\"Horizontal\"`, which no decode produces.",
       "input": {
-        "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Body\",\"tone\":\"Warning\"}}",
-        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Tone\",\"target\":\"c\",\"value\":\"Default\"}"
+        "tree": "{\"id\":\"d\",\"kind\":{\"$type\":\"Divider\",\"orientation\":\"Vertical\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Orientation\",\"target\":\"d\",\"value\":\"Horizontal\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Body\"}}"
+        "tree": "{\"id\":\"d\",\"kind\":{\"$type\":\"Divider\"}}"
       }
     },
     {
-      "id": "updateprop-callout-tone-nondefault",
+      "id": "updateprop-divider-orientation-nondefault",
       "case": "UpdateProp",
-      "description": "The control: Tone set to a case other than the default is stored and encoded.",
+      "description": "The control: Orientation set to a case other than the default is stored and encoded.",
       "input": {
-        "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Body\",\"tone\":\"Warning\"}}",
-        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Tone\",\"target\":\"c\",\"value\":\"Success\"}"
+        "tree": "{\"id\":\"d\",\"kind\":{\"$type\":\"Divider\"}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Orientation\",\"target\":\"d\",\"value\":\"Vertical\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Body\",\"tone\":\"Success\"}}"
+        "tree": "{\"id\":\"d\",\"kind\":{\"$type\":\"Divider\",\"orientation\":\"Vertical\"}}"
       }
     }
   ]

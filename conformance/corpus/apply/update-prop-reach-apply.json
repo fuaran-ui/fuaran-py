@@ -7,25 +7,25 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Badge.Label, a declared member of the kind (TextSource, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `label`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"badge-1\",\"kind\":{\"$type\":\"Badge\",\"label\":\"Beta\",\"variant\":\"Info\"}}",
+        "tree": "{\"id\":\"badge-1\",\"kind\":{\"$type\":\"Badge\",\"label\":\"Beta\"},\"style\":{\"tone\":\"Info\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Label\",\"target\":\"badge-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"badge-1\",\"kind\":{\"$type\":\"Badge\",\"label\":\"probe text\",\"variant\":\"Info\"}}"
+        "tree": "{\"id\":\"badge-1\",\"kind\":{\"$type\":\"Badge\",\"label\":\"probe text\"},\"style\":{\"tone\":\"Info\"}}"
       }
     },
     {
       "id": "update-prop-reach-badge-variant",
       "case": "UpdateProp",
-      "description": "UpdateProp at Badge.Variant, a declared member of the kind (BadgeVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `variant`; nothing else changes.",
+      "description": "UpdateProp at Badge.Variant, a declared member of the kind (BadgeVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `variant`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
-        "tree": "{\"id\":\"badge-1\",\"kind\":{\"$type\":\"Badge\",\"label\":\"Beta\",\"variant\":\"Info\"}}",
+        "tree": "{\"id\":\"badge-1\",\"kind\":{\"$type\":\"Badge\",\"label\":\"Beta\"},\"style\":{\"tone\":\"Info\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Variant\",\"target\":\"badge-1\",\"value\":\"Brand\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"badge-1\",\"kind\":{\"$type\":\"Badge\",\"label\":\"Beta\",\"variant\":\"Brand\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -122,14 +122,14 @@
     {
       "id": "update-prop-reach-button-variant",
       "case": "UpdateProp",
-      "description": "UpdateProp at Button.Variant, a declared member of the kind (ButtonVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `variant`; nothing else changes.",
+      "description": "UpdateProp at Button.Variant, a declared member of the kind (ButtonVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `variant`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
         "tree": "{\"id\":\"action-navigate-target\",\"kind\":{\"$type\":\"Button\",\"label\":\"Read the documentation\",\"onClick\":{\"$type\":\"Navigate\",\"route\":\"/docs/orders\",\"target\":\"Blank\"}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Variant\",\"target\":\"action-navigate-target\",\"value\":\"Primary\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"action-navigate-target\",\"kind\":{\"$type\":\"Button\",\"label\":\"Read the documentation\",\"onClick\":{\"$type\":\"Navigate\",\"route\":\"/docs/orders\",\"target\":\"Blank\"},\"variant\":\"Primary\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -176,12 +176,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Callout.Body, a declared member of the kind (TextSource, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `body`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\",\"tone\":\"Warning\"}}",
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\"},\"style\":{\"tone\":\"Warning\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Body\",\"target\":\"callout-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"probe text\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\",\"tone\":\"Warning\"}}"
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"probe text\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\"},\"style\":{\"tone\":\"Warning\"}}"
       }
     },
     {
@@ -189,25 +189,25 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Callout.Dismissable, a declared member of the kind (bool, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `dismissable`, and as it equals the declared default the member is omitted; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\",\"tone\":\"Warning\"}}",
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\"},\"style\":{\"tone\":\"Warning\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Dismissable\",\"target\":\"callout-1\",\"value\":false}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"heading\":\"Heads up\",\"icon\":\"alert\",\"tone\":\"Warning\"}}"
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"heading\":\"Heads up\",\"icon\":\"alert\"},\"style\":{\"tone\":\"Warning\"}}"
       }
     },
     {
       "id": "update-prop-reach-callout-tone",
       "case": "UpdateProp",
-      "description": "UpdateProp at Callout.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes.",
+      "description": "UpdateProp at Callout.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\",\"tone\":\"Warning\"}}",
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\"},\"style\":{\"tone\":\"Warning\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Tone\",\"target\":\"callout-1\",\"value\":\"Subdued\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\",\"tone\":\"Subdued\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -215,12 +215,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Callout.Heading, a declared member of the kind (TextSource, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `heading`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\",\"tone\":\"Warning\"}}",
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\"},\"style\":{\"tone\":\"Warning\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Heading\",\"target\":\"callout-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"probe text\",\"icon\":\"alert\",\"tone\":\"Warning\"}}"
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"probe text\",\"icon\":\"alert\"},\"style\":{\"tone\":\"Warning\"}}"
       }
     },
     {
@@ -228,12 +228,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Callout.Icon, a declared member of the kind (str, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `icon`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\",\"tone\":\"Warning\"}}",
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\"},\"style\":{\"tone\":\"Warning\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Icon\",\"target\":\"callout-1\",\"value\":\"probe\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"probe\",\"tone\":\"Warning\"}}"
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"probe\"},\"style\":{\"tone\":\"Warning\"}}"
       }
     },
     {
@@ -1058,14 +1058,14 @@
     {
       "id": "update-prop-reach-fact-emphasis",
       "case": "UpdateProp",
-      "description": "UpdateProp at Fact.Emphasis, a declared member of the kind (bool, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `emphasis`, and as it equals the declared default the member is omitted; nothing else changes.",
+      "description": "UpdateProp at Fact.Emphasis, a declared member of the kind (bool, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `emphasis`, and as it equals the declared default the member is omitted; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}",
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Emphasis\",\"target\":\"fact-1\",\"value\":false}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -1073,12 +1073,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Fact.Help, a declared member of the kind (TextSource, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `help`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}",
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Help\",\"target\":\"fact-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"probe text\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}"
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"probe text\",\"icon\":\"user\",\"label\":\"Patient\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}"
       }
     },
     {
@@ -1086,12 +1086,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Fact.Icon, a declared member of the kind (str, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `icon`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}",
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Icon\",\"target\":\"fact-1\",\"value\":\"probe\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"probe\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}"
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"probe\",\"label\":\"Patient\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}"
       }
     },
     {
@@ -1099,25 +1099,25 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Fact.Label, a declared member of the kind (TextSource, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `label`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}",
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Label\",\"target\":\"fact-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"probe text\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}"
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"probe text\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}"
       }
     },
     {
       "id": "update-prop-reach-fact-tone",
       "case": "UpdateProp",
-      "description": "UpdateProp at Fact.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes.",
+      "description": "UpdateProp at Fact.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}",
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Tone\",\"target\":\"fact-1\",\"value\":\"Subdued\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Subdued\",\"value\":\"Alice Smith\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -1125,12 +1125,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Fact.Value, a declared member of the kind (TextSource, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `value`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}",
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Value\",\"target\":\"fact-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"probe text\"}}"
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"value\":\"probe text\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}"
       }
     },
     {
@@ -1138,12 +1138,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Fact.Reference, a declared member of the kind (str, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `reference`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}",
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Reference\",\"target\":\"fact-1\",\"value\":\"probe\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"reference\":\"probe\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}"
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"reference\":\"probe\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}"
       }
     },
     {
@@ -1422,14 +1422,14 @@
     {
       "id": "update-prop-reach-heading-variant",
       "case": "UpdateProp",
-      "description": "UpdateProp at Heading.Variant, a declared member of the kind (HeadingVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `variant`; nothing else changes.",
+      "description": "UpdateProp at Heading.Variant, a declared member of the kind (HeadingVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `variant`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
         "tree": "{\"id\":\"heading-1\",\"kind\":{\"$type\":\"Heading\",\"level\":2,\"text\":\"Channel performance\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Variant\",\"target\":\"heading-1\",\"value\":\"Eyebrow\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"heading-1\",\"kind\":{\"$type\":\"Heading\",\"level\":2,\"text\":\"Channel performance\",\"variant\":\"Eyebrow\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -1474,14 +1474,14 @@
     {
       "id": "update-prop-reach-icon-tone",
       "case": "UpdateProp",
-      "description": "UpdateProp at Icon.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes.",
+      "description": "UpdateProp at Icon.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
         "tree": "{\"id\":\"icon-1\",\"kind\":{\"$type\":\"Icon\",\"icon\":\"sparkles\",\"size\":\"Large\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Tone\",\"target\":\"icon-1\",\"value\":\"Subdued\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"icon-1\",\"kind\":{\"$type\":\"Icon\",\"icon\":\"sparkles\",\"size\":\"Large\",\"tone\":\"Subdued\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -1617,14 +1617,14 @@
     {
       "id": "update-prop-reach-label-value-row-emphasis",
       "case": "UpdateProp",
-      "description": "UpdateProp at LabelValueRow.Emphasis, a declared member of the kind (bool, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `emphasis`, and as it equals the declared default the member is omitted; nothing else changes.",
+      "description": "UpdateProp at LabelValueRow.Emphasis, a declared member of the kind (bool, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `emphasis`, and as it equals the declared default the member is omitted; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}",
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Emphasis\",\"target\":\"lvr-1\",\"value\":false}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -1632,12 +1632,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at LabelValueRow.Format, a declared member of the kind (CellFormat, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `format`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}",
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Format\",\"target\":\"lvr-1\",\"value\":{\"$type\":\"Percent\",\"decimals\":1}}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Percent\",\"decimals\":1},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}"
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Percent\",\"decimals\":1},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}"
       }
     },
     {
@@ -1645,12 +1645,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at LabelValueRow.Label, a declared member of the kind (TextSource, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `label`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}",
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Label\",\"target\":\"lvr-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"probe text\",\"value\":{\"$type\":\"Static\",\"value\":42}}}"
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"probe text\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}"
       }
     },
     {
@@ -1658,12 +1658,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at LabelValueRow.Value, a binding-typed member (Binding<float>, required), which section 3.4 applies as ReplaceBinding at slot `Value`. The value is a bare value, read as `Static`, and the expected tree is exactly that ReplaceBinding's.",
       "input": {
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}",
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Value\",\"target\":\"lvr-1\",\"value\":0.5}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":0.5}}}"
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":0.5}},\"style\":{\"emphasis\":\"Loud\"}}"
       }
     },
     {
@@ -1671,12 +1671,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at LabelValueRow.Help, a declared member of the kind (TextSource, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `help`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}",
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Help\",\"target\":\"lvr-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"probe text\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}"
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"probe text\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}"
       }
     },
     {
@@ -2020,40 +2020,40 @@
     {
       "id": "update-prop-reach-metric-tone",
       "case": "UpdateProp",
-      "description": "UpdateProp at Metric.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes.",
+      "description": "UpdateProp at Metric.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
         "tree": "{\"id\":\"tooltip-metric-1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Median latency\",\"trendPolarity\":\"LowerIsBetter\",\"value\":{\"$type\":\"Static\",\"value\":128}},\"tooltip\":{\"$type\":\"I18n\",\"args\":{},\"key\":\"metric.latency.hint\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Tone\",\"target\":\"tooltip-metric-1\",\"value\":\"Subdued\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"tooltip-metric-1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Median latency\",\"tone\":\"Subdued\",\"trendPolarity\":\"LowerIsBetter\",\"value\":{\"$type\":\"Static\",\"value\":128}},\"tooltip\":{\"$type\":\"I18n\",\"args\":{},\"key\":\"metric.latency.hint\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
       "id": "update-prop-reach-metric-weight",
       "case": "UpdateProp",
-      "description": "UpdateProp at Metric.Weight, a declared member of the kind (StyleWeight, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `weight`; nothing else changes.",
+      "description": "UpdateProp at Metric.Weight, a declared member of the kind (StyleWeight, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `weight`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
         "tree": "{\"id\":\"tooltip-metric-1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Median latency\",\"trendPolarity\":\"LowerIsBetter\",\"value\":{\"$type\":\"Static\",\"value\":128}},\"tooltip\":{\"$type\":\"I18n\",\"args\":{},\"key\":\"metric.latency.hint\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Weight\",\"target\":\"tooltip-metric-1\",\"value\":\"Compact\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"tooltip-metric-1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Median latency\",\"trendPolarity\":\"LowerIsBetter\",\"value\":{\"$type\":\"Static\",\"value\":128},\"weight\":\"Compact\"},\"tooltip\":{\"$type\":\"I18n\",\"args\":{},\"key\":\"metric.latency.hint\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
       "id": "update-prop-reach-metric-emphasis",
       "case": "UpdateProp",
-      "description": "UpdateProp at Metric.Emphasis, a declared member of the kind (Emphasis, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `emphasis`; nothing else changes.",
+      "description": "UpdateProp at Metric.Emphasis, a declared member of the kind (Emphasis, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `emphasis`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
         "tree": "{\"id\":\"tooltip-metric-1\",\"kind\":{\"$type\":\"Metric\",\"label\":\"Median latency\",\"trendPolarity\":\"LowerIsBetter\",\"value\":{\"$type\":\"Static\",\"value\":128}},\"tooltip\":{\"$type\":\"I18n\",\"args\":{},\"key\":\"metric.latency.hint\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Emphasis\",\"target\":\"tooltip-metric-1\",\"value\":\"Quiet\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"tooltip-metric-1\",\"kind\":{\"$type\":\"Metric\",\"emphasis\":\"Quiet\",\"label\":\"Median latency\",\"trendPolarity\":\"LowerIsBetter\",\"value\":{\"$type\":\"Static\",\"value\":128}},\"tooltip\":{\"$type\":\"I18n\",\"args\":{},\"key\":\"metric.latency.hint\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -2256,12 +2256,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Progress.Fraction, a binding-typed member (Binding<float>, required), which section 3.4 applies as ReplaceBinding at slot `Fraction`. The value is a bare value, read as `Static`, and the expected tree is exactly that ReplaceBinding's.",
       "input": {
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Brand\"}}",
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Fraction\",\"target\":\"progress-1\",\"value\":0.5}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.5},\"label\":\"Loading...\",\"tone\":\"Brand\"}}"
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.5},\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}"
       }
     },
     {
@@ -2269,12 +2269,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Progress.Indeterminate, a declared member of the kind (bool, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `indeterminate`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Brand\"}}",
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Indeterminate\",\"target\":\"progress-1\",\"value\":true}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"indeterminate\":true,\"label\":\"Loading...\",\"tone\":\"Brand\"}}"
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"indeterminate\":true,\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}"
       }
     },
     {
@@ -2282,25 +2282,25 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Progress.Indeterminate, a bool member that is not binding-typed, with its value spelled as a Static envelope: the section 3.4 rule reads the value by the member's own decode rule, which accepts the envelope at a scalar slot as its bare value, so it applies exactly as update-prop-reach-progress-indeterminate does, written at `indeterminate`.",
       "input": {
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Brand\"}}",
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Indeterminate\",\"target\":\"progress-1\",\"value\":{\"$type\":\"Static\",\"value\":true}}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"indeterminate\":true,\"label\":\"Loading...\",\"tone\":\"Brand\"}}"
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"indeterminate\":true,\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}"
       }
     },
     {
       "id": "update-prop-reach-progress-tone",
       "case": "UpdateProp",
-      "description": "UpdateProp at Progress.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes.",
+      "description": "UpdateProp at Progress.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Brand\"}}",
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Tone\",\"target\":\"progress-1\",\"value\":\"Subdued\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Subdued\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -2308,12 +2308,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Progress.Label, a declared member of the kind (TextSource, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `label`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Brand\"}}",
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Label\",\"target\":\"progress-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"probe text\",\"tone\":\"Brand\"}}"
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"probe text\"},\"style\":{\"tone\":\"Brand\"}}"
       }
     },
     {
@@ -2321,12 +2321,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Progress.Caveat, a declared member of the kind (TextSource, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `caveat`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Brand\"}}",
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Caveat\",\"target\":\"progress-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"caveat\":\"probe text\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Brand\"}}"
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"caveat\":\"probe text\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}"
       }
     },
     {
@@ -2516,12 +2516,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at SplitPanel.Weight, a declared member of the kind (float, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `weight`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Weight\",\"target\":\"split-1\",\"value\":0.5}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.5}}"
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.5}}"
       }
     },
     {
@@ -2529,12 +2529,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at SplitPanel.Weight, a float member that is not binding-typed, with its value spelled as a Static envelope: the section 3.4 rule reads the value by the member's own decode rule, which accepts the envelope at a scalar slot as its bare value, so it applies exactly as update-prop-reach-split-panel-weight does, written at `weight`.",
       "input": {
-        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Weight\",\"target\":\"split-1\",\"value\":{\"$type\":\"Static\",\"value\":0.5}}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.5}}"
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.5}}"
       }
     },
     {
@@ -2555,12 +2555,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at SummaryList.Heading, a declared member of the kind (TextSource, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `heading`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"summary-1\",\"kind\":{\"$type\":\"SummaryList\",\"children\":[{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}],\"heading\":\"Stats\"}}",
+        "tree": "{\"id\":\"summary-1\",\"kind\":{\"$type\":\"SummaryList\",\"children\":[{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}],\"heading\":\"Stats\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Heading\",\"target\":\"summary-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"summary-1\",\"kind\":{\"$type\":\"SummaryList\",\"children\":[{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}],\"heading\":\"probe text\"}}"
+        "tree": "{\"id\":\"summary-1\",\"kind\":{\"$type\":\"SummaryList\",\"children\":[{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}],\"heading\":\"probe text\"}}"
       }
     },
     {
@@ -2607,12 +2607,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Tabs.ActiveIndex, a binding-typed member (Binding<int>, omitDefault), which section 3.4 applies as ReplaceBinding at slot `ActiveIndex`. The value is a bare value, read as `Static`, and the expected tree is exactly that ReplaceBinding's.",
       "input": {
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"ActiveIndex\",\"target\":\"tabs-1\",\"value\":2}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"activeIndex\":{\"$type\":\"Static\",\"value\":2},\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}"
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"activeIndex\":{\"$type\":\"Static\",\"value\":2},\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}"
       }
     },
     {
@@ -2620,12 +2620,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Tabs.Orientation, a declared member of the kind (Orientation, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `orientation`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Orientation\",\"target\":\"tabs-1\",\"value\":\"Vertical\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\",\"orientation\":\"Vertical\"}}"
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\",\"orientation\":\"Vertical\"}}"
       }
     },
     {
@@ -2633,12 +2633,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Tabs.TabHeaders, a declared member of the kind (list<TabHeader>, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tabHeaders`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"TabHeaders\",\"target\":\"tabs-1\",\"value\":[]}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\",\"tabHeaders\":[]}}"
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\",\"tabHeaders\":[]}}"
       }
     },
     {
@@ -2646,12 +2646,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Tabs.TabTags, a declared member of the kind (list<str>, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tabTags`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"TabTags\",\"target\":\"tabs-1\",\"value\":[\"probe\"]}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\",\"tabTags\":[\"probe\"]}}"
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\",\"tabTags\":[\"probe\"]}}"
       }
     },
     {
@@ -2659,12 +2659,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Tabs.ActiveTag, a binding-typed member (Binding<str>, optional), which section 3.4 applies as ReplaceBinding at slot `ActiveTag`. The value is a bare value, read as `Static`, and the expected tree is exactly that ReplaceBinding's.",
       "input": {
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"ActiveTag\",\"target\":\"tabs-1\",\"value\":\"probe\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"activeTag\":{\"$type\":\"Static\",\"value\":\"probe\"},\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}"
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"activeTag\":{\"$type\":\"Static\",\"value\":\"probe\"},\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}"
       }
     },
     {
@@ -2685,12 +2685,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Toast.Dismissable, a declared member of the kind (bool, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `dismissable`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true},\"tone\":\"Success\"}}",
+        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true}},\"style\":{\"tone\":\"Success\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Dismissable\",\"target\":\"toast-1\",\"value\":false}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"dismissable\":false,\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true},\"tone\":\"Success\"}}"
+        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"dismissable\":false,\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true}},\"style\":{\"tone\":\"Success\"}}"
       }
     },
     {
@@ -2698,12 +2698,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Toast.Message, a declared member of the kind (TextSource, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `message`; nothing else changes.",
       "input": {
-        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true},\"tone\":\"Success\"}}",
+        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true}},\"style\":{\"tone\":\"Success\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Message\",\"target\":\"toast-1\",\"value\":\"probe text\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"probe text\",\"open\":{\"$type\":\"Static\",\"value\":true},\"tone\":\"Success\"}}"
+        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"probe text\",\"open\":{\"$type\":\"Static\",\"value\":true}},\"style\":{\"tone\":\"Success\"}}"
       }
     },
     {
@@ -2711,25 +2711,25 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Toast.Open, a binding-typed member (Binding<bool>, required), which section 3.4 applies as ReplaceBinding at slot `Open`. The value is a `State` binding, written as it is, and the expected tree is exactly that ReplaceBinding's.",
       "input": {
-        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true},\"tone\":\"Success\"}}",
+        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true}},\"style\":{\"tone\":\"Success\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Open\",\"target\":\"toast-1\",\"value\":{\"$type\":\"State\",\"key\":\"probe.open\"}}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"State\",\"key\":\"probe.open\"},\"tone\":\"Success\"}}"
+        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"State\",\"key\":\"probe.open\"}},\"style\":{\"tone\":\"Success\"}}"
       }
     },
     {
       "id": "update-prop-reach-toast-tone",
       "case": "UpdateProp",
-      "description": "UpdateProp at Toast.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes.",
+      "description": "UpdateProp at Toast.Tone, a declared member of the kind (ToneVariant, omitDefault) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `tone`; nothing else changes. (D79 retired this visual field onto Node.Style, so UpdateProp refuses the removed member with FieldNotFound.)",
       "input": {
-        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true},\"tone\":\"Success\"}}",
+        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true}},\"style\":{\"tone\":\"Success\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Tone\",\"target\":\"toast-1\",\"value\":\"Subdued\"}"
       },
       "expected": {
-        "verdict": "accept",
-        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true},\"tone\":\"Subdued\"}}"
+        "verdict": "reject",
+        "code": "FieldNotFound"
       }
     },
     {
@@ -2867,7 +2867,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at ErrorBoundary.Child is refused and the tree is unchanged: the member is node-holding (node): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
-        "tree": "{\"id\":\"boundary-1\",\"kind\":{\"$type\":\"ErrorBoundary\",\"child\":{\"id\":\"boundary-child\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child body\"}},\"fallback\":{\"id\":\"boundary-fallback\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Fallback rendered\",\"heading\":\"Couldn't render\",\"tone\":\"Warning\"}}}}",
+        "tree": "{\"id\":\"boundary-1\",\"kind\":{\"$type\":\"ErrorBoundary\",\"child\":{\"id\":\"boundary-child\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child body\"}},\"fallback\":{\"id\":\"boundary-fallback\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Fallback rendered\",\"heading\":\"Couldn't render\"},\"style\":{\"tone\":\"Warning\"}}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Child\",\"target\":\"boundary-1\",\"value\":{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}}"
       },
       "expected": {
@@ -2880,7 +2880,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at ErrorBoundary.Fallback is refused and the tree is unchanged: the member is node-holding (node): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
-        "tree": "{\"id\":\"boundary-1\",\"kind\":{\"$type\":\"ErrorBoundary\",\"child\":{\"id\":\"boundary-child\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child body\"}},\"fallback\":{\"id\":\"boundary-fallback\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Fallback rendered\",\"heading\":\"Couldn't render\",\"tone\":\"Warning\"}}}}",
+        "tree": "{\"id\":\"boundary-1\",\"kind\":{\"$type\":\"ErrorBoundary\",\"child\":{\"id\":\"boundary-child\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child body\"}},\"fallback\":{\"id\":\"boundary-fallback\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Fallback rendered\",\"heading\":\"Couldn't render\"},\"style\":{\"tone\":\"Warning\"}}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Fallback\",\"target\":\"boundary-1\",\"value\":{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}}"
       },
       "expected": {
@@ -3023,7 +3023,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at SplitPanel.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
-        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"split-1\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
@@ -3062,7 +3062,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at SummaryList.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
-        "tree": "{\"id\":\"summary-1\",\"kind\":{\"$type\":\"SummaryList\",\"children\":[{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}],\"heading\":\"Stats\"}}",
+        "tree": "{\"id\":\"summary-1\",\"kind\":{\"$type\":\"SummaryList\",\"children\":[{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}],\"heading\":\"Stats\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"summary-1\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
@@ -3101,7 +3101,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Tabs.Children is refused and the tree is unchanged: the member is node-holding (list<node>): a node enters and leaves a tree only by the structural ops, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a member that holds a node answers (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and the edit belongs to EditNode and the structural ops the hint names.",
       "input": {
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Children\",\"target\":\"tabs-1\",\"value\":[{\"id\":\"probe-child\",\"kind\":{\"$type\":\"Text\",\"text\":\"probe\"}}]}"
       },
       "expected": {
@@ -3114,7 +3114,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Tabs.OnSelect is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnSelect\",\"target\":\"tabs-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3127,7 +3127,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Tabs.OnSelectTag is refused and the tree is unchanged: the member is closure-typed (type fn), so no wire value an op could carry is its value, and section 3.4's rule excludes it. It is refused with PathNotSupportedYet, the code a closure-typed member answers at any depth (ruled 2026-12-04, Phase 2950): the member is declared, so it is not FieldNotFound, and no value could satisfy it, so it is not KindMismatch.",
       "input": {
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"OnSelectTag\",\"target\":\"tabs-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3153,7 +3153,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Badge.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"badge-1\",\"kind\":{\"$type\":\"Badge\",\"label\":\"Beta\",\"variant\":\"Info\"}}",
+        "tree": "{\"id\":\"badge-1\",\"kind\":{\"$type\":\"Badge\",\"label\":\"Beta\"},\"style\":{\"tone\":\"Info\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"badge-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3192,7 +3192,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Callout.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\",\"tone\":\"Warning\"}}",
+        "tree": "{\"id\":\"callout-1\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Live data is delayed.\",\"dismissable\":true,\"heading\":\"Heads up\",\"icon\":\"alert\"},\"style\":{\"tone\":\"Warning\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"callout-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3309,7 +3309,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at ErrorBoundary.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"boundary-1\",\"kind\":{\"$type\":\"ErrorBoundary\",\"child\":{\"id\":\"boundary-child\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child body\"}},\"fallback\":{\"id\":\"boundary-fallback\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Fallback rendered\",\"heading\":\"Couldn't render\",\"tone\":\"Warning\"}}}}",
+        "tree": "{\"id\":\"boundary-1\",\"kind\":{\"$type\":\"ErrorBoundary\",\"child\":{\"id\":\"boundary-child\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Child body\"}},\"fallback\":{\"id\":\"boundary-fallback\",\"kind\":{\"$type\":\"Callout\",\"body\":\"Fallback rendered\",\"heading\":\"Couldn't render\"},\"style\":{\"tone\":\"Warning\"}}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"boundary-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3322,7 +3322,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Fact.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"emphasis\":true,\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"tone\":\"Brand\",\"value\":\"Alice Smith\"}}",
+        "tree": "{\"id\":\"fact-1\",\"kind\":{\"$type\":\"Fact\",\"help\":\"Primary insured\",\"icon\":\"user\",\"label\":\"Patient\",\"value\":\"Alice Smith\"},\"style\":{\"emphasis\":\"Loud\",\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"fact-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3439,7 +3439,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at LabelValueRow.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}",
+        "tree": "{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"lvr-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3569,7 +3569,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Progress.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\",\"tone\":\"Brand\"}}",
+        "tree": "{\"id\":\"progress-1\",\"kind\":{\"$type\":\"Progress\",\"fraction\":{\"$type\":\"Static\",\"value\":0.42},\"label\":\"Loading...\"},\"style\":{\"tone\":\"Brand\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"progress-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3634,7 +3634,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at SplitPanel.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"split-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3660,7 +3660,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at SummaryList.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"summary-1\",\"kind\":{\"$type\":\"SummaryList\",\"children\":[{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"emphasis\":true,\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}}}],\"heading\":\"Stats\"}}",
+        "tree": "{\"id\":\"summary-1\",\"kind\":{\"$type\":\"SummaryList\",\"children\":[{\"id\":\"lvr-1\",\"kind\":{\"$type\":\"LabelValueRow\",\"format\":{\"$type\":\"Number\",\"decimals\":2},\"help\":\"Last 30 days\",\"label\":\"Total\",\"value\":{\"$type\":\"Static\",\"value\":42}},\"style\":{\"emphasis\":\"Loud\"}}],\"heading\":\"Stats\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"summary-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3686,7 +3686,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Tabs.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"onSelect\":\"<closure>\"}}",
+        "tree": "{\"id\":\"tabs-1\",\"kind\":{\"$type\":\"Tabs\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"onSelect\":\"<closure>\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"tabs-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3712,7 +3712,7 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Toast.NotAMember, a name the kind does not declare, is refused with FieldNotFound and the tree is unchanged: an undeclared top-level name is an unknown root field (section 3.4, the apply-time error mapping), whatever the kind. One vector per kind, because before Phase 2950 the codec hosts answered PathNotSupportedYet here at some kinds and FieldNotFound at others.",
       "input": {
-        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true},\"tone\":\"Success\"}}",
+        "tree": "{\"id\":\"toast-1\",\"kind\":{\"$type\":\"Toast\",\"message\":\"Saved\",\"open\":{\"$type\":\"Static\",\"value\":true}},\"style\":{\"tone\":\"Success\"}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"NotAMember\",\"target\":\"toast-1\",\"value\":\"probe\"}"
       },
       "expected": {
@@ -3738,12 +3738,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.Orientation, a field name of a retired container kind. Every host reached it before the section 3.4 rule was ruled, and it stays reached: on a Flex box it sets the layout's `direction`.",
       "input": {
-        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
+        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Orientation\",\"target\":\"stack-1\",\"value\":\"Horizontal\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Horizontal\"}}}"
+        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Horizontal\"}}}"
       }
     },
     {
@@ -3751,12 +3751,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.Wrap, a field name of a retired container kind. Every host reached it before the section 3.4 rule was ruled, and it stays reached: on a Flex box it sets the layout's `wrap`.",
       "input": {
-        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
+        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\"}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Wrap\",\"target\":\"stack-1\",\"value\":true}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":true}}}"
+        "tree": "{\"id\":\"stack-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"layout\":{\"$type\":\"Flex\",\"direction\":\"Vertical\",\"wrap\":true}}}"
       }
     },
     {
@@ -3764,12 +3764,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.Cols, a field name of a retired container kind. Every host reached it before the section 3.4 rule was ruled, and it stays reached: on a Grid box it sets the layout's `cols`.",
       "input": {
-        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12}}}",
+        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"Cols\",\"target\":\"glayout-1\",\"value\":6}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":6}}}"
+        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"layout\":{\"$type\":\"Grid\",\"cols\":6}}}"
       }
     },
     {
@@ -3777,12 +3777,12 @@
       "case": "UpdateProp",
       "description": "UpdateProp at Box.TemplateColumns, a field name of a retired container kind. Every host reached it before the section 3.4 rule was ruled, and it stays reached: on a Grid box it sets the layout's `templateColumns`.",
       "input": {
-        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12}}}",
+        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12}}}",
         "op": "{\"$type\":\"UpdateProp\",\"path\":\"TemplateColumns\",\"target\":\"glayout-1\",\"value\":\"1fr 2fr\"}"
       },
       "expected": {
         "verdict": "accept",
-        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"tone\":\"Brand\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12,\"templateColumns\":\"1fr 2fr\"}}}"
+        "tree": "{\"id\":\"glayout-1\",\"kind\":{\"$type\":\"Box\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}}],\"layout\":{\"$type\":\"Grid\",\"cols\":12,\"templateColumns\":\"1fr 2fr\"}}}"
       }
     },
     {

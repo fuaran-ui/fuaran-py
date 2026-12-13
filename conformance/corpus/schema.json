@@ -19,35 +19,6 @@
         "Horizontal"
       ]
     },
-    "BadgeVariant": {
-      "type": "string",
-      "enum": [
-        "Neutral",
-        "Brand",
-        "Success",
-        "Warning",
-        "Critical",
-        "Info"
-      ]
-    },
-    "ButtonVariant": {
-      "type": "string",
-      "enum": [
-        "Primary",
-        "Secondary",
-        "Tertiary",
-        "Destructive"
-      ]
-    },
-    "HeadingVariant": {
-      "type": "string",
-      "enum": [
-        "Standard",
-        "Eyebrow",
-        "Caption",
-        "Lead"
-      ]
-    },
     "LinkProtection": {
       "type": "string",
       "enum": [
@@ -7928,9 +7899,6 @@
     "MetricSpec": {
       "type": "object",
       "properties": {
-        "emphasis": {
-          "$ref": "#/$defs/Emphasis"
-        },
         "format": {
           "$ref": "#/$defs/CellFormat"
         },
@@ -7939,12 +7907,6 @@
         },
         "value": {
           "$ref": "#/$defs/Binding_float"
-        },
-        "tone": {
-          "$ref": "#/$defs/ToneVariant"
-        },
-        "weight": {
-          "$ref": "#/$defs/StyleWeight"
         },
         "trend": {
           "$ref": "#/$defs/Binding_float"
@@ -7971,6 +7933,29 @@
       "required": [
         "label",
         "value"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "tone"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "weight"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "emphasis"
+            ]
+          }
+        }
       ]
     },
     "MetricComparison": {
@@ -8002,14 +7987,20 @@
         },
         "text": {
           "$ref": "#/$defs/TextSource"
-        },
-        "variant": {
-          "$ref": "#/$defs/HeadingVariant"
         }
       },
       "required": [
         "level",
         "text"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "variant"
+            ]
+          }
+        }
       ]
     },
     "MarkdownSpec": {
@@ -8089,13 +8080,19 @@
       "properties": {
         "label": {
           "$ref": "#/$defs/TextSource"
-        },
-        "variant": {
-          "$ref": "#/$defs/BadgeVariant"
         }
       },
       "required": [
         "label"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "variant"
+            ]
+          }
+        }
       ]
     },
     "LinkSpec": {
@@ -8371,14 +8368,20 @@
         },
         "open": {
           "$ref": "#/$defs/Binding_bool"
-        },
-        "tone": {
-          "$ref": "#/$defs/ToneVariant"
         }
       },
       "required": [
         "message",
         "open"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "tone"
+            ]
+          }
+        }
       ]
     },
     "CodeBlockSpec": {
@@ -8457,13 +8460,19 @@
         },
         "size": {
           "$ref": "#/$defs/IconSize"
-        },
-        "tone": {
-          "$ref": "#/$defs/ToneVariant"
         }
       },
       "required": [
         "icon"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "tone"
+            ]
+          }
+        }
       ]
     },
     "CalloutSpec": {
@@ -8475,9 +8484,6 @@
         "dismissable": {
           "type": "boolean"
         },
-        "tone": {
-          "$ref": "#/$defs/ToneVariant"
-        },
         "heading": {
           "$ref": "#/$defs/TextSource"
         },
@@ -8487,6 +8493,15 @@
       },
       "required": [
         "body"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "tone"
+            ]
+          }
+        }
       ]
     },
     "ProgressSpec": {
@@ -8498,9 +8513,6 @@
         "indeterminate": {
           "type": "boolean"
         },
-        "tone": {
-          "$ref": "#/$defs/ToneVariant"
-        },
         "label": {
           "$ref": "#/$defs/TextSource"
         },
@@ -8510,14 +8522,20 @@
       },
       "required": [
         "fraction"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "tone"
+            ]
+          }
+        }
       ]
     },
     "LabelValueRowSpec": {
       "type": "object",
       "properties": {
-        "emphasis": {
-          "type": "boolean"
-        },
         "format": {
           "$ref": "#/$defs/CellFormat"
         },
@@ -8534,6 +8552,15 @@
       "required": [
         "label",
         "value"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "emphasis"
+            ]
+          }
+        }
       ]
     },
     "FactSpec": {
@@ -8544,12 +8571,6 @@
         },
         "value": {
           "$ref": "#/$defs/TextSource"
-        },
-        "tone": {
-          "$ref": "#/$defs/ToneVariant"
-        },
-        "emphasis": {
-          "type": "boolean"
         },
         "help": {
           "$ref": "#/$defs/TextSource"
@@ -8564,6 +8585,22 @@
       "required": [
         "label",
         "value"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "tone"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "emphasis"
+            ]
+          }
+        }
       ]
     },
     "ViewBox": {
@@ -10100,9 +10137,6 @@
         "onClick": {
           "$ref": "#/$defs/Action"
         },
-        "variant": {
-          "$ref": "#/$defs/ButtonVariant"
-        },
         "icon": {
           "type": "string"
         },
@@ -10116,6 +10150,15 @@
       "required": [
         "label",
         "onClick"
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "variant"
+            ]
+          }
+        }
       ]
     },
     "SelectSpec": {

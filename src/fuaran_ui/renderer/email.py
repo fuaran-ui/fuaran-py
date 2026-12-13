@@ -343,7 +343,8 @@ _TONE_COLOURS: Final = {
 }
 
 _BADGE_COLOURS: Final = {
-    "Neutral": MUTED_COLOUR,
+    "Default": MUTED_COLOUR,
+    "Subdued": MUTED_COLOUR,
     "Brand": "#1f4f82",
     "Success": "#1c6b45",
     "Warning": "#8a5a06",
@@ -352,12 +353,20 @@ _BADGE_COLOURS: Final = {
 }
 
 
+def _style_str(node: Node, key: str) -> str | None:
+    style = node.extras.get("style")
+    if not isinstance(style, Obj):
+        return None
+    value = style.fields.get(key)
+    return value if isinstance(value, str) else None
+
+
 def _tone_colour(tone: Value) -> str:
     return _TONE_COLOURS.get(tone, INK_COLOUR) if isinstance(tone, str) else INK_COLOUR
 
 
-def _badge_colour(variant: Value) -> str:
-    return _BADGE_COLOURS.get(variant, MUTED_COLOUR) if isinstance(variant, str) else MUTED_COLOUR
+def _badge_colour(tone: Value) -> str:
+    return _BADGE_COLOURS.get(tone, MUTED_COLOUR) if isinstance(tone, str) else MUTED_COLOUR
 
 
 def _chunk(n: int, items: Sequence[str]) -> list[list[str]]:
@@ -827,15 +836,15 @@ class _EmailRenderer:
         level = raw_level if isinstance(raw_level, int) and not isinstance(raw_level, bool) else 2
         level = max(1, min(6, level))
         size, weight = _HEADING_SCALE.get(level, ("14px", "600"))
-        variant = fields.get("variant")
-        if variant == "Eyebrow":
+        role = _style_str(node, "role")
+        if role == "Eyebrow":
             style = self._text_in(
                 MUTED_COLOUR,
                 "font-size:12px;line-height:16px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;",
             )
-        elif variant == "Caption":
+        elif role == "Caption":
             style = self._text_in(MUTED_COLOUR, "font-size:13px;line-height:18px;font-weight:400;")
-        elif variant == "Lead":
+        elif role == "Lede":
             style = self._text_style("font-size:18px;line-height:26px;font-weight:400;")
         else:
             style = self._text_style(f"font-size:{size};line-height:1.3;font-weight:{weight};")
@@ -874,7 +883,7 @@ class _EmailRenderer:
         )
 
     def _metric(self, node: Node, fields: dict[str, Value], depth: int) -> str:
-        colour = _tone_colour(fields.get("tone"))
+        colour = _tone_colour(_style_str(node, "tone"))
         value = resolve_scalar_number(fields.get("value"), self.sources)
         value_text = format_number(fields.get("format"), value, self.sources) if value is not None else _EM_DASH
         parts = [
@@ -923,7 +932,7 @@ class _EmailRenderer:
         )
 
     def _fact(self, node: Node, fields: dict[str, Value], depth: int) -> str:
-        weight = "700" if fields.get("emphasis") is True else "600"
+        weight = "700" if _style_str(node, "emphasis") == "Loud" else "600"
         parts = [
             text_element(
                 "p",
@@ -936,7 +945,8 @@ class _EmailRenderer:
                     (
                         "style",
                         self._text_in(
-                            _tone_colour(fields.get("tone")), f"font-size:16px;line-height:22px;font-weight:{weight};"
+                            _tone_colour(_style_str(node, "tone")),
+                            f"font-size:16px;line-height:22px;font-weight:{weight};",
                         ),
                     )
                 ],
@@ -957,7 +967,7 @@ class _EmailRenderer:
     def _label_value_row(self, node: Node, fields: dict[str, Value], depth: int) -> str:
         value = resolve_scalar_number(fields.get("value"), self.sources)
         value_text = format_number(fields.get("format"), value, self.sources) if value is not None else _EM_DASH
-        weight = "700" if fields.get("emphasis") is True else "400"
+        weight = "700" if _style_str(node, "emphasis") == "Loud" else "400"
         label_cell = text_element(
             "td",
             [
@@ -984,7 +994,7 @@ class _EmailRenderer:
         return _layout_table("", element("tr", [], label_cell + value_cell))
 
     def _badge(self, node: Node, fields: dict[str, Value], depth: int) -> str:
-        colour = _badge_colour(fields.get("variant"))
+        colour = _badge_colour(_style_str(node, "tone"))
         return text_element(
             "span",
             [
@@ -1001,7 +1011,7 @@ class _EmailRenderer:
         )
 
     def _callout(self, node: Node, fields: dict[str, Value], depth: int) -> str:
-        colour = _tone_colour(fields.get("tone"))
+        colour = _tone_colour(_style_str(node, "tone"))
         heading = fields.get("heading")
         parts = []
         if heading is not None:
@@ -1088,7 +1098,7 @@ class _EmailRenderer:
             max(0.0, min(1.0, float(raw))) if isinstance(raw, (int, float)) and not isinstance(raw, bool) else 0.0
         )
         pct = int(round(fraction * 100.0))
-        colour = _tone_colour(fields.get("tone"))
+        colour = _tone_colour(_style_str(node, "tone"))
         label = fields.get("label")
         caption = f"{self._text(label)} — {pct}%" if label is not None else f"{pct}%"
         label_el = text_element(
@@ -1156,7 +1166,7 @@ class _EmailRenderer:
             # and a notification that leaks into a digest it was closed in is a disclosure
             # bug, not a cosmetic one.
             return ""
-        colour = _tone_colour(fields.get("tone"))
+        colour = _tone_colour(_style_str(node, "tone"))
         return _layout_table(
             f"border:1px solid {colour};background:{PANEL_COLOUR};",
             element(

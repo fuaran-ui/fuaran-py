@@ -294,8 +294,14 @@ def _strip_seed(value: Any) -> tuple[Any, int]:
         for k, v in value.items():
             if k == _SEED:
                 continue
-            out[k], n = _strip_seed(v)
+            only_seed = isinstance(v, dict) and _SEED in v and len(v) == 1
+            stripped_v, n = _strip_seed(v)
             count += n
+            # Omit-when-default node sections (style, accessibility) emitted solely
+            # to carry `_SEED` drop back out when `_SEED` is stripped.
+            if k in ("style", "accessibility") and only_seed and stripped_v == {}:
+                continue
+            out[k] = stripped_v
         return out, count
     if isinstance(value, list):
         items = [_strip_seed(v) for v in value]

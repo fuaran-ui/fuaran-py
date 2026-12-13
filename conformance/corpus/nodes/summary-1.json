@@ -1,1 +1,1 @@
-{"id":"summary-1","kind":{"$type":"SummaryList","children":[{"id":"lvr-1","kind":{"$type":"LabelValueRow","emphasis":true,"format":{"$type":"Number","decimals":2},"help":"Last 30 days","label":"Total","value":{"$type":"Static","value":42}}}],"heading":"Stats"}}
+{"id":"summary-1","kind":{"$type":"SummaryList","children":[{"id":"lvr-1","kind":{"$type":"LabelValueRow","format":{"$type":"Number","decimals":2},"help":"Last 30 days","label":"Total","value":{"$type":"Static","value":42}},"style":{"emphasis":"Loud"}}],"heading":"Stats"}}

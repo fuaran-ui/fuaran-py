@@ -27,16 +27,18 @@ def _full_metric(node_id: str = "metric-1", *, label: str = "Revenue", source: t
     from fuaran_ui.ui import format
 
     return node.bare(
-        fuaran.metric(
-            node_id,
-            label=label,
-            value=source if source is not None else 1234.5,  # type: ignore[arg-type]
-            format=format.currency("GBP"),
-            tone="Brand",
-            icon="trending-up",
-            subtext="vs last month",
-            trend=0.07,
-            trend_format=format.percent(1),
+        node.with_tone(
+            "Brand",
+            fuaran.metric(
+                node_id,
+                label=label,
+                value=source if source is not None else 1234.5,  # type: ignore[arg-type]
+                format=format.currency("GBP"),
+                icon="trending-up",
+                subtext="vs last month",
+                trend=0.07,
+                trend_format=format.percent(1),
+            ),
         )
     )
 
@@ -75,7 +77,9 @@ def _assert_tree(result: object, expected: t.UiNode) -> None:
 @corpus_required
 def test_edit_node() -> None:
     base = node.bare(fuaran.dashboard("root", children=[_full_metric()]))
-    expected = node.bare(fuaran.dashboard("root", children=[fuaran.markdown("metric-1", "Edited")]))
+    expected = node.bare(
+        fuaran.dashboard("root", children=[node.with_tone("Brand", fuaran.markdown("metric-1", "Edited"))])
+    )
     _assert_tree(_apply_fixture("op-editnode", base), expected)
 
 
@@ -114,7 +118,7 @@ _INFO_SPACIOUS = t.SemanticStyle(tone="Info", weight="Spacious")
 
 
 def _styled_dashboard(style: t.SemanticStyle | None) -> t.UiNode:
-    metric = _full_metric() if style is None else _full_metric().replace(style=style)
+    metric = _full_metric().replace(style=style)
     return node.bare(fuaran.dashboard("root", children=[metric]))
 
 

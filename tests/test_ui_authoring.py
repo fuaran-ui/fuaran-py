@@ -260,7 +260,7 @@ def _overview_panel() -> t.UiNode:
         t.Box(
             (
                 node.bare(fuaran.sparkline("spark-1", source=binding.static([1.0, 2.0, 3.0, 2.0, 4.0]))),
-                node.bare(fuaran.badge("badge-1", label="Beta", variant="Info")),
+                node.bare(node.with_tone("Info", fuaran.badge("badge-1", label="Beta"))),
             ),
             t.GridTemplate(cols=2, gap=16),
             "Section",
@@ -344,14 +344,16 @@ def _edge_scoped_metric() -> t.UiNode:
     # `node.bare` — the reference emitter carries no accessibility section on
     # this metric, and the authoring default here would add a live region.
     return node.bare(
-        fuaran.metric(
-            "scoped-metric",
-            label="Revenue",
-            value=binding.query("orders", "region", "genre"),
-            format=format.currency("GBP"),
-            tone="Brand",
-            icon="trending-up",
-            subtext="vs last month",
+        node.with_tone(
+            "Brand",
+            fuaran.metric(
+                "scoped-metric",
+                label="Revenue",
+                value=binding.query("orders", "region", "genre"),
+                format=format.currency("GBP"),
+                icon="trending-up",
+                subtext="vs last month",
+            ),
         )
     )
 
@@ -360,16 +362,18 @@ def _authored() -> dict[str, t.UiNode]:
     from fuaran_ui.ui import format
 
     metric_1 = node.bare(
-        fuaran.metric(
-            "metric-1",
-            label="Revenue",
-            value=1234.5,
-            format=format.currency("GBP"),
-            tone="Brand",
-            icon="trending-up",
-            subtext="vs last month",
-            trend=0.07,
-            trend_format=format.percent(1),
+        node.with_tone(
+            "Brand",
+            fuaran.metric(
+                "metric-1",
+                label="Revenue",
+                value=1234.5,
+                format=format.currency("GBP"),
+                icon="trending-up",
+                subtext="vs last month",
+                trend=0.07,
+                trend_format=format.percent(1),
+            ),
         )
     )
     markdown_1 = fuaran.markdown("markdown-1", "Updated hourly.")
@@ -377,8 +381,9 @@ def _authored() -> dict[str, t.UiNode]:
     # placed twice in one document needs a distinct id at each site.
     markdown_2 = fuaran.markdown("markdown-2", "Updated hourly.")
     spark_1 = fuaran.sparkline("spark-1", source=binding.static([1.0, 2.0, 3.0, 2.0, 4.0]))
-    lvr_1 = fuaran.label_value_row(
-        "lvr-1", label="Total", value=42, format=format.number(2), emphasis=True, help="Last 30 days"
+    lvr_1 = node.with_emphasis(
+        "Loud",
+        fuaran.label_value_row("lvr-1", label="Total", value=42, format=format.number(2), help="Last 30 days"),
     )
 
     return {
@@ -386,22 +391,26 @@ def _authored() -> dict[str, t.UiNode]:
         "metric-1": metric_1,
         "heading-1": fuaran.heading("heading-1", "Channel performance"),
         "markdown-1": markdown_1,
-        "badge-1": fuaran.badge("badge-1", label="Beta", variant="Info"),
+        "badge-1": node.with_tone("Info", fuaran.badge("badge-1", label="Beta")),
         "link-1": fuaran.link("link-1", href="/about", label="About us", rel="noopener", target="_blank"),
         "spark-1": spark_1,
         "skel-1": fuaran.skeleton("skel-1", 3),
         "lvr-1": lvr_1,
         "callout-1": node.bare(
-            fuaran.callout(
-                "callout-1",
-                body="Live data is delayed.",
-                tone="Warning",
-                heading="Heads up",
-                icon="alert",
-                dismissable=True,
+            node.with_tone(
+                "Warning",
+                fuaran.callout(
+                    "callout-1",
+                    body="Live data is delayed.",
+                    heading="Heads up",
+                    icon="alert",
+                    dismissable=True,
+                ),
             )
         ),
-        "progress-1": node.bare(fuaran.progress("progress-1", fraction=0.42, label="Loading...", tone="Brand")),
+        "progress-1": node.bare(
+            node.with_tone("Brand", fuaran.progress("progress-1", fraction=0.42, label="Loading..."))
+        ),
         # ── Layout ───────────────────────────────────────────────────────────
         "dash-empty": node.bare(fuaran.dashboard("dash-empty")),
         "stack-1": fuaran.stack("stack-1", children=[metric_1, markdown_1]),
@@ -448,11 +457,10 @@ def _authored() -> dict[str, t.UiNode]:
         ),
         # ── Input ────────────────────────────────────────────────────────────
         "btn-1": node.bare(
-            fuaran.button(
+            fuaran.primary_button(
                 "btn-1",
                 label="Refresh",
                 icon="refresh",
-                variant="Primary",
                 disabled=binding.state("loading", False),
             )
         ),
@@ -529,11 +537,13 @@ def _authored() -> dict[str, t.UiNode]:
             "boundary-1",
             child=fuaran.markdown("boundary-child", "Child body"),
             fallback=node.bare(
-                fuaran.callout(
-                    "boundary-fallback",
-                    body="Fallback rendered",
-                    tone="Warning",
-                    heading="Couldn't render",
+                node.with_tone(
+                    "Warning",
+                    fuaran.callout(
+                        "boundary-fallback",
+                        body="Fallback rendered",
+                        heading="Couldn't render",
+                    ),
                 )
             ),
         ),
@@ -550,17 +560,15 @@ def _authored() -> dict[str, t.UiNode]:
             fuaran.button(
                 "btn-copy-link",
                 label="Copy share link",
-                variant="Secondary",
                 on_click=action.chain(
                     [action.write_to_clipboard("https://example.com/share/abc123"), action.dispatch()]
                 ),
             )
         ),
         "btn-read-workbook": node.bare(
-            fuaran.button(
+            fuaran.primary_button(
                 "btn-read-workbook",
                 label="Load workbook",
-                variant="Primary",
                 on_click=action.read_file_body("workbook-upload:0", "Base64"),
             )
         ),
@@ -1650,11 +1658,10 @@ def _authored() -> dict[str, t.UiNode]:
         "tooltip-button-1": node.with_tooltip(
             "Re-reads every document; takes about a minute on this corpus.",
             node.bare(
-                fuaran.button(
+                fuaran.secondary_button(
                     "tooltip-button-1",
                     label="Rebuild index",
                     on_click=action.notify("rebuild", {}),
-                    variant="Secondary",
                 )
             ),
         ),
@@ -1664,11 +1671,10 @@ def _authored() -> dict[str, t.UiNode]:
             children=[
                 node.with_tooltip(
                     "Exports the rows currently shown, not the whole table.",
-                    fuaran.button(
+                    fuaran.tertiary_button(
                         "tooltip-icon-button-control",
                         label="",
                         on_click=action.notify("export", {}),
-                        variant="Tertiary",
                         icon="download",
                     ).replace(
                         # The tooltip is the HINT; the accessible NAME is the ARIA
@@ -1936,14 +1942,18 @@ def _authored() -> dict[str, t.UiNode]:
             value="£412k",
             reference="9f04f29b27c86926a1c3e5d7b8f0a2c4e6d8f0a1b3c5d7e9f1a3b5c7d9e1f3a5",
         ),
-        "fact-1": fuaran.fact(
-            "fact-1",
-            label="Patient",
-            value="Alice Smith",
-            tone="Brand",
-            emphasis=True,
-            help="Primary insured",
-            icon="user",
+        "fact-1": node.with_emphasis(
+            "Loud",
+            node.with_tone(
+                "Brand",
+                fuaran.fact(
+                    "fact-1",
+                    label="Patient",
+                    value="Alice Smith",
+                    help="Primary insured",
+                    icon="user",
+                ),
+            ),
         ),
         "now-environment-binding": node.bare(
             fuaran.dashboard(
@@ -2069,7 +2079,6 @@ def _authored() -> dict[str, t.UiNode]:
                                         "detail-note",
                                         body=t.Bound(_selected("assignee", "R. Okafor")),
                                         heading="Assigned to",
-                                        tone="Info",
                                     )
                                 ),
                             ],
@@ -2097,11 +2106,13 @@ def _authored() -> dict[str, t.UiNode]:
                             role="Section",
                             heading="Ticket detail",
                             children=[
-                                fuaran.fact(
-                                    "detail-ticket",
-                                    label="Selected ticket",
-                                    emphasis=True,
-                                    value=t.Bound(_selected("id", "TCK-2041")),
+                                node.with_emphasis(
+                                    "Loud",
+                                    fuaran.fact(
+                                        "detail-ticket",
+                                        label="Selected ticket",
+                                        value=t.Bound(_selected("id", "TCK-2041")),
+                                    ),
                                 )
                             ],
                         )
@@ -2139,11 +2150,13 @@ def _authored() -> dict[str, t.UiNode]:
                             role="Section",
                             heading="Ticket detail",
                             children=[
-                                fuaran.fact(
-                                    "detail-ticket",
-                                    label="Selected ticket",
-                                    emphasis=True,
-                                    value=t.Bound(_selected("id", "TCK-2042")),
+                                node.with_emphasis(
+                                    "Loud",
+                                    fuaran.fact(
+                                        "detail-ticket",
+                                        label="Selected ticket",
+                                        value=t.Bound(_selected("id", "TCK-2042")),
+                                    ),
                                 )
                             ],
                         )
@@ -2157,14 +2170,16 @@ def _authored() -> dict[str, t.UiNode]:
                         )
                     ),
                     node.bare(
-                        fuaran.callout(
-                            "detail-note",
-                            # The SAME selection, projected to one cell: filter to the
-                            # selected row, keep `note`, take one. A Callout body is a
-                            # TextSource, so the pipeline rides a `Bound`.
-                            body=t.Bound(_picked_ticket_frame().select("note").limit(1).to_transform_binding()),
-                            heading="Ticket note",
-                            tone="Info",
+                        node.with_tone(
+                            "Warning",
+                            fuaran.callout(
+                                "detail-note",
+                                # The SAME selection, projected to one cell: filter to the
+                                # selected row, keep `note`, take one. A Callout body is a
+                                # TextSource, so the pipeline rides a `Bound`.
+                                body=t.Bound(_picked_ticket_frame().select("note").limit(1).to_transform_binding()),
+                                heading="Ticket note",
+                            ),
                         )
                     ),
                 ],
@@ -2192,14 +2207,16 @@ def _authored() -> dict[str, t.UiNode]:
         #
         # Binding.Query (7 — the six the phase names, plus grid-declared-edit).
         "query-dependson": node.bare(
-            fuaran.metric(
-                "query-dependson",
-                label="Revenue",
-                value=binding.query("orders", "status", "region"),
-                format=format.currency("GBP"),
-                tone="Brand",
-                icon="trending-up",
-                subtext="vs last month",
+            node.with_tone(
+                "Brand",
+                fuaran.metric(
+                    "query-dependson",
+                    label="Revenue",
+                    value=binding.query("orders", "status", "region"),
+                    format=format.currency("GBP"),
+                    icon="trending-up",
+                    subtext="vs last month",
+                ),
             )
         ),
         # fuaran#1800 — the FUARAN075 `dependsOn` pair. The two documents differ
@@ -2312,22 +2329,23 @@ def _authored() -> dict[str, t.UiNode]:
         # of both, and this is where the estate reads which fixtures a construct
         # covers.
         "metric-invoke": node.bare(
-            fuaran.metric(
-                "metric-invoke",
-                label="Revenue",
-                value=binding.invoke("forecast.revenue", horizon="12", scenario="base"),
-                format=format.currency("GBP"),
-                tone="Brand",
-                icon="trending-up",
-                subtext="vs last month",
+            node.with_tone(
+                "Brand",
+                fuaran.metric(
+                    "metric-invoke",
+                    label="Revenue",
+                    value=binding.invoke("forecast.revenue", horizon="12", scenario="base"),
+                    format=format.currency("GBP"),
+                    icon="trending-up",
+                    subtext="vs last month",
+                ),
             )
         ),
         "btn-invoke": node.bare(
-            fuaran.button(
+            fuaran.primary_button(
                 "btn-invoke",
                 label="Run model",
                 on_click=action.invoke("model.score", rows="all"),
-                variant="Primary",
             )
         ),
         # TextSource.I18n (2) — a caption and a node-level tooltip.
@@ -2380,26 +2398,23 @@ def _authored() -> dict[str, t.UiNode]:
                             "btn-call-closure",
                             label="Refresh (closure)",
                             on_click=action.call("/api/refresh", on_result=True),
-                            variant="Secondary",
                         )
                     ),
                     node.bare(
-                        fuaran.button(
+                        fuaran.primary_button(
                             "btn-fetch-total",
                             label="Fetch total",
                             on_click=action.call("/api/total", into=action.into_state("total")),
-                            variant="Primary",
                         )
                     ),
                     node.bare(
                         fuaran.metric("total-metric", label="Total", value=binding.state("total", 0), format=None)
                     ),
                     node.bare(
-                        fuaran.button(
+                        fuaran.primary_button(
                             "btn-fetch-orders",
                             label="Fetch orders",
                             on_click=action.call("/api/orders", into=action.into_query("orders")),
-                            variant="Primary",
                         )
                     ),
                     node.bare(
@@ -2412,7 +2427,6 @@ def _authored() -> dict[str, t.UiNode]:
             fuaran.button(
                 "action-confirm",
                 label="Delete",
-                variant="Secondary",
                 on_click=t.Confirm(
                     t.Bound(binding.selection("orders-grid", field="reference")),
                     action.call("/orders/delete", into=action.into_state("delete-result")),
@@ -2455,7 +2469,7 @@ def _authored() -> dict[str, t.UiNode]:
         # value, three arms, and any divergence in the canonical writer shows up
         # as a byte difference between two arms of one document.
         "btn-json-payloads": node.bare(
-            fuaran.button(
+            fuaran.primary_button(
                 "btn-json-payloads",
                 label="Fire the JSON-payload actions",
                 on_click=action.chain(
@@ -2465,7 +2479,6 @@ def _authored() -> dict[str, t.UiNode]:
                         action.ai_tool("summarise", _JSON_PAYLOAD),
                     ]
                 ),
-                variant="Primary",
             )
         ),
     }

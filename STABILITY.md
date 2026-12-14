@@ -13,7 +13,49 @@ The package is pre-1.0, so a minor version may break; this record is how a consu
 ones did. The wire format itself is governed by the shared specification and its conformance
 corpus, not by this file.
 
-## 0.13.0 (draft — the release act sets the version)
+## 0.13.0
+
+### additive & wire-shape change — `TextFormat.password`, `Box.keyBindings`, `ScrollArea.followEnd`, and `FormFieldKind.Slider` (Phase 3180, D81)
+
+- `fuaran_ui.schema.types`: adds `BoxKey = _g.BoxKey`, `KeyBinding`, optional/omit-empty `Box.key_bindings: tuple[KeyBinding, ...] = ()` (`keyBindings` on wire), `ScrollArea.follow_end: bool = False` (`followEnd` on wire), `SliderField` (`FormFieldKind` `'Slider'`), and `TextFormat` case `'password'`.
+- `fuaran_ui.schema.decode` & `fuaran_ui.ops.apply`: decodes `KeyBinding` / `Box.keyBindings` rejecting duplicate keys with `WRONG_TYPE` at `$.kind.keyBindings[i].key`, decodes `ScrollArea.followEnd`, accepts `'password'` in `TextFormat`, and validates `Slider` finite `min < max` and `step > 0` (`WRONG_TYPE` at `$.kind.fields[i].kind` / `.step`); handles `UpdateProp` for `Box.KeyBindings` and `ScrollArea.FollowEnd` via generated reach.
+- `fuaran_ui.ui`: adds `key_bindings` & `fuaran.with_key_bindings` on `Box` and `follow_end` on `fuaran.scroll_area`.
+- `fuaran_ui.validator` & `validator-coverage.json`: enforces `FUARAN204` (`DuplicateBoxKeyBinding`), `FUARAN205` (`SliderInvalidBounds`), and `FUARAN206` (`SliderValueOutOfRange`) across `Box`, `Form`, and `Filters`, and adds `"Slider"` to `_BOUNDED_CONTROLS`.
+- `fuaran_ui.renderer`: renders `TextFormat.password` inputs with `type="password"`, `autocomplete="off"`, `spellcheck="false"`; emits `tabindex="0"` and `data-fuaran-key-bindings` on `Box` landmarks; emits `data-fuaran-follow-end="true"` on `ScrollArea`; renders `Slider` `<input type="range">` with clamped value, `aria-value*`, and optional unit markers; and syncs `conformance/corpus/` & `host-capability-manifest.json`.
+
+### additive & wire-shape change — sandboxed inline-document `Embed` (`src_doc`) and container-scoped `Box.theme_scope` (Phase 3179, D80)
+
+- `fuaran_ui.emission_grammar`: centralises shared CSS, theme-scope, and `srcDoc` emission-grammar predicates (`is_fuaran_custom_property_name`, `is_safe_theme_scope_value`, `find_src_doc_unsafe_reason`, `is_safe_css_value`, `is_safe_style_content_value`).
+- `fuaran_ui.schema.types`: makes `Embed.src` optional (`Binding | None = None`), adds optional `Embed.src_doc: str | None = None` (`srcDoc` on wire) and `Box.theme_scope: dict[str, str] | None = None` (`themeScope` on wire).
+- `fuaran_ui.schema.decode` & `fuaran_ui.ops.apply`: enforces `Embed` `src XOR srcDoc` (`WRONG_TYPE` at `$.kind.srcDoc` when both are set; `MISSING_FIELD` at `$.kind.src` when neither is set; `MAX_STRING_LENGTH` on `srcDoc`), validates `Box.themeScope` keys (`^--fuaran-[a-z0-9-]+$`) and safe non-whitespace CSS values (`WRONG_TYPE` at `$.kind.themeScope.<key>`), and handles `Src <-> SrcDoc` updates in `apply`.
+- `fuaran_ui.ui`: adds `fuaran.embed_html`, `fuaran.with_theme_scope`, `theme_scope` on `fuaran.box`, and optional `src`/`src_doc` on `fuaran.embed`.
+- `fuaran_ui.validator` & `validator-coverage.json`: enforces `FUARAN200` (Embed `src`/`srcDoc` exclusivity), `FUARAN201` (permissions disallowed on `srcDoc` Embed), `FUARAN202` (unsafe `<script` / `on*` / script-scheme URIs in `srcDoc`), and `FUARAN203` (invalid `Box.themeScope` entries).
+- `fuaran_ui.renderer` (`sanitize`, `render`): renders `Embed.srcDoc` strictly as `<iframe sandbox="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" srcdoc="...">` (with fixed-point `sanitize_embed_src_doc` scrub, never `src` or `allow`), emits sorted `--fuaran-*` CSS custom properties onto `Box` containers (and `data-fuaran-css-refused="themeScope"` when bypassed), and regenerates `conformance/corpus/` & `host-capability-manifest.json`.
+
+### breaking — retire duplicate per-spec visual fields onto `Node.style` (Phase 3160, D79)
+
+- `fuaran_ui.schema.types`: removes `BadgeVariant`, `HeadingVariant`, and `ButtonVariant`, and removes the 11 retired visual fields from `Heading`, `Metric`, `Fact`, `Badge`, `Callout`, `Progress`, `Icon`, `LabelValueRow`, `Toast`, and `Button` (visual presentation lives on `Node.style`).
+- `fuaran_ui.schema.decode`: validates and drops retired visual fields via unconditional `WIRE_FORMAT §16` lenient lowering onto `extras["style"]` (explicit non-default `style` axes win per axis), refusing invalid legacy values at `$.kind.<field>`.
+- `fuaran_ui.ops.apply`: removes `UpdateProp` branches for the retired fields so they reject cleanly as unknown fields.
+- `fuaran_ui.ui` & `fuaran_ui.ui.quick`: remove retired keyword parameters (`tone`/`weight`/`emphasis`/`variant`) from `fuaran.*` constructors and `quick.metric`, and add `fuaran.{primary_button,secondary_button,tertiary_button,destructive_button}`.
+- `fuaran_ui.renderer` (`theme`, `render`): resolves badge, button, heading, metric, fact, callout, progress, icon, toast, and label-value-row classes solely from `Node.style` (`badge_variant_class`, `button_variant_class`, `heading_variant_class`).
+- `conformance/corpus/` & `conformance/host-capability-manifest.json`: synced to `wire-format-fixtures` and regenerated.
+
+### breaking — orthogonal landmark `BoxRole`, leaf `NodeKind.Divider`, and `FUARAN199` (Phase 3159, D78)
+
+- `fuaran_ui.schema.types` adopts the 7 orthogonal landmark `BoxRole` values (`"Group" | "Section" | "Main" | "Navigation" | "Aside" | "Header" | "Footer"`, omitting at `"Group"`), adds `Section` alongside `Dashboard`/`Card` (`role="Section"`), and adds the leaf `Divider(orientation="Horizontal", label=None)` dataclass.
+- `fuaran_ui.schema.decode` enforces strict 7-case `BoxRole` decode on `Box`, decodes `Divider`, and implements unconditional `WIRE_FORMAT §16` lenient lowering for legacy `"Dashboard"`, `"Card"` (`surface="Region"`, `appearance="Outline"` when unset/`"Auto"`), and childless `"Separator"` (lowered to `Divider`, refusing non-empty `children` with `WRONG_TYPE` at `$.kind.children`).
+- `fuaran_ui.ops.apply` adds `UpdateProp` support for `Box.Role` (strict 7-case enum, omitting `"Group"`) and `Divider.{Label,Orientation}`.
+- `fuaran_ui.ui`: sets `accessibility.dashboard = Accessibility(role="region")`, updates `fuaran.dashboard`, `fuaran.card` (`surface="Region"`, `appearance="Outline"`), and `fuaran.divider` (`t.Divider`), and adds `fuaran.section` and `fuaran.box`.
+- `fuaran_ui.validator`: enforces `FUARAN199` (`MainLandmarkDuplicateOrNested`) per non-hidden document / `Mount` scope and declares it in `validator-coverage.json`.
+- `fuaran_ui.renderer` (`theme`, `render`, `document`, `email`, `speech`): emits `<div|section|main|nav|aside|header|footer>` with `.fuaran-box-{role}` and orthogonal `BoxLayout` across all `BoxRole`s, renders leaf `Divider`, and syncs `content/fuaran-reference.css`.
+
+### breaking — `StyleDelta` / `TreeOp.PatchStyle` and `SemanticStyle` widen from six to eight fields (Phase 3158, D77)
+
+- `fuaran_ui.schema.types` adds `Appearance` (`"Auto" | "Plain" | "Subtle" | "Outline" | "Solid"`) and `SurfaceRole` (`"Auto" | "Canvas" | "Region" | "Sunken" | "Chrome" | "Overlay"`), and adds `appearance: Appearance = "Auto"` and `surface: SurfaceRole = "Auto"` to `SemanticStyle` (`omitDefault` at `"Auto"`).
+- `_STYLE_DEFAULTS`, `_decode_style_members`, `_decode_style_delta`, and `fuaran_ui.ai_tools.surface._VALUE_SPACE_ENUMS` accept/project `appearance` and `surface`.
+- `fuaran_ui.ui.node` adds `with_appearance` and `with_surface`.
+- `fuaran_ui.renderer.theme.style_class` emits `fuaran-appearance-*` and `fuaran-surface-*` before `fuaran-dir-*` when non-`"Auto"`; `content/fuaran-reference.css` syncs to canonical reference CSS.
 
 ### behavioural / additive (renderer emission grammar) — CSS exfiltration, unbalanced brackets, and closed `var(--fuaran-<ident>)` paints (Phase 3033)
 
@@ -869,57 +911,5 @@ oracle, run by `tests/test_row_encode.py`.
   from the generated wire layer; `tests/test_authoring_coverage.py` holds the two together.
 
 No existing constructor changed: every call that worked on 0.9.0 encodes the same bytes.
-
-## Unreleased (Phase 3158)
-
-### breaking — `StyleDelta` / `TreeOp.PatchStyle` and `SemanticStyle` widen from six to eight fields
-
-- `fuaran_ui.schema.types` adds `Appearance` (`"Auto" | "Plain" | "Subtle" | "Outline" | "Solid"`) and `SurfaceRole` (`"Auto" | "Canvas" | "Region" | "Sunken" | "Chrome" | "Overlay"`), and adds `appearance: Appearance = "Auto"` and `surface: SurfaceRole = "Auto"` to `SemanticStyle` (`omitDefault` at `"Auto"`).
-- `_STYLE_DEFAULTS`, `_decode_style_members`, `_decode_style_delta`, and `fuaran_ui.ai_tools.surface._VALUE_SPACE_ENUMS` accept/project `appearance` and `surface`.
-- `fuaran_ui.ui.node` adds `with_appearance` and `with_surface`.
-- `fuaran_ui.renderer.theme.style_class` emits `fuaran-appearance-*` and `fuaran-surface-*` before `fuaran-dir-*` when non-`"Auto"`; `content/fuaran-reference.css` syncs to `fv1:44bd49838d075ac2`.
-
-## Unreleased (Phase 3159)
-
-### breaking — orthogonal landmark `BoxRole`, leaf `NodeKind.Divider`, and `FUARAN199` (D78)
-
-- `fuaran_ui.schema.types` adopts the 7 orthogonal landmark `BoxRole` values (`"Group" | "Section" | "Main" | "Navigation" | "Aside" | "Header" | "Footer"`, omitting at `"Group"`), adds `Section` alongside `Dashboard`/`Card` (`role="Section"`), and adds the leaf `Divider(orientation="Horizontal", label=None)` dataclass.
-- `fuaran_ui.schema.decode` enforces strict 7-case `BoxRole` decode on `Box`, decodes `Divider`, and implements unconditional `WIRE_FORMAT §16` lenient lowering for legacy `"Dashboard"`, `"Card"` (`surface="Region"`, `appearance="Outline"` when unset/`"Auto"`), and childless `"Separator"` (lowered to `Divider`, refusing non-empty `children` with `WRONG_TYPE` at `$.kind.children`).
-- `fuaran_ui.ops.apply` adds `UpdateProp` support for `Box.Role` (strict 7-case enum, omitting `"Group"`) and `Divider.{Label,Orientation}`.
-- `fuaran_ui.ui`: sets `accessibility.dashboard = Accessibility(role="region")`, updates `fuaran.dashboard`, `fuaran.card` (`surface="Region"`, `appearance="Outline"`), and `fuaran.divider` (`t.Divider`), and adds `fuaran.section` and `fuaran.box`.
-- `fuaran_ui.validator`: enforces `FUARAN199` (`MainLandmarkDuplicateOrNested`) per non-hidden document / `Mount` scope and declares it in `validator-coverage.json`.
-- `fuaran_ui.renderer` (`theme`, `render`, `document`, `email`, `speech`): emits `<div|section|main|nav|aside|header|footer>` with `.fuaran-box-{role}` and orthogonal `BoxLayout` across all `BoxRole`s, renders leaf `Divider`, and syncs `content/fuaran-reference.css` to `fv1:f16bfc790fd42bd9`.
-
-## Unreleased (Phase 3160)
-
-### breaking — retire duplicate per-spec visual fields onto `Node.style` (D79)
-
-- `fuaran_ui.schema.types`: removes `BadgeVariant`, `HeadingVariant`, and `ButtonVariant`, and removes the 11 retired visual fields from `Heading`, `Metric`, `Fact`, `Badge`, `Callout`, `Progress`, `Icon`, `LabelValueRow`, `Toast`, and `Button` (visual presentation lives on `Node.style`).
-- `fuaran_ui.schema.decode`: validates and drops retired visual fields via unconditional `WIRE_FORMAT §16` lenient lowering onto `extras["style"]` (explicit non-default `style` axes win per axis), refusing invalid legacy values at `$.kind.<field>`.
-- `fuaran_ui.ops.apply`: removes `UpdateProp` branches for the retired fields so they reject cleanly as unknown fields.
-- `fuaran_ui.ui` & `fuaran_ui.ui.quick`: remove retired keyword parameters (`tone`/`weight`/`emphasis`/`variant`) from `fuaran.*` constructors and `quick.metric`, and add `fuaran.{primary_button,secondary_button,tertiary_button,destructive_button}`.
-- `fuaran_ui.renderer` (`theme`, `render`): resolves badge, button, heading, metric, fact, callout, progress, icon, toast, and label-value-row classes solely from `Node.style` (`badge_variant_class`, `button_variant_class`, `heading_variant_class`).
-- `conformance/corpus/` & `conformance/host-capability-manifest.json`: synced to `wire-format-fixtures` (`046582f`) and regenerated.
-
-## Unreleased (Phase 3179)
-
-### additive & wire-shape change — sandboxed inline-document `Embed` (`src_doc`) and container-scoped `Box.theme_scope` (D80)
-
-- `fuaran_ui.emission_grammar`: centralises shared CSS, theme-scope, and `srcDoc` emission-grammar predicates (`is_fuaran_custom_property_name`, `is_safe_theme_scope_value`, `find_src_doc_unsafe_reason`, `is_safe_css_value`, `is_safe_style_content_value`).
-- `fuaran_ui.schema.types`: makes `Embed.src` optional (`Binding | None = None`), adds optional `Embed.src_doc: str | None = None` (`srcDoc` on wire) and `Box.theme_scope: dict[str, str] | None = None` (`themeScope` on wire).
-- `fuaran_ui.schema.decode` & `fuaran_ui.ops.apply`: enforces `Embed` `src XOR srcDoc` (`WRONG_TYPE` at `$.kind.srcDoc` when both are set; `MISSING_FIELD` at `$.kind.src` when neither is set; `MAX_STRING_LENGTH` on `srcDoc`), validates `Box.themeScope` keys (`^--fuaran-[a-z0-9-]+$`) and safe non-whitespace CSS values (`WRONG_TYPE` at `$.kind.themeScope.<key>`), and handles `Src <-> SrcDoc` updates in `apply`.
-- `fuaran_ui.ui`: adds `fuaran.embed_html`, `fuaran.with_theme_scope`, `theme_scope` on `fuaran.box`, and optional `src`/`src_doc` on `fuaran.embed`.
-- `fuaran_ui.validator` & `validator-coverage.json`: enforces `FUARAN200` (Embed `src`/`srcDoc` exclusivity), `FUARAN201` (permissions disallowed on `srcDoc` Embed), `FUARAN202` (unsafe `<script` / `on*` / script-scheme URIs in `srcDoc`), and `FUARAN203` (invalid `Box.themeScope` entries).
-- `fuaran_ui.renderer` (`sanitize`, `render`): renders `Embed.srcDoc` strictly as `<iframe sandbox="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" srcdoc="...">` (with fixed-point `sanitize_embed_src_doc` scrub, never `src` or `allow`), emits sorted `--fuaran-*` CSS custom properties onto `Box` containers (and `data-fuaran-css-refused="themeScope"` when bypassed), and regenerates `conformance/corpus/` & `host-capability-manifest.json`.
-
-## Unreleased (Phase 3180)
-
-### additive & wire-shape change — `TextFormat.password`, `Box.keyBindings`, `ScrollArea.followEnd`, and `FormFieldKind.Slider` (D81)
-
-- `fuaran_ui.schema.types`: adds `BoxKey = _g.BoxKey`, `KeyBinding`, optional/omit-empty `Box.key_bindings: tuple[KeyBinding, ...] = ()` (`keyBindings` on wire), `ScrollArea.follow_end: bool = False` (`followEnd` on wire), `SliderField` (`FormFieldKind` `'Slider'`), and `TextFormat` case `'password'`.
-- `fuaran_ui.schema.decode` & `fuaran_ui.ops.apply`: decodes `KeyBinding` / `Box.keyBindings` rejecting duplicate keys with `WRONG_TYPE` at `$.kind.keyBindings[i].key`, decodes `ScrollArea.followEnd`, accepts `'password'` in `TextFormat`, and validates `Slider` finite `min < max` and `step > 0` (`WRONG_TYPE` at `$.kind.fields[i].kind` / `.step`); handles `UpdateProp` for `Box.KeyBindings` and `ScrollArea.FollowEnd` via generated reach.
-- `fuaran_ui.ui`: adds `key_bindings` & `fuaran.with_key_bindings` on `Box` and `follow_end` on `fuaran.scroll_area`.
-- `fuaran_ui.validator` & `validator-coverage.json`: enforces `FUARAN204` (`DuplicateBoxKeyBinding`), `FUARAN205` (`SliderInvalidBounds`), and `FUARAN206` (`SliderValueOutOfRange`) across `Box`, `Form`, and `Filters`, and adds `"Slider"` to `_BOUNDED_CONTROLS`.
-- `fuaran_ui.renderer`: renders `TextFormat.password` inputs with `type="password"`, `autocomplete="off"`, `spellcheck="false"`; emits `tabindex="0"` and `data-fuaran-key-bindings` on `Box` landmarks; emits `data-fuaran-follow-end="true"` on `ScrollArea`; renders `Slider` `<input type="range">` with clamped value, `aria-value*`, and optional unit markers; and syncs `conformance/corpus/` & `host-capability-manifest.json`.
 
 

@@ -1,0 +1,1 @@
+{"id":"filters-slider","kind":{"$type":"Filters","items":[{"kind":{"$type":"Slider","max":200,"min":20,"step":10,"unit":"Hz"},"label":"Cutoff","name":"cutoff"}]}}

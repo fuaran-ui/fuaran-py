@@ -86,6 +86,7 @@ ImageAspect = _g.ImageAspect
 # the author knows where the image sits — so the format declines to guess.
 ImageLoading = _g.ImageLoading
 ScrollOrientation = _g.ScrollOrientation
+BoxKey = _g.BoxKey
 #: Phase 1811 — ``DateTimeVariant`` (was ``DateVariant``): the temporal breadth of a
 #: ``DateTime`` / ``DateTimeRange`` field. The three cases did not move.
 DateTimeVariant = _g.DateTimeVariant
@@ -1411,6 +1412,17 @@ BoxLayout = FlexLayout | GridTemplate | MasonryLayout | AutoLayout
 
 
 @dataclass(frozen=True)
+class KeyBinding:
+    """One entry in ``Box.key_bindings`` (Phase 3180, D81)."""
+
+    key: BoxKey
+    action: Action
+
+    def to_wire(self) -> Value:
+        return _obj(None, {"action": self.action, "key": self.key})
+
+
+@dataclass(frozen=True)
 class Box:
     """The unified container — lowers to ``{"$type":"Box",…}``.
 
@@ -1432,8 +1444,13 @@ class Box:
     #: deliberately no break-AFTER twin anywhere: a break after this container is
     #: a break before the next one.
     break_before: bool = False
+    #: fuaran#3179 (D80) — container-scoped `--fuaran-*` CSS custom property overrides.
+    theme_scope: dict[str, str] | None = None
+    #: fuaran#3180 (D81) — bounded keyboard shortcuts attached to this Box container.
+    key_bindings: tuple[KeyBinding, ...] = ()
 
     def to_wire(self) -> Obj:
+        theme_wire = Obj(None, {k: v for k, v in self.theme_scope.items()}) if self.theme_scope is not None else None
         return _obj(
             "Box",
             {
@@ -1441,8 +1458,10 @@ class Box:
                 "children": list(self.children),
                 "heading": self.heading,
                 "keepTogether": True if self.keep_together else None,
+                "keyBindings": list(self.key_bindings) if self.key_bindings else None,
                 "layout": self.layout.to_wire(),
                 "role": None if self.role == "Group" else self.role,
+                "themeScope": theme_wire,
             },
         )
 
@@ -1652,12 +1671,14 @@ class ScrollArea:
     orientation: ScrollOrientation = "Vertical"
     max_height: int | None = None
     max_width: int | None = None
+    follow_end: bool = False
 
     def to_wire(self) -> Obj:
         return _obj(
             "ScrollArea",
             {
                 "children": list(self.children),
+                "followEnd": True if self.follow_end else None,
                 "maxHeight": self.max_height,
                 "maxWidth": self.max_width,
                 "orientation": self.orientation,
@@ -2093,12 +2114,12 @@ class Embed:
     DISPLAYS it, this fetches a document and lets it EXECUTE.
     """
 
-    src: Binding
+    src: Binding | None = None
     #: The frame's accessible name, emitted as `title`. Mandatory, on
     #: `Media.label`'s argument one kind over: a frame is a focus container a
     #: reader tabs INTO, so it is never decorative, and an unnamed one is
     #: announced as "frame" and nothing more.
-    title: TextSource
+    title: TextSource = field(default_factory=lambda: LiteralText(""))
     #: The box the frame reserves. REUSES the image aspect vocabulary rather than
     #: a parallel enum with identical cases — a ratio is a ratio, and the wire
     #: carries bare strings, so the type name reaches no document.
@@ -2107,6 +2128,8 @@ class Embed:
     #: ordered data and this record carries it verbatim; emitting the tokens in a
     #: canonical order is the RENDERER's obligation, not the codec's.
     permissions: tuple[EmbedPermission, ...] = ()
+    #: fuaran#3179 (D80) — inline HTML document (`srcDoc`), mutually exclusive with `src`.
+    src_doc: str | None = None
 
     def to_wire(self) -> Obj:
         return _obj(
@@ -2115,6 +2138,7 @@ class Embed:
                 "aspectRatio": None if self.aspect_ratio == "Natural" else self.aspect_ratio,
                 "permissions": list(self.permissions) if self.permissions else None,
                 "src": self.src,
+                "srcDoc": self.src_doc,
                 "title": self.title,
             },
         )
@@ -3457,6 +3481,31 @@ class RangedNumber:
 
 
 @dataclass(frozen=True)
+class SliderField:
+    """``FormFieldKind.Slider`` (Phase 3180, D81) — single-thumb bounded slider."""
+
+    min: float
+    max: float
+    value: Binding | None = None
+    step: float | None = None
+    unit: str | None = None
+    on_change: bool = True
+
+    def to_wire(self) -> Value:
+        return _obj(
+            "Slider",
+            {
+                "max": self.max,
+                "min": self.min,
+                "onChange": CLOSURE if self.on_change else None,
+                "step": self.step,
+                "unit": self.unit,
+                "value": self.value,
+            },
+        )
+
+
+@dataclass(frozen=True)
 class RangeField:
     """``FormFieldKind.Range`` — the PAIR-valued numeric range control.
 
@@ -3761,6 +3810,7 @@ FormFieldKind = (
     | ToggleField
     | TextAreaField
     | RangedNumber
+    | SliderField
     | RangeField
     | DateTimeField
     | DateTimeRangeField

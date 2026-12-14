@@ -27,6 +27,17 @@ from __future__ import annotations
 import re
 import string
 
+from ..emission_grammar import (
+    CSS_REFUSAL_ATTRIBUTE,
+    CSS_REFUSAL_VALUE,
+    find_src_doc_unsafe_reason,
+    is_fuaran_custom_property_name,
+    is_safe_css_value,
+    is_safe_style_content_value,
+    is_safe_theme_scope_value,
+)
+from ..model import Obj, Value
+
 # ── Case folding ────────────────────────────────────────────────────────────
 
 _ASCII_FOLD = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
@@ -324,33 +335,56 @@ def _strip_dangerous_protocols(html: str) -> str:
 def sanitize_markdown_html(html: str) -> str:
     """Strip dangerous element blocks, ``on*=`` handlers, and script-scheme URLs.
 
-    Approximate (not a full HTML parser): the render path constrains the input
-    to the baseline markdown emitter's output, so a substring/regex sweep is
-    sufficient defence in depth. Hosts needing DOMPurify-grade sanitization
-    layer it consumer-side — this is the floor, not the ceiling.
+    Approximate (not a full HTML parser): iterates to a fixed point so nested
+    constructions such as ``<scr<script>ipt>`` cannot survive a single pass.
     """
     if not html:
         return ""
     result = html
-    for tag in _DANGEROUS_ELEMENTS:
-        open_tag = "<" + tag
-        close_tag = "</" + tag + ">"
-        while True:
-            # ASCII-only fold: the indices below splice into `result`, so the
-            # searched copy must stay index-aligned with it (see `_ascii_lower`).
-            folded = _ascii_lower(result)
-            i = _index_of_element_open(folded, open_tag)
-            if i < 0:
-                break
-            j = folded.find(close_tag, i)
-            if j >= 0:
-                result = result[:i] + result[j + len(close_tag) :]
-            else:
-                end = result.find(">", i)
-                result = result[:i] + (result[end + 1 :] if end >= 0 else "")
-    result = _strip_event_handlers(result)
-    result = _strip_dangerous_protocols(result)
-    return result
+    while True:
+        prev = result
+        for tag in _DANGEROUS_ELEMENTS:
+            open_tag = "<" + tag
+            close_tag = "</" + tag + ">"
+            while True:
+                # ASCII-only fold: the indices below splice into `result`, so the
+                # searched copy must stay index-aligned with it (see `_ascii_lower`).
+                folded = _ascii_lower(result)
+                i = _index_of_element_open(folded, open_tag)
+                if i < 0:
+                    break
+                j = folded.find(close_tag, i)
+                if j >= 0:
+                    result = result[:i] + result[j + len(close_tag) :]
+                else:
+                    end = result.find(">", i)
+                    result = result[:i] + (result[end + 1 :] if end >= 0 else "")
+        result = _strip_event_handlers(result)
+        result = _strip_dangerous_protocols(result)
+        if result == prev:
+            return result
+
+
+def sanitize_embed_src_doc(html: str) -> str:
+    """Defence-in-depth HTML scrubber for inline-document ``Embed.srcDoc`` (D80)."""
+    return sanitize_markdown_html(html)
+
+
+def sanitize_theme_scope(scope: Value) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Filter ``Box.themeScope`` to sorted valid ``--fuaran-*`` CSS declarations plus refusal markers."""
+    if not isinstance(scope, Obj):
+        return [], []
+    if not scope.fields:
+        return [], []
+    kept: list[tuple[str, str]] = []
+    refused = False
+    for key in sorted(scope.fields):
+        val = scope.fields[key]
+        if is_fuaran_custom_property_name(key) and isinstance(val, str) and is_safe_theme_scope_value(val):
+            kept.append((key, val))
+        else:
+            refused = True
+    return kept, ([(CSS_REFUSAL_ATTRIBUTE, "themeScope")] if refused else [])
 
 
 # ─── Emission grammar for string-typed slots (the CSS / anchor-token half) ───
@@ -370,60 +404,19 @@ def sanitize_markdown_html(html: str) -> str:
 # silently. Same tree, exfiltration channel here, inert there. The wire format
 # exists to rule exactly that out.
 
-_CSS_FORBIDDEN_CHARS = frozenset(";{}" + chr(92))
-_CSS_FORBIDDEN_FUNCTIONS = ("url(", "expression(", "image-set(", "src(", "cross-fade(")
-
-CSS_REFUSAL_VALUE = ""
-CSS_REFUSAL_ATTRIBUTE = "data-fuaran-css-refused"
-
-
-def _has_balanced_brackets(value: str) -> bool:
-    stack: list[str] = []
-    for ch in value:
-        if ch == "(":
-            stack.append(")")
-        elif ch == "[":
-            stack.append("]")
-        elif ch == "{":
-            stack.append("}")
-        elif ch in (")", "]", "}"):
-            if not stack or stack.pop() != ch:
-                return False
-    return not stack
-
-
-def is_safe_css_value(value: str) -> bool:
-    """Is this string safe to concatenate into a CSS declaration?
-
-    A DENYLIST, deliberately, where the URL and token rules above are
-    allowlists: a CSS value's grammar is genuinely open (the property set grows,
-    the function set grows, and a positive list would refuse ``clamp()`` the day
-    CSS shipped it), while the set of characters that let a value LEAVE its
-    declaration or reach the network is small, stable and enumerable.
-
-    What it does NOT promise: it is not a CSS parser and says nothing about
-    whether the surviving string is a VALID value for the property it lands in.
-    An invalid value is dropped by the browser's own parser, which is a
-    rendering defect and not a security one. This bounds what a value can REACH.
-
-    ``None`` and the empty string are SAFE — they contribute nothing to the
-    declaration, and refusing them would make an absent value indistinguishable
-    from a hostile one.
-    """
-    if not value:
-        return True
-    for ch in value:
-        if ch < " " or ch == "\x7f" or ch in _CSS_FORBIDDEN_CHARS:
-            return False
-    if "/*" in value:
-        return False
-    if not _has_balanced_brackets(value):
-        return False
-    # Whitespace-tolerant and case-insensitive on the CSS side: ``URL (`` and
-    # ``url\n(`` are one token to a CSS tokenizer, so a scan for the literal
-    # lowercase spelling alone is a scan a payload walks past.
-    squashed = _ascii_lower("".join(ch for ch in value if not ch.isspace()))
-    return not any(fn in squashed for fn in _CSS_FORBIDDEN_FUNCTIONS)
+# Re-export CSS / theme-scope helpers imported from ..emission_grammar (kept here
+# alongside CSS_REFUSAL_* for existing importers of fuaran_ui.renderer.sanitize).
+__all_css_reexports = (
+    CSS_REFUSAL_ATTRIBUTE,
+    CSS_REFUSAL_VALUE,
+    find_src_doc_unsafe_reason,
+    is_fuaran_custom_property_name,
+    is_safe_css_value,
+    is_safe_style_content_value,
+    is_safe_theme_scope_value,
+    sanitize_embed_src_doc,
+    sanitize_theme_scope,
+)
 
 
 def sanitize_css_value(value: str) -> str:

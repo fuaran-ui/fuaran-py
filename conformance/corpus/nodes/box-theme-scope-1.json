@@ -1,0 +1,1 @@
+{"id":"box-theme-scope-1","kind":{"$type":"Box","children":[{"id":"box-theme-scope-child-1","kind":{"$type":"Markdown","text":"Scoped container body"}}],"layout":{"$type":"Flex","direction":"Vertical","gap":12},"themeScope":{"--fuaran-color-primary":"#0f766e","--fuaran-surface-bg":"#f8fafc"}}}

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "16288ea403574787bcd005a35aa0072b3f7a18424b31cb27f95111d483a54199"
+IDL_SHA256 = "1b7b15be5e13c2b421ef05730d90ba8b3fbbb3f0347fe479cf74ca057917f23b"
 IDL_VERSION = 1
 
 
@@ -59,8 +59,11 @@ T_list_node = T("list", of=T_node)
 T_union_BoxLayout = T("union", "BoxLayout")
 T_enum_BoxRole = T("enum", "BoxRole")
 T_bool = T("bool")
-T_union_Action = T("union", "Action")
 T_str = T("str")
+T_map_str = T("map", of=T_str)
+T_record_KeyBinding = T("record", "KeyBinding")
+T_list_record_KeyBinding = T("list", of=T_record_KeyBinding)
+T_union_Action = T("union", "Action")
 T_fn = T("fn", wire="<closure>")
 T_union_Binding_bool = T("union", "Binding", args=(T_bool,))
 T_record_Affordance = T("record", "Affordance")
@@ -172,6 +175,7 @@ T_enum_TextFormat = T("enum", "TextFormat")
 T_union_FormFieldKind = T("union", "FormFieldKind")
 T_record_FieldRule = T("record", "FieldRule")
 T_enum_ChannelDirection = T("enum", "ChannelDirection")
+T_enum_BoxKey = T("enum", "BoxKey")
 T_enum_Appearance = T("enum", "Appearance")
 T_enum_TextDirection = T("enum", "TextDirection")
 T_enum_StyleRole = T("enum", "StyleRole")
@@ -233,6 +237,7 @@ T_record_StyleDelta = T("record", "StyleDelta")
 # ── Enum vocabularies ─────────────────────────────────────────────────────
 
 Appearance = Literal["Auto", "Plain", "Subtle", "Outline", "Solid"]
+BoxKey = Literal["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Escape", "Home", "End"]
 BoxRole = Literal["Group", "Section", "Main", "Navigation", "Aside", "Header", "Footer"]
 CaptureSource = Literal["Camera", "Microphone"]
 ChannelDirection = Literal["OutOnly", "TwoWay"]
@@ -284,7 +289,7 @@ StyleWeight = Literal["Compact", "Standard", "Spacious"]
 SurfaceRole = Literal["Auto", "Canvas", "Region", "Sunken", "Chrome", "Overlay"]
 TextAnchor = Literal["Start", "Middle", "End"]
 TextDirection = Literal["auto", "ltr", "rtl"]
-TextFormat = Literal["email", "url", "tel"]
+TextFormat = Literal["email", "url", "tel", "password"]
 TimeGrain = Literal["Second", "Minute", "Hour", "Day"]
 TimeStyle = Literal["Short", "Medium", "Long", "Full"]
 ToneVariant = Literal["Default", "Subdued", "Brand", "Success", "Warning", "Critical", "Info"]
@@ -294,6 +299,7 @@ TrendPolarity = Literal["HigherIsBetter", "LowerIsBetter"]
 #: Every enum's wire cases, in declaration order.
 ENUM_CASES: dict[str, tuple[str, ...]] = {
     "Appearance": ("Auto", "Plain", "Subtle", "Outline", "Solid"),
+    "BoxKey": ("ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Escape", "Home", "End"),
     "BoxRole": ("Group", "Section", "Main", "Navigation", "Aside", "Header", "Footer"),
     "CaptureSource": ("Camera", "Microphone"),
     "ChannelDirection": ("OutOnly", "TwoWay"),
@@ -345,7 +351,7 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
     "SurfaceRole": ("Auto", "Canvas", "Region", "Sunken", "Chrome", "Overlay"),
     "TextAnchor": ("Start", "Middle", "End"),
     "TextDirection": ("auto", "ltr", "rtl"),
-    "TextFormat": ("email", "url", "tel"),
+    "TextFormat": ("email", "url", "tel", "password"),
     "TimeGrain": ("Second", "Minute", "Hour", "Day"),
     "TimeStyle": ("Short", "Medium", "Long", "Full"),
     "ToneVariant": ("Default", "Subdued", "Brand", "Success", "Warning", "Critical", "Info"),
@@ -361,7 +367,7 @@ ENUM_HOST_CASES: dict[str, tuple[str, ...]] = {
     "LiveRegionKind": ("Polite", "Assertive", "Off"),
     "SortDirection": ("Asc", "Desc"),
     "TextDirection": ("Auto", "Ltr", "Rtl"),
-    "TextFormat": ("Email", "Url", "Tel"),
+    "TextFormat": ("Email", "Url", "Tel", "Password"),
 }
 
 ENUM_SETS: dict[str, frozenset[str]] = {name: frozenset(cases) for name, cases in ENUM_CASES.items()}
@@ -524,6 +530,8 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("role", "omitDefault", T_enum_BoxRole, default="Group"),
         F("keepTogether", "omitDefault", T_bool, default=False),
         F("breakBefore", "omitDefault", T_bool, default=False),
+        F("themeScope", "optional", T_map_str),
+        F("keyBindings", "omitDefault", T_list_record_KeyBinding, default=[]),
     ),
     "Button": (
         F("label", "required", T_union_TextSource),
@@ -622,7 +630,8 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
     "Embed": (
         F("aspectRatio", "omitDefault", T_enum_ImageAspect, default="Natural"),
         F("permissions", "omitDefault", T_list_enum_EmbedPermission, default=[]),
-        F("src", "required", T_union_Binding_str),
+        F("src", "optional", T_union_Binding_str),
+        F("srcDoc", "optional", T_str),
         F("title", "required", T_union_TextSource),
     ),
     "ErrorBoundary": (
@@ -771,6 +780,7 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("orientation", "required", T_enum_ScrollOrientation),
         F("maxHeight", "optional", T_int),
         F("maxWidth", "optional", T_int),
+        F("followEnd", "omitDefault", T_bool, default=False),
     ),
     "Select": (
         F("label", "required", T_union_TextSource),
@@ -989,6 +999,10 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("addr", "required", T_str),
         F("value", "required", T_str),
     ),
+    "KeyBinding": (
+        F("action", "required", T_union_Action),
+        F("key", "required", T_enum_BoxKey),
+    ),
     "MapMarker": (
         F("label", "required", T_union_TextSource),
         F("latitude", "required", T_float),
@@ -1182,6 +1196,7 @@ UNION_CASES: dict[str, tuple[str, ...]] = {
         "Color",
         "Tokens",
         "Curve",
+        "Slider",
     ),
     "Format": ("Number", "Currency", "Percent", "DateTime", "RelativeTime", "Duration", "Since"),
     "FragmentArg": ("Int", "Float", "Bool", "Str", "SlotArg"),
@@ -1543,6 +1558,14 @@ UNION_CASE_FIELDS: dict[str, dict[str, tuple[F, ...]]] = {
             F("value", "optional", T_hosted_as_union_Binding_list_list_float),
             F("x", "required", T_record_RangePair),
             F("y", "required", T_record_RangePair),
+        ),
+        "Slider": (
+            F("max", "required", T_float),
+            F("min", "required", T_float),
+            F("onChange", "optional", T_fn),
+            F("step", "optional", T_float),
+            F("unit", "optional", T_str),
+            F("value", "optional", T_hosted_as_union_Binding_float),
         ),
     },
     "Format": {

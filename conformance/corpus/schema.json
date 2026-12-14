@@ -121,12 +121,41 @@
         "monotoneCubic"
       ]
     },
+    "BoxKey": {
+      "type": "string",
+      "enum": [
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "Enter",
+        "Escape",
+        "Home",
+        "End"
+      ]
+    },
+    "KeyBinding": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "key": {
+          "$ref": "#/$defs/BoxKey"
+        }
+      },
+      "required": [
+        "action",
+        "key"
+      ]
+    },
     "TextFormat": {
       "type": "string",
       "enum": [
         "email",
         "url",
-        "tel"
+        "tel",
+        "password"
       ]
     },
     "CompareOp": {
@@ -7681,6 +7710,38 @@
             "x",
             "y"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Slider"
+            },
+            "max": {
+              "type": "number"
+            },
+            "min": {
+              "type": "number"
+            },
+            "onChange": {
+              "const": "<closure>"
+            },
+            "step": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "unit": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Binding_float"
+            }
+          },
+          "required": [
+            "$type",
+            "max",
+            "min"
+          ]
         }
       ]
     },
@@ -8284,14 +8345,33 @@
         "src": {
           "$ref": "#/$defs/Binding_str"
         },
+        "srcDoc": {
+          "type": "string"
+        },
         "title": {
           "$ref": "#/$defs/TextSource"
         }
       },
       "required": [
-        "src",
         "title"
-      ]
+      ],
+      "if": {
+        "required": [
+          "src"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "srcDoc"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "srcDoc"
+        ]
+      }
     },
     "TreeItem": {
       "type": "object",
@@ -11174,6 +11254,21 @@
         },
         "breakBefore": {
           "type": "boolean"
+        },
+        "themeScope": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^--fuaran-[a-z0-9-]+$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "keyBindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KeyBinding"
+          }
         }
       },
       "required": [
@@ -11502,6 +11597,9 @@
         },
         "maxWidth": {
           "type": "integer"
+        },
+        "followEnd": {
+          "type": "boolean"
         }
       },
       "required": [

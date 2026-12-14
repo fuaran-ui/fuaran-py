@@ -18,7 +18,8 @@ from contextvars import ContextVar
 from typing import TypeVar, cast
 
 from ..canonical import encode_value, utf16_order_key
-from ..limits import MAX_EXPR_NODES, MAX_NODE_DEPTH, MAX_NODES, MAX_SKELETON_ROWS
+from ..emission_grammar import is_fuaran_custom_property_name, is_safe_theme_scope_value
+from ..limits import MAX_EXPR_NODES, MAX_NODE_DEPTH, MAX_NODES, MAX_SKELETON_ROWS, MAX_STRING_LENGTH
 from ..model import Arr, Node, Obj, Value, from_json, holds_null
 from ..result import (
     EMPTY_NODE_ID,
@@ -3212,6 +3213,38 @@ def _unpack_schema(entry: SchemaEntry) -> tuple[str, bool, FieldDecoder, tuple[s
 Override = FieldDecoder | tuple[FieldDecoder, tuple[str, ...]]
 
 #: The records and unions whose decoders this module carries, keyed by their IDL name.
+_BOX_KEY_CASES = _g.ENUM_SETS["BoxKey"]
+
+
+def _decode_box_key_binding(value: object, path: str) -> Obj:
+    """Decode one ``KeyBinding`` record (Phase 3180, D81)."""
+    obj = _expect_object(value, path)
+    key = _enum(_require(obj, "key", path), f"{path}.key", _BOX_KEY_CASES, "BoxKey")
+    action_val = _decode_action(_require(obj, "action", path), f"{path}.action")
+    fields: dict[str, Value] = {"action": action_val, "key": key}
+    return Obj(None, _keep_undeclared(obj, fields, _record_members("KeyBinding")))
+
+
+def _decode_box_key_bindings(value: object, path: str) -> Value:
+    """Decode ``Box.keyBindings``, refusing duplicate BoxKey entries cleanly (D81)."""
+    arr = _expect_array(value, path)
+    seen: dict[str, int] = {}
+    items: list[Value] = []
+    for idx, item in enumerate(arr):
+        entry = _decode_box_key_binding(item, f"{path}[{idx}]")
+        key = cast(str, entry.fields["key"])
+        if key in seen:
+            _fail(
+                WRONG_TYPE,
+                f"{path}[{idx}].key",
+                f"duplicate Box keyBinding for '{key}' (already declared at keyBindings[{seen[key]}])",
+                f"unique BoxKey not already bound at index {seen[key]}",
+            )
+        seen[key] = idx
+        items.append(entry)
+    return Arr(items)
+
+
 _RECORD_DECODERS: dict[str, FieldDecoder] = {
     "ViewBox": _decode_view_box,
     "DrawStyle": _decode_draw_style,
@@ -3219,6 +3252,7 @@ _RECORD_DECODERS: dict[str, FieldDecoder] = {
     "DrawingHandle": _decode_drawing_handle,
     "DrawingManipulation": _decode_drawing_manipulation,
     "GuestChannel": _decode_guest_channel,
+    "KeyBinding": _decode_box_key_binding,
     "ContentHash": lambda value, path: _structural(_expect_object(value, path), _g.T("record", "ContentHash"), path),
     "Affordance": _decode_affordance_set,
 }
@@ -3253,6 +3287,7 @@ _LIST_DECODERS: dict[str, FieldDecoder] = {
     "record:MarkdownCitation": _decode_markdown_citations,
     "record:SrcSetEntry": _decode_srcset,
     "record:DrawingHandle": _decode_drawing_handles,
+    "record:KeyBinding": _decode_box_key_bindings,
     "enum:EmbedPermission": _decode_permissions,
 }
 _SCALAR_DECODERS: dict[str, FieldDecoder] = {
@@ -3340,6 +3375,69 @@ def _kind_schema(kind: str, overrides: dict[str, Override] | None = None) -> lis
             dec = _omit_at_default(dec, f.default)
         entries.append((f.name, f.required, dec, aliases))
     return entries
+
+
+def _decode_src_doc(value: object, path: str) -> Value:
+    """Decode `Embed.srcDoc` enforcing `MAX_STRING_LENGTH` code points (Phase 3179, D80)."""
+    text = _expect_string(value, path)
+    if len(text) > MAX_STRING_LENGTH:
+        _fail(
+            LIMIT_EXCEEDED,
+            path,
+            f"Embed.srcDoc exceeds MAX_STRING_LENGTH ({MAX_STRING_LENGTH} code points)",
+        )
+    return text
+
+
+def _decode_theme_scope_map(value: object, path: str) -> Value:
+    """Decode `Box.themeScope`: keys `^--fuaran-[a-z0-9-]+$`, non-empty safe CSS values (D80)."""
+    obj = _expect_object(value, path)
+    out: dict[str, Value] = {}
+    for key, raw in obj.items():
+        entry_path = f"{path}.{key}"
+        if not is_fuaran_custom_property_name(key):
+            _fail(
+                WRONG_TYPE,
+                entry_path,
+                f"themeScope property name '{key}' must match '^--fuaran-[a-z0-9-]+$'",
+                "CSS custom property name matching '^--fuaran-[a-z0-9-]+$'",
+            )
+        val = _expect_string(raw, entry_path)
+        if len(val) > MAX_STRING_LENGTH:
+            _fail(
+                LIMIT_EXCEEDED,
+                entry_path,
+                f"themeScope value for '{key}' exceeds MAX_STRING_LENGTH ({MAX_STRING_LENGTH} code points)",
+            )
+        if not is_safe_theme_scope_value(val):
+            _fail(
+                WRONG_TYPE,
+                entry_path,
+                f"themeScope value for '{key}' is empty or contains unsafe CSS syntax",
+                "non-empty safe CSS custom property value",
+            )
+        out[key] = val
+    return Obj(None, out)
+
+
+def _check_embed_source_shape(fields: dict[str, Value], path: str) -> None:
+    """Enforce `Embed` `src XOR srcDoc` (Phase 3179, D80)."""
+    has_src = "src" in fields and fields["src"] is not None
+    has_doc = "srcDoc" in fields and fields["srcDoc"] is not None
+    if has_src and has_doc:
+        _fail(
+            WRONG_TYPE,
+            f"{path}.srcDoc",
+            "Embed cannot carry both 'src' and 'srcDoc' (specify exactly one)",
+            "absent 'srcDoc' or absent 'src'",
+        )
+    if not has_src and not has_doc:
+        _fail(
+            MISSING_FIELD,
+            f"{path}.src",
+            "missing required field 'src' (Embed must specify exactly one of 'src' or 'srcDoc')",
+            "Binding<string> 'src' or string 'srcDoc'",
+        )
 
 
 #: Whole-spec checks a kind runs BEFORE its member decoders — relational refusals no single member
@@ -3444,7 +3542,7 @@ KIND_SCHEMAS: dict[str, list[SchemaEntry]] = {
     # REQUIRED, on `MediaSpec.label`'s argument one kind over: a frame is a
     # focus container a reader tabs INTO, so it is never decorative, and an
     # unnamed one is announced as "frame" and nothing more.
-    "Embed": _kind_schema("Embed"),
+    "Embed": _kind_schema("Embed", {"srcDoc": _decode_src_doc}),
     # fuaran#1120 — the hierarchy, and the format's first SELF-REFERENTIAL
     # shape. This kind carries NO `expandable` and NO `selectable` boolean, and
     # none is coming: a behaviour the reader drives is declared as a named State
@@ -3662,7 +3760,14 @@ def _decode_box_layout(value: object, path: str) -> Obj:
 # Box (Phase 390) joins the schema table here, below its layout decoder: `layout` re-nests the four
 # `BoxLayout` cases, `heading` aliases `title` (§3.6, scoped to container kinds), and the fuaran#1473
 # paged-medium declarations (`keepTogether` / `breakBefore`) drop at their IDL default `false`.
-KIND_SCHEMAS["Box"] = _kind_schema("Box", {"layout": _decode_box_layout, "heading": (_decode_text_source, ("title",))})
+KIND_SCHEMAS["Box"] = _kind_schema(
+    "Box",
+    {
+        "layout": _decode_box_layout,
+        "heading": (_decode_text_source, ("title",)),
+        "themeScope": _decode_theme_scope_map,
+    },
+)
 _LEGACY_BOX_ROLES = frozenset({"Card", "Dashboard", "Separator"})
 _LEGACY_BOX_SCHEMA: list[SchemaEntry] = [
     entry if _unpack_schema(entry)[0] != "role" else ("role", False, lambda _v, _p: _DROP, ())
@@ -3775,6 +3880,8 @@ def _decode_schema_kind(tag: str, obj: dict, path: str, schema: list[SchemaEntry
     elif tag == "Drawing":
         # Phase 3077 — cross-slot stateKey uniqueness across manipulation and handles.
         _check_drawing_cross_slot_keys(fields, path)
+    elif tag == "Embed":
+        _check_embed_source_shape(fields, path)
     legacy_validators = _LEGACY_STYLE_VALIDATORS.get(tag)
     if legacy_validators is not None:
         for lkey, ldec in legacy_validators.items():
@@ -4674,6 +4781,31 @@ def _decode_form_field_kind(value: object, path: str, auto: tuple[str, str] | No
             bound("min", _decode_number)
             bound("max", _decode_number)
             bound("step", _decode_number)
+    elif tag == "Slider":
+        lo_raw = _decode_finite_number(_require(obj, "min", path), f"{path}.min")
+        hi_raw = _decode_finite_number(_require(obj, "max", path), f"{path}.max")
+        if float(lo_raw) >= float(hi_raw):
+            _fail(
+                WRONG_TYPE,
+                path,
+                f"Slider min ({lo_raw}) must be strictly less than max ({hi_raw}) (D81)",
+                "Slider with min < max",
+            )
+        fields["min"] = cast(Value, lo_raw)
+        fields["max"] = cast(Value, hi_raw)
+        if "step" in obj:
+            step_raw = _decode_finite_number(obj["step"], f"{path}.step")
+            if float(step_raw) <= 0.0:
+                _fail(
+                    WRONG_TYPE,
+                    f"{path}.step",
+                    f"Slider step ({step_raw}) must be finite and greater than 0 (D81)",
+                    "finite JSON number > 0",
+                )
+            fields["step"] = cast(Value, step_raw)
+        if "unit" in obj:
+            fields["unit"] = _decode_string(obj["unit"], f"{path}.unit")
+        value_slot(_decode_binding_float, _AUTO_NUMBER)
     elif tag in ("Checkbox", "Toggle"):
         # Toggle (Phase 766) — the switch-styled boolean control: Checkbox's
         # bool mechanics under a distinct tag-only discriminator.
@@ -4864,6 +4996,7 @@ def _decode_form_field_kind(value: object, path: str, auto: tuple[str, str] | No
             "step",
             # fuaran#1113 / #1121 / #1130 — the members the four new controls add.
             "allowFreeText",
+            "unit",
             "suggestions",
             "allowHalf",
             "onChange",

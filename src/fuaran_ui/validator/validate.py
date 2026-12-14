@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import TypeGuard
+from typing import TypeGuard, cast
 
 from ..charts import _string_of, _try_parse_day
+from ..emission_grammar import find_src_doc_unsafe_reason, is_fuaran_custom_property_name, is_safe_theme_scope_value
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import Position, Slot, slots
 from ..schema.decode import KNOWN_KINDS, kept_member_paths
@@ -79,12 +80,23 @@ def _walk(node: Node, path: str, findings: list[Finding], seen_ids: set[str]) ->
 
     if node.kind.tag == "Form":
         _check_field_rules(node, node.kind, f"{path}.kind", findings)
+        _check_sliders(node.id, node.kind, f"{path}.kind", "fields", findings)
+
+    if node.kind.tag == "Filters":
+        _check_sliders(node.id, node.kind, f"{path}.kind", "items", findings)
 
     if node.kind.tag == "Media":
         _check_media_label(node, node.kind, f"{path}.kind", findings)
 
     if node.kind.tag == "Drawing":
         _check_drawing(node, node.kind, f"{path}.kind", findings)
+
+    if node.kind.tag == "Embed":
+        _check_embed(node, node.kind, f"{path}.kind", findings)
+
+    if node.kind.tag == "Box":
+        _check_box_theme_scope(node, node.kind, f"{path}.kind", findings)
+        _check_box_key_bindings(node, node.kind, f"{path}.kind", findings)
 
     _check_inert_control(node, node.kind, f"{path}.kind", findings)
 
@@ -1112,7 +1124,7 @@ _HONOURS_TEXT_BOUNDS = frozenset({"Text", "TextArea"})
 #: compare operand can duplicate (FUARAN101). `compare` itself is absent from the
 #: unhonourable table on purpose: it compares the field's VALUE, which every
 #: control has.
-_BOUNDED_CONTROLS = frozenset({"RangedNumber", "Range", "DateTime", "DateTimeRange"})
+_BOUNDED_CONTROLS = frozenset({"RangedNumber", "Slider", "Range", "DateTime", "DateTimeRange"})
 
 #: Which of a control's declared bounds each comparison operator duplicates.
 #: `eq` / `neq` duplicate neither and are silent.
@@ -1466,6 +1478,147 @@ def _check_main_landmarks(node: Node, path: str, findings: list[Finding]) -> Non
                 walk(slot.node, child_path, first_main_ref, next_hidden, next_active_main)
 
     walk(node, path, scope_first_main, 0, None)
+
+
+def _check_embed(node: Node, kind: Obj, path: str, findings: list[Finding]) -> None:
+    """FUARAN200–FUARAN202 (Phase 3179 / D80) — Embed source shape, inline permissions, and safe srcDoc."""
+    has_src = "src" in kind.fields and kind.fields["src"] is not None
+    raw_doc = kind.fields.get("srcDoc")
+    has_doc = raw_doc is not None
+    if has_src == has_doc:
+        findings.append(
+            Finding(
+                "FUARAN200",
+                path,
+                f"Embed '{node.id}' must specify either src or srcDoc, never both and never neither (D80).",
+            )
+        )
+    if has_doc:
+        perms = kind.fields.get("permissions")
+        if isinstance(perms, Arr) and len(perms.items) > 0:
+            findings.append(
+                Finding(
+                    "FUARAN201",
+                    f"{path}.permissions",
+                    f"Inline-document Embed '{node.id}' must leave permissions empty; srcDoc iframes always "
+                    'render with sandbox="" (D80).',
+                )
+            )
+        if isinstance(raw_doc, str):
+            reason = find_src_doc_unsafe_reason(raw_doc)
+            if reason is not None:
+                findings.append(
+                    Finding(
+                        "FUARAN202",
+                        f"{path}.srcDoc",
+                        f"Inline-document Embed '{node.id}' srcDoc is unsafe: {reason} (D80).",
+                    )
+                )
+
+
+def _check_box_theme_scope(node: Node, kind: Obj, path: str, findings: list[Finding]) -> None:
+    """FUARAN203 (Phase 3179 / D80) — Box.themeScope key grammar (`^--fuaran-[a-z0-9-]+$`) and safe values."""
+    scope = kind.fields.get("themeScope")
+    if not isinstance(scope, Obj):
+        return
+    for key in sorted(scope.fields):
+        val = scope.fields[key]
+        if not is_fuaran_custom_property_name(key):
+            findings.append(
+                Finding(
+                    "FUARAN203",
+                    f"{path}.themeScope.{key}",
+                    f"Box '{node.id}' themeScope key '{key}' must match '^--fuaran-[a-z0-9-]+$' (D80).",
+                )
+            )
+        elif not isinstance(val, str) or not is_safe_theme_scope_value(val):
+            findings.append(
+                Finding(
+                    "FUARAN203",
+                    f"{path}.themeScope.{key}",
+                    f"Box '{node.id}' themeScope entry '{key}' carries an empty or unsafe CSS value (D80).",
+                )
+            )
+
+
+def _check_box_key_bindings(node: Node, kind: Obj, path: str, findings: list[Finding]) -> None:
+    """FUARAN204 (Phase 3180 / D81) — no duplicate BoxKey entries across Box.keyBindings."""
+    raw = kind.fields.get("keyBindings")
+    if not isinstance(raw, Arr):
+        return
+    seen: dict[str, int] = {}
+    for idx, item in enumerate(raw.items):
+        if not isinstance(item, Obj):
+            continue
+        key = item.fields.get("key")
+        if not isinstance(key, str):
+            continue
+        if key in seen:
+            findings.append(
+                Finding(
+                    "FUARAN204",
+                    f"{path}.keyBindings[{idx}].key",
+                    f"Box '{node.id}' declares duplicate keyBinding for '{key}' "
+                    f"(first declared at index {seen[key]}) (D81).",
+                )
+            )
+        else:
+            seen[key] = idx
+
+
+def _is_finite_num(value: object) -> TypeGuard[int | float]:
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(float(value))
+
+
+def _check_sliders(node_id: str, kind: Obj, path: str, member: str, findings: list[Finding]) -> None:
+    """FUARAN205 / FUARAN206 (Phase 3180 / D81) — Slider bounds & static-value range check."""
+    items = kind.fields.get(member)
+    if not isinstance(items, Arr):
+        return
+    for idx, item in enumerate(items.items):
+        if not isinstance(item, Obj):
+            continue
+        fk = item.fields.get("kind")
+        if not isinstance(fk, Obj) or fk.tag != "Slider":
+            continue
+        item_path = f"{path}.{member}[{idx}].kind"
+        label = item.fields.get("id") if member == "fields" else item.fields.get("name")
+        item_name = label if isinstance(label, str) else f"[{idx}]"
+        mn = fk.fields.get("min")
+        mx = fk.fields.get("max")
+        bounds_ok = _is_finite_num(mn) and _is_finite_num(mx) and float(mn) < float(mx)
+        if not bounds_ok:
+            findings.append(
+                Finding(
+                    "FUARAN205",
+                    item_path,
+                    f"node '{node_id}' slider '{item_name}' declares invalid bounds min={mn!r}, max={mx!r} "
+                    "(expected finite min < max) (D81).",
+                )
+            )
+        if "step" in fk.fields:
+            step = fk.fields.get("step")
+            if not _is_finite_num(step) or float(step) <= 0.0:
+                findings.append(
+                    Finding(
+                        "FUARAN205",
+                        f"{item_path}.step",
+                        f"node '{node_id}' slider '{item_name}' declares non-positive or non-finite "
+                        f"step={step!r} (D81).",
+                    )
+                )
+        val = fk.fields.get("value")
+        if bounds_ok and isinstance(val, Obj) and val.tag == "Static":
+            raw = val.fields.get("value")
+            if _is_finite_num(raw) and (float(raw) < float(cast(float, mn)) or float(raw) > float(cast(float, mx))):
+                findings.append(
+                    Finding(
+                        "FUARAN206",
+                        f"{item_path}.value",
+                        f"node '{node_id}' slider '{item_name}' static value {raw} lies outside [{mn}, {mx}] "
+                        "and will clamp at render (D81).",
+                    )
+                )
 
 
 def _check_filter_edges(node: Node, findings: list[Finding]) -> None:

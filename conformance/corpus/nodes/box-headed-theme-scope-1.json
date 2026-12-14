@@ -1,0 +1,1 @@
+{"id":"box-headed-theme-scope-1","kind":{"$type":"Box","children":[{"id":"box-headed-theme-scope-child-1","kind":{"$type":"Markdown","text":"Scoped headed body"}}],"heading":"Partner Brand Panel","layout":{"$type":"Flex","direction":"Vertical"},"role":"Section","themeScope":{"--fuaran-color-primary":"#7c3aed"}}}

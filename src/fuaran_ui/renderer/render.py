@@ -39,6 +39,7 @@ import math
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
+from ..canonical import format_finite_double
 from ..limits import MAX_NODE_DEPTH, MAX_NODES, MAX_SKELETON_ROWS
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import FRAGMENT_SCOPE, walk
@@ -79,8 +80,10 @@ from .grid import (
 from .html import element, escape_text, text_element, void_element
 from .sanitize import (
     sanitize_css_value_for_slot,
+    sanitize_embed_src_doc,
     sanitize_link_anchor,
     sanitize_paint_value,
+    sanitize_theme_scope,
 )
 from .seeds import with_state_seeds
 from .theme import (
@@ -162,7 +165,7 @@ def metric_value_text(fields: dict[str, Value], value: object, sources: BindingS
 # exactly as it was. The wider control-typing gap is the baseline's, not this
 # slot's, and is recorded in the README's form-field note.
 
-_RULE_FORMAT_INPUT_TYPES = {"email": "email", "url": "url", "tel": "tel"}
+_RULE_FORMAT_INPUT_TYPES = {"email": "email", "url": "url", "tel": "tel", "password": "password"}
 
 
 def _field_rule_attrs(rule: Value, control_tag: str | None) -> list[tuple[str, str]]:
@@ -173,6 +176,9 @@ def _field_rule_attrs(rule: Value, control_tag: str | None) -> list[tuple[str, s
     fmt = rule.fields.get("format")
     if isinstance(fmt, str) and fmt in _RULE_FORMAT_INPUT_TYPES:
         out.append(("type", _RULE_FORMAT_INPUT_TYPES[fmt]))
+        if fmt == "password":
+            out.append(("autocomplete", "off"))
+            out.append(("spellcheck", "false"))
     pattern = rule.fields.get("pattern")
     # `<textarea>` has no `pattern` attribute in HTML — emit nothing rather than
     # an attribute the platform ignores.
@@ -661,6 +667,21 @@ class Renderer:
             if isinstance(gap, int):
                 inline_style = f"gap:{gap}px"
 
+        theme_decls, theme_refusals = sanitize_theme_scope(fields.get("themeScope"))
+        theme_style = ";".join(f"{k}:{v}" for k, v in theme_decls)
+
+        raw_kb = fields.get("keyBindings")
+        kb_keys: list[str] = []
+        if isinstance(raw_kb, Arr):
+            for item in raw_kb.items:
+                if isinstance(item, Obj):
+                    key_val = item.fields.get("key")
+                    if isinstance(key_val, str):
+                        kb_keys.append(key_val)
+        kb_attrs: list[tuple[str, str]] = (
+            [("tabindex", "0"), ("data-fuaran-key-bindings", ",".join(kb_keys))] if kb_keys else []
+        )
+
         heading = fields.get("heading")
         if heading is not None:
             header = text_element("header", [("class", "fuaran-card-heading")], self._text(heading))
@@ -669,12 +690,24 @@ class Renderer:
                 body_attrs.append(("style", inline_style))
             body_attrs.extend(extra_attrs)
             body = element("div", body_attrs, self._children_html(fields))
-            return element(role_tag, [("class", role_class + brk)], header + body)
+            outer_headed_attrs: list[tuple[str, str]] = [("class", role_class + brk)]
+            outer_headed_attrs.extend(kb_attrs)
+            if theme_style:
+                outer_headed_attrs.append(("style", theme_style))
+            outer_headed_attrs.extend(theme_refusals)
+            return element(role_tag, outer_headed_attrs, header + body)
 
-        outer_attrs: list[tuple[str, str]] = [("class", f"{role_class} {layout_class}{brk}")]
+        combined_style_parts: list[str] = []
+        if theme_style:
+            combined_style_parts.append(theme_style)
         if inline_style is not None:
-            outer_attrs.append(("style", inline_style))
+            combined_style_parts.append(inline_style)
+        outer_attrs: list[tuple[str, str]] = [("class", f"{role_class} {layout_class}{brk}")]
+        outer_attrs.extend(kb_attrs)
+        if combined_style_parts:
+            outer_attrs.append(("style", ";".join(combined_style_parts)))
         outer_attrs.extend(extra_attrs)
+        outer_attrs.extend(theme_refusals)
         return element(role_tag, outer_attrs, self._children_html(fields))
 
     def _split_panel(self, node: Node, fields: dict[str, Value]) -> str:
@@ -859,6 +892,8 @@ class Renderer:
             ("class", f"fuaran-scrollarea fuaran-scrollarea-{axis}"),
             ("tabindex", "0"),
         ]
+        if fields.get("followEnd") is True:
+            attrs.append(("data-fuaran-follow-end", "true"))
         style_parts: list[str] = []
         max_height = fields.get("maxHeight")
         if isinstance(max_height, int):
@@ -1355,17 +1390,33 @@ class Renderer:
           that page. The refusal is still RECORDED, and the frame is still
           emitted, named and sandboxed.
         """
+        aspect = fields.get("aspectRatio")
+        aspect_class = Renderer._EMBED_ASPECT_CLASS.get(aspect, "") if isinstance(aspect, str) else ""
+        src_doc = fields.get("srcDoc")
+        if isinstance(src_doc, str):
+            attrs: list[tuple[str, str]] = [
+                ("class", "fuaran-embed" + aspect_class),
+                ("title", self._text(fields.get("title"))),
+                ("sandbox", ""),
+                ("loading", "lazy"),
+                ("referrerpolicy", "strict-origin-when-cross-origin"),
+                ("srcdoc", sanitize_embed_src_doc(src_doc)),
+            ]
+            attrs.extend(semantic_attrs)
+            return element("iframe", attrs)
         resolved = resolve_binding(fields.get("src"), self.sources)
-        safe, refusal = sanitize_embed_src_for_egress(self.egress_policy, resolved if isinstance(resolved, str) else "")
+        safe, refusal = (
+            (None, [])
+            if fields.get("src") is None
+            else sanitize_embed_src_for_egress(self.egress_policy, resolved if isinstance(resolved, str) else "")
+        )
         declared: list[str] = []
         permissions = fields.get("permissions")
         granted = {str(pterm) for pterm in permissions.items} if isinstance(permissions, Arr) else set()
         for wire, token in Renderer._SANDBOX_TOKENS:
             if wire in granted:
                 declared.append(token)
-        aspect = fields.get("aspectRatio")
-        aspect_class = Renderer._EMBED_ASPECT_CLASS.get(aspect, "") if isinstance(aspect, str) else ""
-        attrs: list[tuple[str, str]] = [
+        attrs = [
             ("class", "fuaran-embed" + aspect_class),
             ("title", self._text(fields.get("title"))),
             ("sandbox", " ".join(declared)),
@@ -2150,12 +2201,15 @@ class Renderer:
         label = text_element("label", [("class", "fuaran-form-label"), ("for", field_id)], label_text)
         control_kind = field.fields.get("kind")
         control_tag = control_kind.tag if isinstance(control_kind, Obj) else None
-        attrs: list[tuple[str, str]] = [
-            ("class", "fuaran-form-field-control"),
-            ("id", field_id),
-            ("data-fuaran-field", field_id),
-        ]
-        attrs.extend(_field_rule_attrs(field.fields.get("rule"), control_tag))
+        if control_tag == "Slider" and isinstance(control_kind, Obj):
+            attrs = self._slider_attrs(field, control_kind, field_id)
+        else:
+            attrs = [
+                ("class", "fuaran-form-field-control"),
+                ("id", field_id),
+                ("data-fuaran-field", field_id),
+            ]
+            attrs.extend(_field_rule_attrs(field.fields.get("rule"), control_tag))
         control = void_element("input", attrs)
         help_value = field.fields.get("help")
         help_html = (
@@ -2164,6 +2218,51 @@ class Renderer:
             else ""
         )
         return element("div", [("class", "fuaran-form-field")], label + control + help_html)
+
+    def _slider_attrs(self, field: Obj, kind: Obj, field_id: str) -> list[tuple[str, str]]:
+        kf = kind.fields
+        mn = kf.get("min")
+        mx = kf.get("max")
+        mn_f = float(mn) if isinstance(mn, (int, float)) and not isinstance(mn, bool) else 0.0
+        mx_f = float(mx) if isinstance(mx, (int, float)) and not isinstance(mx, bool) else 100.0
+        val_binding = kf.get("value")
+        if not isinstance(val_binding, Obj):
+            val_binding = Obj("State", {"defaultValue": 0.0, "key": field_id})
+        raw = resolve_scalar_number(val_binding, self.sources)
+        raw_f = raw if raw is not None and math.isfinite(raw) else 0.0
+        bounds_ok = math.isfinite(mn_f) and math.isfinite(mx_f) and mn_f < mx_f
+        clamped = min(mx_f, max(mn_f, raw_f)) if bounds_ok else raw_f
+        mn_s = format_finite_double(mn_f)
+        mx_s = format_finite_double(mx_f)
+        val_s = format_finite_double(clamped)
+        attrs: list[tuple[str, str]] = [
+            ("class", "fuaran-field-slider"),
+            ("id", field_id),
+            ("data-fuaran-field", field_id),
+            ("type", "range"),
+        ]
+        if field.fields.get("required") is True:
+            attrs.append(("required", ""))
+        attrs.append(("min", mn_s))
+        attrs.append(("max", mx_s))
+        step = kf.get("step")
+        if (
+            isinstance(step, (int, float))
+            and not isinstance(step, bool)
+            and math.isfinite(float(step))
+            and float(step) > 0.0
+        ):
+            attrs.append(("step", format_finite_double(float(step))))
+        attrs.append(("value", val_s))
+        attrs.append(("aria-valuemin", mn_s))
+        attrs.append(("aria-valuemax", mx_s))
+        attrs.append(("aria-valuenow", val_s))
+        unit = kf.get("unit")
+        if isinstance(unit, str) and unit:
+            attrs.append(("aria-valuetext", f"{val_s} {unit}"))
+            attrs.append(("data-fuaran-slider-unit", unit))
+        attrs.extend(_field_rule_attrs(field.fields.get("rule"), "Slider"))
+        return attrs
 
     def _filters(self, node: Node, fields: dict[str, Value]) -> str:
         # The structural decode does not give Filters a typed schema; render the

@@ -1,0 +1,1 @@
+{"id":"r-3180-tf0","kind":{"$type":"Form","fields":[{"id":"f0","kind":{"$type":"Text"},"label":{"$type":"Literal","text":"F"},"rule":{"format":"pin"}}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":{"$type":"Literal","text":"Save"}}}

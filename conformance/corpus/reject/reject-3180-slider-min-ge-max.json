@@ -1,0 +1,1 @@
+{"id":"r-3180-sl0","kind":{"$type":"Form","fields":[{"id":"f0","kind":{"$type":"Slider","max":10,"min":20},"label":{"$type":"Literal","text":"F"}}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":{"$type":"Literal","text":"Save"}}}

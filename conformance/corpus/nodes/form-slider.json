@@ -1,0 +1,1 @@
+{"id":"form-slider","kind":{"$type":"Form","fields":[{"id":"gain","kind":{"$type":"Slider","max":100,"min":0,"onChange":"<closure>","step":5,"unit":"dB","value":{"$type":"Static","value":25}},"label":"Gain"},{"id":"opacity","kind":{"$type":"Slider","max":1,"min":0},"label":"Opacity"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Apply"}}

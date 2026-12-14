@@ -86,6 +86,7 @@ ImageAspect = _g.ImageAspect
 # the author knows where the image sits — so the format declines to guess.
 ImageLoading = _g.ImageLoading
 ScrollOrientation = _g.ScrollOrientation
+BoxKey = _g.BoxKey
 #: Phase 1811 — ``DateTimeVariant`` (was ``DateVariant``): the temporal breadth of a
 #: ``DateTime`` / ``DateTimeRange`` field. The three cases did not move.
 DateTimeVariant = _g.DateTimeVariant
@@ -1411,6 +1412,17 @@ BoxLayout = FlexLayout | GridTemplate | MasonryLayout | AutoLayout
 
 
 @dataclass(frozen=True)
+class KeyBinding:
+    """One entry in ``Box.key_bindings`` (Phase 3180, D81)."""
+
+    key: BoxKey
+    action: Action
+
+    def to_wire(self) -> Value:
+        return _obj(None, {"action": self.action, "key": self.key})
+
+
+@dataclass(frozen=True)
 class Box:
     """The unified container — lowers to ``{"$type":"Box",…}``.
 
@@ -1434,6 +1446,8 @@ class Box:
     break_before: bool = False
     #: fuaran#3179 (D80) — container-scoped `--fuaran-*` CSS custom property overrides.
     theme_scope: dict[str, str] | None = None
+    #: fuaran#3180 (D81) — bounded keyboard shortcuts attached to this Box container.
+    key_bindings: tuple[KeyBinding, ...] = ()
 
     def to_wire(self) -> Obj:
         theme_wire = Obj(None, {k: v for k, v in self.theme_scope.items()}) if self.theme_scope is not None else None
@@ -1444,6 +1458,7 @@ class Box:
                 "children": list(self.children),
                 "heading": self.heading,
                 "keepTogether": True if self.keep_together else None,
+                "keyBindings": list(self.key_bindings) if self.key_bindings else None,
                 "layout": self.layout.to_wire(),
                 "role": None if self.role == "Group" else self.role,
                 "themeScope": theme_wire,
@@ -1656,12 +1671,14 @@ class ScrollArea:
     orientation: ScrollOrientation = "Vertical"
     max_height: int | None = None
     max_width: int | None = None
+    follow_end: bool = False
 
     def to_wire(self) -> Obj:
         return _obj(
             "ScrollArea",
             {
                 "children": list(self.children),
+                "followEnd": True if self.follow_end else None,
                 "maxHeight": self.max_height,
                 "maxWidth": self.max_width,
                 "orientation": self.orientation,
@@ -3464,6 +3481,31 @@ class RangedNumber:
 
 
 @dataclass(frozen=True)
+class SliderField:
+    """``FormFieldKind.Slider`` (Phase 3180, D81) — single-thumb bounded slider."""
+
+    min: float
+    max: float
+    value: Binding | None = None
+    step: float | None = None
+    unit: str | None = None
+    on_change: bool = True
+
+    def to_wire(self) -> Value:
+        return _obj(
+            "Slider",
+            {
+                "max": self.max,
+                "min": self.min,
+                "onChange": CLOSURE if self.on_change else None,
+                "step": self.step,
+                "unit": self.unit,
+                "value": self.value,
+            },
+        )
+
+
+@dataclass(frozen=True)
 class RangeField:
     """``FormFieldKind.Range`` — the PAIR-valued numeric range control.
 
@@ -3768,6 +3810,7 @@ FormFieldKind = (
     | ToggleField
     | TextAreaField
     | RangedNumber
+    | SliderField
     | RangeField
     | DateTimeField
     | DateTimeRangeField

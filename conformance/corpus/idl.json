@@ -34,6 +34,48 @@
     },
     {
       "annotations": {
+        "doc": "The closed allowlist of keyboard navigation and command keys a focusable `Box` may bind to typed `Action`s (Phase 3180, D81)."
+      },
+      "caseAnnotations": {
+        "ArrowDown": {
+          "doc": "Down arrow key (`ArrowDown`)."
+        },
+        "ArrowLeft": {
+          "doc": "Left arrow key (`ArrowLeft`)."
+        },
+        "ArrowRight": {
+          "doc": "Right arrow key (`ArrowRight`)."
+        },
+        "ArrowUp": {
+          "doc": "Up arrow key (`ArrowUp`)."
+        },
+        "End": {
+          "doc": "End key (`End`)."
+        },
+        "Enter": {
+          "doc": "Enter activation key (`Enter`)."
+        },
+        "Escape": {
+          "doc": "Escape dismiss/cancel key (`Escape`)."
+        },
+        "Home": {
+          "doc": "Home key (`Home`)."
+        }
+      },
+      "cases": [
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "Enter",
+        "Escape",
+        "Home",
+        "End"
+      ],
+      "name": "BoxKey"
+    },
+    {
+      "annotations": {
         "doc": "Which semantic landmark element a `Box` container emits, orthogonal to its layout and surface."
       },
       "caseAnnotations": {
@@ -1030,6 +1072,9 @@
         "email": {
           "doc": "An email address."
         },
+        "password": {
+          "doc": "A masked password or secret value (redacted from card/diagnostic projections where applicable)."
+        },
         "tel": {
           "doc": "A telephone number."
         },
@@ -1040,12 +1085,14 @@
       "cases": [
         "email",
         "url",
-        "tel"
+        "tel",
+        "password"
       ],
       "hostCases": [
         "Email",
         "Url",
-        "Tel"
+        "Tel",
+        "Password"
       ],
       "name": "TextFormat"
     },
@@ -1333,6 +1380,26 @@
             "$type": "map",
             "values": {
               "$type": "str"
+            }
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional bounded keyboard bindings mapping closed `BoxKey` names to typed `Action`s routed through default-deny `CanDispatch` on a focusable container (`tabindex=\"0\"` when non-empty). Omitted when empty."
+          },
+          "name": "keyBindings",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "list",
+              "items": []
+            }
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "record",
+              "name": "KeyBinding"
             }
           }
         }
@@ -4337,6 +4404,22 @@
           "type": {
             "$type": "int"
           }
+        },
+        {
+          "annotations": {
+            "doc": "When true, declaratively pins scrolling to the end as new content appends unless the user scrolls away; emits `data-fuaran-follow-end=\"true\"`. Omitted at `false`."
+          },
+          "name": "followEnd",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "bool",
+              "value": false
+            }
+          },
+          "type": {
+            "$type": "bool"
+          }
         }
       ],
       "tag": "ScrollArea"
@@ -7205,6 +7288,41 @@
         }
       ],
       "name": "InvokeArg"
+    },
+    {
+      "annotations": {
+        "doc": "One bounded keyboard binding on a focusable `Box`, pairing a closed `BoxKey` with a typed `Action`."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "The typed `Action` dispatched (through `CanDispatch`) when the key activates."
+          },
+          "name": "action",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "Action"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The closed `BoxKey` that triggers this binding."
+          },
+          "name": "key",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "enum",
+            "name": "BoxKey"
+          }
+        }
+      ],
+      "name": "KeyBinding"
     },
     {
       "annotations": {
@@ -12126,6 +12244,106 @@
             }
           ],
           "tag": "Curve"
+        },
+        {
+          "annotations": {
+            "doc": "A single-thumb continuous or stepped slider over required finite bounds (`min < max`), emitting `<input type=\"range\">` with ARIA value attributes."
+          },
+          "fields": [
+            {
+              "annotations": {
+                "doc": "The required finite upper bound of the slider; must be strictly greater than `min`."
+              },
+              "name": "max",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The required finite lower bound of the slider; must be strictly less than `max`."
+              },
+              "name": "min",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "Called with the new numeric value. Omitted means the change is written back to the `value` binding when it is writable."
+              },
+              "name": "onChange",
+              "optionality": {
+                "$type": "optional"
+              },
+              "type": {
+                "$type": "fn",
+                "hostSurface": {
+                  "fsharp": "JVal -> Action<'Msg>",
+                  "placeholder": "(fun (_: JVal) -> Action.Chain [])",
+                  "typescript": "(v: number) => Action"
+                },
+                "wire": "<closure>"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "An optional finite positive increment step (`> 0`). Omitted uses the host range default step."
+              },
+              "name": "step",
+              "optionality": {
+                "$type": "optional"
+              },
+              "type": {
+                "$type": "float"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "An optional display unit label announced via `aria-valuetext` and `data-fuaran-slider-unit`. Omitted means no unit suffix."
+              },
+              "name": "unit",
+              "optionality": {
+                "$type": "optional"
+              },
+              "type": {
+                "$type": "str"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The current numeric value, as a `Binding` to a float. Omitted means the field auto-binds its own state or filter slot."
+              },
+              "name": "value",
+              "optionality": {
+                "$type": "optional"
+              },
+              "type": {
+                "$type": "hosted",
+                "hostSurface": {
+                  "decode": "(fun (j: JVal) -> decBinding (fun __p -> dFloat __p |> Result.map encFloat) j |> Result.mapError DecodeError.describe)",
+                  "encode": "(encBinding id)",
+                  "fsharp": "Binding<JVal>"
+                },
+                "wire": {
+                  "$type": "union",
+                  "args": [
+                    {
+                      "$type": "float"
+                    }
+                  ],
+                  "name": "Binding"
+                }
+              }
+            }
+          ],
+          "tag": "Slider"
         }
       ],
       "name": "FormFieldKind",

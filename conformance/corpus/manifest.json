@@ -66,6 +66,7 @@
     "RangedNumber",
     "Rating",
     "SegmentedChoice",
+    "Slider",
     "Text",
     "TextArea",
     "Toggle",
@@ -2100,6 +2101,15 @@
       "description": "Layout/Box (Phase 1473 keepTogether, the only new member)"
     },
     {
+      "id": "box-key-bindings-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/box-key-bindings-1.json",
+      "expectedFile": "nodes/box-key-bindings-1.json",
+      "description": "Layout/Box (Phase 3180 bounded keyBindings)"
+    },
+    {
       "id": "box-landmarks-1",
       "kind": "node-round-trip",
       "since": "0.116.0",
@@ -2748,6 +2758,15 @@
       "description": "Input/Filters (SegmentedFilter horizontal)"
     },
     {
+      "id": "filters-slider",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/filters-slider.json",
+      "expectedFile": "nodes/filters-slider.json",
+      "description": "Input/Filters (Phase 3180 Slider chip)"
+    },
+    {
       "id": "filters-tokens",
       "kind": "node-round-trip",
       "since": "0.70.0",
@@ -2944,6 +2963,15 @@
       "inputFile": "nodes/form-segmented.json",
       "expectedFile": "nodes/form-segmented.json",
       "description": "Input/Form (SegmentedChoice horizontal + vertical)"
+    },
+    {
+      "id": "form-slider",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/form-slider.json",
+      "expectedFile": "nodes/form-slider.json",
+      "description": "Input/Form (Phase 3180 Slider — full and minimal)"
     },
     {
       "id": "form-toggle",
@@ -4186,6 +4214,15 @@
       "inputFile": "nodes/scroll-1.json",
       "expectedFile": "nodes/scroll-1.json",
       "description": "Layout/ScrollArea (vertical, maxHeight)"
+    },
+    {
+      "id": "scroll-follow-end-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/scroll-follow-end-1.json",
+      "expectedFile": "nodes/scroll-follow-end-1.json",
+      "description": "Layout/ScrollArea (Phase 3180 followEnd)"
     },
     {
       "id": "select-1",
@@ -6230,6 +6267,76 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.srcDoc",
       "description": "Phase 3179 — Embed with non-string 'srcDoc' (42) is refused with WRONG_TYPE at $.kind.srcDoc"
+    },
+    {
+      "id": "reject-3180-box-keybinding-bad-key",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3180-box-keybinding-bad-key.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.keyBindings[0].key",
+      "description": "Phase 3180 — Box keyBinding naming undeclared key 'Space' is refused with UNKNOWN_DU_CASE at $.kind.keyBindings[0].key"
+    },
+    {
+      "id": "reject-3180-box-keybinding-dup-key",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3180-box-keybinding-dup-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.keyBindings[1].key",
+      "description": "Phase 3180 — Box with duplicate BoxKey entries in 'keyBindings' is refused with WRONG_TYPE at the duplicate entry's key"
+    },
+    {
+      "id": "reject-3180-scrollarea-followend-nonbool",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3180-scrollarea-followend-nonbool.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.followEnd",
+      "description": "Phase 3180 — ScrollArea with non-boolean 'followEnd' is refused with WRONG_TYPE at $.kind.followEnd"
+    },
+    {
+      "id": "reject-3180-slider-min-ge-max",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3180-slider-min-ge-max.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.fields[0].kind",
+      "description": "Phase 3180 — Slider declaring min >= max is refused with WRONG_TYPE at $.kind.fields[0].kind"
+    },
+    {
+      "id": "reject-3180-slider-nonfinite-max",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3180-slider-nonfinite-max.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.fields[0].kind.max",
+      "description": "Phase 3180 — Slider declaring non-finite max is refused with WRONG_TYPE at $.kind.fields[0].kind.max"
+    },
+    {
+      "id": "reject-3180-slider-step-nonpositive",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3180-slider-step-nonpositive.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.fields[0].kind.step",
+      "description": "Phase 3180 — Slider declaring non-positive step is refused with WRONG_TYPE at $.kind.fields[0].kind.step"
+    },
+    {
+      "id": "reject-3180-textformat-unknown",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3180-textformat-unknown.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.fields[0].rule.format",
+      "description": "Phase 3180 — FieldRule with undeclared TextFormat 'pin' is refused with UNKNOWN_DU_CASE at $.kind.fields[0].rule.format"
     },
     {
       "id": "reject-a11y-hidden-nonbool",

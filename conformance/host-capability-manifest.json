@@ -2,7 +2,7 @@
   "$manifest": "fuaran.host-capability/1",
   "host": "fuaran-py",
   "hostVersion": "0.12.0",
-  "corpusAuthority": "9cdbc562c615c1fe954e986801099d1c3fb15f4d",
+  "corpusAuthority": "72052d599636aeaae75294aa067cd40ce012cea4",
   "generator": "fuaran_ui.conformance.host_capability",
   "families": {
     "kinds": {
@@ -223,6 +223,7 @@
     "FormFieldKind.RangedNumber",
     "FormFieldKind.Rating",
     "FormFieldKind.SegmentedChoice",
+    "FormFieldKind.Slider",
     "FormFieldKind.Text",
     "FormFieldKind.TextArea",
     "FormFieldKind.Toggle",

@@ -912,3 +912,14 @@ No existing constructor changed: every call that worked on 0.9.0 encodes the sam
 - `fuaran_ui.validator` & `validator-coverage.json`: enforces `FUARAN200` (Embed `src`/`srcDoc` exclusivity), `FUARAN201` (permissions disallowed on `srcDoc` Embed), `FUARAN202` (unsafe `<script` / `on*` / script-scheme URIs in `srcDoc`), and `FUARAN203` (invalid `Box.themeScope` entries).
 - `fuaran_ui.renderer` (`sanitize`, `render`): renders `Embed.srcDoc` strictly as `<iframe sandbox="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" srcdoc="...">` (with fixed-point `sanitize_embed_src_doc` scrub, never `src` or `allow`), emits sorted `--fuaran-*` CSS custom properties onto `Box` containers (and `data-fuaran-css-refused="themeScope"` when bypassed), and regenerates `conformance/corpus/` & `host-capability-manifest.json`.
 
+## Unreleased (Phase 3180)
+
+### additive & wire-shape change — `TextFormat.password`, `Box.keyBindings`, `ScrollArea.followEnd`, and `FormFieldKind.Slider` (D81)
+
+- `fuaran_ui.schema.types`: adds `BoxKey = _g.BoxKey`, `KeyBinding`, optional/omit-empty `Box.key_bindings: tuple[KeyBinding, ...] = ()` (`keyBindings` on wire), `ScrollArea.follow_end: bool = False` (`followEnd` on wire), `SliderField` (`FormFieldKind` `'Slider'`), and `TextFormat` case `'password'`.
+- `fuaran_ui.schema.decode` & `fuaran_ui.ops.apply`: decodes `KeyBinding` / `Box.keyBindings` rejecting duplicate keys with `WRONG_TYPE` at `$.kind.keyBindings[i].key`, decodes `ScrollArea.followEnd`, accepts `'password'` in `TextFormat`, and validates `Slider` finite `min < max` and `step > 0` (`WRONG_TYPE` at `$.kind.fields[i].kind` / `.step`); handles `UpdateProp` for `Box.KeyBindings` and `ScrollArea.FollowEnd` via generated reach.
+- `fuaran_ui.ui`: adds `key_bindings` & `fuaran.with_key_bindings` on `Box` and `follow_end` on `fuaran.scroll_area`.
+- `fuaran_ui.validator` & `validator-coverage.json`: enforces `FUARAN204` (`DuplicateBoxKeyBinding`), `FUARAN205` (`SliderInvalidBounds`), and `FUARAN206` (`SliderValueOutOfRange`) across `Box`, `Form`, and `Filters`, and adds `"Slider"` to `_BOUNDED_CONTROLS`.
+- `fuaran_ui.renderer`: renders `TextFormat.password` inputs with `type="password"`, `autocomplete="off"`, `spellcheck="false"`; emits `tabindex="0"` and `data-fuaran-key-bindings` on `Box` landmarks; emits `data-fuaran-follow-end="true"` on `ScrollArea`; renders `Slider` `<input type="range">` with clamped value, `aria-value*`, and optional unit markers; and syncs `conformance/corpus/` & `host-capability-manifest.json`.
+
+

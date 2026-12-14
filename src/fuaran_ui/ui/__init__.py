@@ -431,7 +431,7 @@ class rule:  # noqa: N801 — namespace object, mirrors the cross-tier `rule.*` 
 
     @staticmethod
     def format(fmt: t.RuleFormat, message: t.TextInput | None = None) -> t.FieldRule:  # noqa: A003
-        """One of the ``email`` / ``url`` / ``tel`` shorthands. Text controls only —
+        """One of the ``email`` / ``url`` / ``tel`` / ``password`` shorthands. Text controls only —
         the validator raises FUARAN100 where the control cannot honour it."""
         return t.FieldRule(format=fmt, message=_text(message) if message is not None else None)
 
@@ -664,6 +664,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         keep_together: bool = False,
         break_before: bool = False,
         theme_scope: dict[str, str] | None = None,
+        key_bindings: Sequence[t.KeyBinding] = (),
     ) -> UiNode:
         return _node(
             id,
@@ -675,6 +676,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
                 keep_together=keep_together,
                 break_before=break_before,
                 theme_scope=dict(theme_scope) if theme_scope is not None else None,
+                key_bindings=tuple(key_bindings),
             ),
             accessibility.none,
         )
@@ -686,6 +688,13 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             return target
         entries = dict(overrides)
         return target.replace(kind=_replace(target.kind, theme_scope=entries if entries else None))
+
+    @staticmethod
+    def with_key_bindings(bindings: Sequence[t.KeyBinding], target: UiNode) -> UiNode:
+        """Attach bounded `BoxKey` keyboard shortcuts onto a `Box` container (D81)."""
+        if not isinstance(target.kind, t.Box):
+            return target
+        return target.replace(kind=_replace(target.kind, key_bindings=tuple(bindings)))
 
     @staticmethod
     def stack(
@@ -864,8 +873,9 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         orientation: t.ScrollOrientation = "Vertical",
         max_height: int | None = None,
         max_width: int | None = None,
+        follow_end: bool = False,
     ) -> UiNode:
-        kind = t.ScrollArea(tuple(children or ()), orientation, max_height, max_width)
+        kind = t.ScrollArea(tuple(children or ()), orientation, max_height, max_width, follow_end=follow_end)
         return _node(id, kind, accessibility.scroll_area)
 
     # ── Display ──────────────────────────────────────────────────────────────

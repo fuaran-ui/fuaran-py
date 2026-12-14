@@ -3213,6 +3213,38 @@ def _unpack_schema(entry: SchemaEntry) -> tuple[str, bool, FieldDecoder, tuple[s
 Override = FieldDecoder | tuple[FieldDecoder, tuple[str, ...]]
 
 #: The records and unions whose decoders this module carries, keyed by their IDL name.
+_BOX_KEY_CASES = _g.ENUM_SETS["BoxKey"]
+
+
+def _decode_box_key_binding(value: object, path: str) -> Obj:
+    """Decode one ``KeyBinding`` record (Phase 3180, D81)."""
+    obj = _expect_object(value, path)
+    key = _enum(_require(obj, "key", path), f"{path}.key", _BOX_KEY_CASES, "BoxKey")
+    action_val = _decode_action(_require(obj, "action", path), f"{path}.action")
+    fields: dict[str, Value] = {"action": action_val, "key": key}
+    return Obj(None, _keep_undeclared(obj, fields, _record_members("KeyBinding")))
+
+
+def _decode_box_key_bindings(value: object, path: str) -> Value:
+    """Decode ``Box.keyBindings``, refusing duplicate BoxKey entries cleanly (D81)."""
+    arr = _expect_array(value, path)
+    seen: dict[str, int] = {}
+    items: list[Value] = []
+    for idx, item in enumerate(arr):
+        entry = _decode_box_key_binding(item, f"{path}[{idx}]")
+        key = cast(str, entry.fields["key"])
+        if key in seen:
+            _fail(
+                WRONG_TYPE,
+                f"{path}[{idx}].key",
+                f"duplicate Box keyBinding for '{key}' (already declared at keyBindings[{seen[key]}])",
+                f"unique BoxKey not already bound at index {seen[key]}",
+            )
+        seen[key] = idx
+        items.append(entry)
+    return Arr(items)
+
+
 _RECORD_DECODERS: dict[str, FieldDecoder] = {
     "ViewBox": _decode_view_box,
     "DrawStyle": _decode_draw_style,
@@ -3220,6 +3252,7 @@ _RECORD_DECODERS: dict[str, FieldDecoder] = {
     "DrawingHandle": _decode_drawing_handle,
     "DrawingManipulation": _decode_drawing_manipulation,
     "GuestChannel": _decode_guest_channel,
+    "KeyBinding": _decode_box_key_binding,
     "ContentHash": lambda value, path: _structural(_expect_object(value, path), _g.T("record", "ContentHash"), path),
     "Affordance": _decode_affordance_set,
 }
@@ -3254,6 +3287,7 @@ _LIST_DECODERS: dict[str, FieldDecoder] = {
     "record:MarkdownCitation": _decode_markdown_citations,
     "record:SrcSetEntry": _decode_srcset,
     "record:DrawingHandle": _decode_drawing_handles,
+    "record:KeyBinding": _decode_box_key_bindings,
     "enum:EmbedPermission": _decode_permissions,
 }
 _SCALAR_DECODERS: dict[str, FieldDecoder] = {
@@ -4747,6 +4781,31 @@ def _decode_form_field_kind(value: object, path: str, auto: tuple[str, str] | No
             bound("min", _decode_number)
             bound("max", _decode_number)
             bound("step", _decode_number)
+    elif tag == "Slider":
+        lo_raw = _decode_finite_number(_require(obj, "min", path), f"{path}.min")
+        hi_raw = _decode_finite_number(_require(obj, "max", path), f"{path}.max")
+        if float(lo_raw) >= float(hi_raw):
+            _fail(
+                WRONG_TYPE,
+                path,
+                f"Slider min ({lo_raw}) must be strictly less than max ({hi_raw}) (D81)",
+                "Slider with min < max",
+            )
+        fields["min"] = cast(Value, lo_raw)
+        fields["max"] = cast(Value, hi_raw)
+        if "step" in obj:
+            step_raw = _decode_finite_number(obj["step"], f"{path}.step")
+            if float(step_raw) <= 0.0:
+                _fail(
+                    WRONG_TYPE,
+                    f"{path}.step",
+                    f"Slider step ({step_raw}) must be finite and greater than 0 (D81)",
+                    "finite JSON number > 0",
+                )
+            fields["step"] = cast(Value, step_raw)
+        if "unit" in obj:
+            fields["unit"] = _decode_string(obj["unit"], f"{path}.unit")
+        value_slot(_decode_binding_float, _AUTO_NUMBER)
     elif tag in ("Checkbox", "Toggle"):
         # Toggle (Phase 766) — the switch-styled boolean control: Checkbox's
         # bool mechanics under a distinct tag-only discriminator.
@@ -4937,6 +4996,7 @@ def _decode_form_field_kind(value: object, path: str, auto: tuple[str, str] | No
             "step",
             # fuaran#1113 / #1121 / #1130 — the members the four new controls add.
             "allowFreeText",
+            "unit",
             "suggestions",
             "allowHalf",
             "onChange",

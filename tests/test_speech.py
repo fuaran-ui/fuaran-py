@@ -223,6 +223,10 @@ AWAITING_REFERENCE: dict[str, str] = {
     "embed-inline-aspect-1": "Embed.srcDoc inline-document embed, which the pinned reference predates (Phase 3179)",
     "box-theme-scope-1": "Box.themeScope scoped tokens, which the pinned reference predates (Phase 3179)",
     "box-headed-theme-scope-1": "Box.themeScope scoped tokens, which the pinned reference predates (Phase 3179)",
+    "box-key-bindings-1": "Box.keyBindings shortcuts, which the pinned reference predates (Phase 3180)",
+    "filters-slider": "FormFieldKind.Slider filter control, which the pinned reference predates (Phase 3180)",
+    "form-slider": "FormFieldKind.Slider form field, which the pinned reference predates (Phase 3180)",
+    "scroll-follow-end-1": "ScrollArea.followEnd tail pinning, which the pinned reference predates (Phase 3180)",
 }
 
 # Pre-D78 reference builds (0.98.0) gated Box.heading speech on role == 'Card' and
@@ -291,6 +295,14 @@ def test_speech_matches_the_reference_host(name: str) -> None:
             "pause": "long",
         }
         assert observed["utterances"][1:] == expected["utterances"]
+        assert observed["omissions"] == expected["omissions"]
+        return
+    if name == "form-rule-tokens":
+        # Phase 3180 added an 8th field (secret, TextFormat.Password) to form-rule-tokens.json,
+        # which the pinned 0.98.0 reference golden predates ('Form, 7 fields').
+        assert observed["text"] == expected["text"].replace("7 fields", "8 fields")
+        assert observed["ssml"] == expected["ssml"].replace("7 fields", "8 fields")
+        assert observed["utterances"] == expected["utterances"]
         assert observed["omissions"] == expected["omissions"]
         return
     assert observed["text"] == expected["text"]

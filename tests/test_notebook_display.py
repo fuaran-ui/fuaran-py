@@ -198,35 +198,87 @@ def test_a_non_local_destination_is_denied_by_the_ambient_default() -> None:
 # ── The stylesheet is confined to the wrapper ────────────────────────────────
 
 
-def _top_level_preludes(css: str) -> list[str]:
-    """Every top-level selector list / at-rule prelude in ``css``."""
+def _rule_preludes(css: str) -> list[str]:
+    """Every style-rule selector list in ``css``, descending into nested at-rules."""
     preludes: list[str] = []
-    depth = 0
-    start = 0
-    i = 0
-    while i < len(css):
-        if css.startswith("/*", i):
-            i = css.index("*/", i) + 2
-            if depth == 0:
-                start = i
-            continue
-        char = css[i]
-        if char == "{":
-            if depth == 0:
-                preludes.append(css[start:i].strip())
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
+
+    def _walk(block: str) -> None:
+        i = 0
+        n = len(block)
+        start = 0
+        paren_depth = 0
+        while i < n:
+            if block.startswith("/*", i):
+                comment_start = i
+                i = block.index("*/", i) + 2
+                if paren_depth == 0 and not block[start:comment_start].strip():
+                    start = i
+                continue
+            ch = block[i]
+            if ch in "\"'":
+                quote = ch
+                i += 1
+                while i < n:
+                    if block[i] == "\\":
+                        i += 2
+                        continue
+                    if block[i] == quote:
+                        i += 1
+                        break
+                    i += 1
+                continue
+            if ch in "([":
+                paren_depth += 1
+            elif ch in ")]":
+                paren_depth -= 1
+            elif paren_depth == 0 and ch == ";":
                 start = i + 1
-        i += 1
+            elif paren_depth == 0 and ch == "{":
+                prelude = block[start:i].strip()
+                depth = 1
+                j = i + 1
+                while j < n and depth > 0:
+                    if block.startswith("/*", j):
+                        j = block.index("*/", j) + 2
+                        continue
+                    c = block[j]
+                    if c in "\"'":
+                        q = c
+                        j += 1
+                        while j < n:
+                            if block[j] == "\\":
+                                j += 2
+                                continue
+                            if block[j] == q:
+                                j += 1
+                                break
+                            j += 1
+                        continue
+                    if c == "{":
+                        depth += 1
+                    elif c == "}":
+                        depth -= 1
+                    j += 1
+                inner = block[i + 1 : j - 1]
+                if prelude.startswith("@"):
+                    at_name = prelude[1:].split(None, 1)[0].split("(", 1)[0].lower()
+                    if at_name in {"media", "supports", "container", "layer", "scope"}:
+                        _walk(inner)
+                elif prelude:
+                    preludes.append(prelude)
+                start = j
+                i = j
+                continue
+            i += 1
+
+    _walk(css)
     return preludes
 
 
 def test_every_rule_of_the_reference_stylesheet_is_confined_to_the_wrapper() -> None:
-    preludes = _top_level_preludes(scoped_reference_css())
+    preludes = _rule_preludes(scoped_reference_css())
     assert preludes, "the scoped stylesheet parsed to no rules at all"
-    unconfined = [p for p in preludes if _SCOPE not in p and not p.startswith("@")]
+    unconfined = [p for p in preludes if _SCOPE not in p]
     assert unconfined == [], f"selectors that can match outside the output cell: {unconfined[:5]}"
 
 
@@ -235,7 +287,7 @@ def test_the_document_level_subjects_become_the_wrapper() -> None:
     # and type scale. Prefixing them (`[scope] :root`) would match nothing and the
     # rendered tree would lose every token; substituting the wrapper is what makes
     # them cascade into it.
-    preludes = _top_level_preludes(scoped_reference_css())
+    preludes = _rule_preludes(scoped_reference_css())
     assert _SCOPE in preludes
     assert ":root" not in preludes
     assert "body" not in preludes

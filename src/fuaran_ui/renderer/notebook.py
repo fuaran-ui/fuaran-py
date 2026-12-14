@@ -88,6 +88,10 @@ _VERBATIM_AT = frozenset({"keyframes", "font-face", "property", "counter-style",
 # At-rules that WRAP style rules: recurse, so the rules inside are scoped.
 _NESTED_AT = frozenset({"media", "supports", "container", "layer", "scope"})
 
+# Statement at-rules (terminated by `;`) that declare cascade-layer ordering
+# and neither fetch external resources nor leak selectors outside the wrapper.
+_STATEMENT_AT = frozenset({"layer"})
+
 
 class UnscopableCss(ValueError):
     """The stylesheet contains a construct this scoper will not silently pass through.
@@ -276,6 +280,12 @@ def _scope_block(css: str, scope: str, out: list[str]) -> None:
         delimiter, kind = _scan_to_delimiter(css, i)
         prelude = css[i:delimiter].strip()
         if kind == ";":
+            if prelude.startswith("@"):
+                name = prelude[1:].split(None, 1)[0].split(",", 1)[0].lower()
+                if name in _STATEMENT_AT:
+                    out.append(f"{prelude};")
+                    i = delimiter + 1
+                    continue
             # A statement at-rule. `@import` FETCHES, which this output promises
             # not to do; anything else unrecognised cannot be shown to be inert.
             raise UnscopableCss(f"unsupported statement at-rule in the stylesheet: {prelude[:60]!r}")

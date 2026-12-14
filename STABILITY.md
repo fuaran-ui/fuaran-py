@@ -901,3 +901,14 @@ No existing constructor changed: every call that worked on 0.9.0 encodes the sam
 - `fuaran_ui.renderer` (`theme`, `render`): resolves badge, button, heading, metric, fact, callout, progress, icon, toast, and label-value-row classes solely from `Node.style` (`badge_variant_class`, `button_variant_class`, `heading_variant_class`).
 - `conformance/corpus/` & `conformance/host-capability-manifest.json`: synced to `wire-format-fixtures` (`046582f`) and regenerated.
 
+## Unreleased (Phase 3179)
+
+### additive & wire-shape change — sandboxed inline-document `Embed` (`src_doc`) and container-scoped `Box.theme_scope` (D80)
+
+- `fuaran_ui.emission_grammar`: centralises shared CSS, theme-scope, and `srcDoc` emission-grammar predicates (`is_fuaran_custom_property_name`, `is_safe_theme_scope_value`, `find_src_doc_unsafe_reason`, `is_safe_css_value`, `is_safe_style_content_value`).
+- `fuaran_ui.schema.types`: makes `Embed.src` optional (`Binding | None = None`), adds optional `Embed.src_doc: str | None = None` (`srcDoc` on wire) and `Box.theme_scope: dict[str, str] | None = None` (`themeScope` on wire).
+- `fuaran_ui.schema.decode` & `fuaran_ui.ops.apply`: enforces `Embed` `src XOR srcDoc` (`WRONG_TYPE` at `$.kind.srcDoc` when both are set; `MISSING_FIELD` at `$.kind.src` when neither is set; `MAX_STRING_LENGTH` on `srcDoc`), validates `Box.themeScope` keys (`^--fuaran-[a-z0-9-]+$`) and safe non-whitespace CSS values (`WRONG_TYPE` at `$.kind.themeScope.<key>`), and handles `Src <-> SrcDoc` updates in `apply`.
+- `fuaran_ui.ui`: adds `fuaran.embed_html`, `fuaran.with_theme_scope`, `theme_scope` on `fuaran.box`, and optional `src`/`src_doc` on `fuaran.embed`.
+- `fuaran_ui.validator` & `validator-coverage.json`: enforces `FUARAN200` (Embed `src`/`srcDoc` exclusivity), `FUARAN201` (permissions disallowed on `srcDoc` Embed), `FUARAN202` (unsafe `<script` / `on*` / script-scheme URIs in `srcDoc`), and `FUARAN203` (invalid `Box.themeScope` entries).
+- `fuaran_ui.renderer` (`sanitize`, `render`): renders `Embed.srcDoc` strictly as `<iframe sandbox="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" srcdoc="...">` (with fixed-point `sanitize_embed_src_doc` scrub, never `src` or `allow`), emits sorted `--fuaran-*` CSS custom properties onto `Box` containers (and `data-fuaran-css-refused="themeScope"` when bypassed), and regenerates `conformance/corpus/` & `host-capability-manifest.json`.
+

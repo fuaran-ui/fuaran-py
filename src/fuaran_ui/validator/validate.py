@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import TypeGuard
 
 from ..charts import _string_of, _try_parse_day
+from ..emission_grammar import find_src_doc_unsafe_reason, is_fuaran_custom_property_name, is_safe_theme_scope_value
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import Position, Slot, slots
 from ..schema.decode import KNOWN_KINDS, kept_member_paths
@@ -85,6 +86,12 @@ def _walk(node: Node, path: str, findings: list[Finding], seen_ids: set[str]) ->
 
     if node.kind.tag == "Drawing":
         _check_drawing(node, node.kind, f"{path}.kind", findings)
+
+    if node.kind.tag == "Embed":
+        _check_embed(node, node.kind, f"{path}.kind", findings)
+
+    if node.kind.tag == "Box":
+        _check_box_theme_scope(node, node.kind, f"{path}.kind", findings)
 
     _check_inert_control(node, node.kind, f"{path}.kind", findings)
 
@@ -1466,6 +1473,67 @@ def _check_main_landmarks(node: Node, path: str, findings: list[Finding]) -> Non
                 walk(slot.node, child_path, first_main_ref, next_hidden, next_active_main)
 
     walk(node, path, scope_first_main, 0, None)
+
+
+def _check_embed(node: Node, kind: Obj, path: str, findings: list[Finding]) -> None:
+    """FUARAN200–FUARAN202 (Phase 3179 / D80) — Embed source shape, inline permissions, and safe srcDoc."""
+    has_src = "src" in kind.fields and kind.fields["src"] is not None
+    raw_doc = kind.fields.get("srcDoc")
+    has_doc = raw_doc is not None
+    if has_src == has_doc:
+        findings.append(
+            Finding(
+                "FUARAN200",
+                path,
+                f"Embed '{node.id}' must specify either src or srcDoc, never both and never neither (D80).",
+            )
+        )
+    if has_doc:
+        perms = kind.fields.get("permissions")
+        if isinstance(perms, Arr) and len(perms.items) > 0:
+            findings.append(
+                Finding(
+                    "FUARAN201",
+                    f"{path}.permissions",
+                    f"Inline-document Embed '{node.id}' must leave permissions empty; srcDoc iframes always "
+                    'render with sandbox="" (D80).',
+                )
+            )
+        if isinstance(raw_doc, str):
+            reason = find_src_doc_unsafe_reason(raw_doc)
+            if reason is not None:
+                findings.append(
+                    Finding(
+                        "FUARAN202",
+                        f"{path}.srcDoc",
+                        f"Inline-document Embed '{node.id}' srcDoc is unsafe: {reason} (D80).",
+                    )
+                )
+
+
+def _check_box_theme_scope(node: Node, kind: Obj, path: str, findings: list[Finding]) -> None:
+    """FUARAN203 (Phase 3179 / D80) — Box.themeScope key grammar (`^--fuaran-[a-z0-9-]+$`) and safe values."""
+    scope = kind.fields.get("themeScope")
+    if not isinstance(scope, Obj):
+        return
+    for key in sorted(scope.fields):
+        val = scope.fields[key]
+        if not is_fuaran_custom_property_name(key):
+            findings.append(
+                Finding(
+                    "FUARAN203",
+                    f"{path}.themeScope.{key}",
+                    f"Box '{node.id}' themeScope key '{key}' must match '^--fuaran-[a-z0-9-]+$' (D80).",
+                )
+            )
+        elif not isinstance(val, str) or not is_safe_theme_scope_value(val):
+            findings.append(
+                Finding(
+                    "FUARAN203",
+                    f"{path}.themeScope.{key}",
+                    f"Box '{node.id}' themeScope entry '{key}' carries an empty or unsafe CSS value (D80).",
+                )
+            )
 
 
 def _check_filter_edges(node: Node, findings: list[Finding]) -> None:

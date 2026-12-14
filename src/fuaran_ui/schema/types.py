@@ -1432,8 +1432,11 @@ class Box:
     #: deliberately no break-AFTER twin anywhere: a break after this container is
     #: a break before the next one.
     break_before: bool = False
+    #: fuaran#3179 (D80) — container-scoped `--fuaran-*` CSS custom property overrides.
+    theme_scope: dict[str, str] | None = None
 
     def to_wire(self) -> Obj:
+        theme_wire = Obj(None, {k: v for k, v in self.theme_scope.items()}) if self.theme_scope is not None else None
         return _obj(
             "Box",
             {
@@ -1443,6 +1446,7 @@ class Box:
                 "keepTogether": True if self.keep_together else None,
                 "layout": self.layout.to_wire(),
                 "role": None if self.role == "Group" else self.role,
+                "themeScope": theme_wire,
             },
         )
 
@@ -2093,12 +2097,12 @@ class Embed:
     DISPLAYS it, this fetches a document and lets it EXECUTE.
     """
 
-    src: Binding
+    src: Binding | None = None
     #: The frame's accessible name, emitted as `title`. Mandatory, on
     #: `Media.label`'s argument one kind over: a frame is a focus container a
     #: reader tabs INTO, so it is never decorative, and an unnamed one is
     #: announced as "frame" and nothing more.
-    title: TextSource
+    title: TextSource = field(default_factory=lambda: LiteralText(""))
     #: The box the frame reserves. REUSES the image aspect vocabulary rather than
     #: a parallel enum with identical cases — a ratio is a ratio, and the wire
     #: carries bare strings, so the type name reaches no document.
@@ -2107,6 +2111,8 @@ class Embed:
     #: ordered data and this record carries it verbatim; emitting the tokens in a
     #: canonical order is the RENDERER's obligation, not the codec's.
     permissions: tuple[EmbedPermission, ...] = ()
+    #: fuaran#3179 (D80) — inline HTML document (`srcDoc`), mutually exclusive with `src`.
+    src_doc: str | None = None
 
     def to_wire(self) -> Obj:
         return _obj(
@@ -2115,6 +2121,7 @@ class Embed:
                 "aspectRatio": None if self.aspect_ratio == "Natural" else self.aspect_ratio,
                 "permissions": list(self.permissions) if self.permissions else None,
                 "src": self.src,
+                "srcDoc": self.src_doc,
                 "title": self.title,
             },
         )

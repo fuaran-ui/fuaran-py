@@ -18,7 +18,8 @@ from contextvars import ContextVar
 from typing import TypeVar, cast
 
 from ..canonical import encode_value, utf16_order_key
-from ..limits import MAX_EXPR_NODES, MAX_NODE_DEPTH, MAX_NODES, MAX_SKELETON_ROWS
+from ..emission_grammar import is_fuaran_custom_property_name, is_safe_theme_scope_value
+from ..limits import MAX_EXPR_NODES, MAX_NODE_DEPTH, MAX_NODES, MAX_SKELETON_ROWS, MAX_STRING_LENGTH
 from ..model import Arr, Node, Obj, Value, from_json, holds_null
 from ..result import (
     EMPTY_NODE_ID,
@@ -3342,6 +3343,69 @@ def _kind_schema(kind: str, overrides: dict[str, Override] | None = None) -> lis
     return entries
 
 
+def _decode_src_doc(value: object, path: str) -> Value:
+    """Decode `Embed.srcDoc` enforcing `MAX_STRING_LENGTH` code points (Phase 3179, D80)."""
+    text = _expect_string(value, path)
+    if len(text) > MAX_STRING_LENGTH:
+        _fail(
+            LIMIT_EXCEEDED,
+            path,
+            f"Embed.srcDoc exceeds MAX_STRING_LENGTH ({MAX_STRING_LENGTH} code points)",
+        )
+    return text
+
+
+def _decode_theme_scope_map(value: object, path: str) -> Value:
+    """Decode `Box.themeScope`: keys `^--fuaran-[a-z0-9-]+$`, non-empty safe CSS values (D80)."""
+    obj = _expect_object(value, path)
+    out: dict[str, Value] = {}
+    for key, raw in obj.items():
+        entry_path = f"{path}.{key}"
+        if not is_fuaran_custom_property_name(key):
+            _fail(
+                WRONG_TYPE,
+                entry_path,
+                f"themeScope property name '{key}' must match '^--fuaran-[a-z0-9-]+$'",
+                "CSS custom property name matching '^--fuaran-[a-z0-9-]+$'",
+            )
+        val = _expect_string(raw, entry_path)
+        if len(val) > MAX_STRING_LENGTH:
+            _fail(
+                LIMIT_EXCEEDED,
+                entry_path,
+                f"themeScope value for '{key}' exceeds MAX_STRING_LENGTH ({MAX_STRING_LENGTH} code points)",
+            )
+        if not is_safe_theme_scope_value(val):
+            _fail(
+                WRONG_TYPE,
+                entry_path,
+                f"themeScope value for '{key}' is empty or contains unsafe CSS syntax",
+                "non-empty safe CSS custom property value",
+            )
+        out[key] = val
+    return Obj(None, out)
+
+
+def _check_embed_source_shape(fields: dict[str, Value], path: str) -> None:
+    """Enforce `Embed` `src XOR srcDoc` (Phase 3179, D80)."""
+    has_src = "src" in fields and fields["src"] is not None
+    has_doc = "srcDoc" in fields and fields["srcDoc"] is not None
+    if has_src and has_doc:
+        _fail(
+            WRONG_TYPE,
+            f"{path}.srcDoc",
+            "Embed cannot carry both 'src' and 'srcDoc' (specify exactly one)",
+            "absent 'srcDoc' or absent 'src'",
+        )
+    if not has_src and not has_doc:
+        _fail(
+            MISSING_FIELD,
+            f"{path}.src",
+            "missing required field 'src' (Embed must specify exactly one of 'src' or 'srcDoc')",
+            "Binding<string> 'src' or string 'srcDoc'",
+        )
+
+
 #: Whole-spec checks a kind runs BEFORE its member decoders — relational refusals no single member
 #: can make (near-miss member names, cross-member constraints).
 KIND_PRECHECKS: dict[str, Callable[[dict, str], None]] = {}
@@ -3444,7 +3508,7 @@ KIND_SCHEMAS: dict[str, list[SchemaEntry]] = {
     # REQUIRED, on `MediaSpec.label`'s argument one kind over: a frame is a
     # focus container a reader tabs INTO, so it is never decorative, and an
     # unnamed one is announced as "frame" and nothing more.
-    "Embed": _kind_schema("Embed"),
+    "Embed": _kind_schema("Embed", {"srcDoc": _decode_src_doc}),
     # fuaran#1120 — the hierarchy, and the format's first SELF-REFERENTIAL
     # shape. This kind carries NO `expandable` and NO `selectable` boolean, and
     # none is coming: a behaviour the reader drives is declared as a named State
@@ -3662,7 +3726,14 @@ def _decode_box_layout(value: object, path: str) -> Obj:
 # Box (Phase 390) joins the schema table here, below its layout decoder: `layout` re-nests the four
 # `BoxLayout` cases, `heading` aliases `title` (§3.6, scoped to container kinds), and the fuaran#1473
 # paged-medium declarations (`keepTogether` / `breakBefore`) drop at their IDL default `false`.
-KIND_SCHEMAS["Box"] = _kind_schema("Box", {"layout": _decode_box_layout, "heading": (_decode_text_source, ("title",))})
+KIND_SCHEMAS["Box"] = _kind_schema(
+    "Box",
+    {
+        "layout": _decode_box_layout,
+        "heading": (_decode_text_source, ("title",)),
+        "themeScope": _decode_theme_scope_map,
+    },
+)
 _LEGACY_BOX_ROLES = frozenset({"Card", "Dashboard", "Separator"})
 _LEGACY_BOX_SCHEMA: list[SchemaEntry] = [
     entry if _unpack_schema(entry)[0] != "role" else ("role", False, lambda _v, _p: _DROP, ())
@@ -3775,6 +3846,8 @@ def _decode_schema_kind(tag: str, obj: dict, path: str, schema: list[SchemaEntry
     elif tag == "Drawing":
         # Phase 3077 — cross-slot stateKey uniqueness across manipulation and handles.
         _check_drawing_cross_slot_keys(fields, path)
+    elif tag == "Embed":
+        _check_embed_source_shape(fields, path)
     legacy_validators = _LEGACY_STYLE_VALIDATORS.get(tag)
     if legacy_validators is not None:
         for lkey, ldec in legacy_validators.items():

@@ -79,8 +79,10 @@ from .grid import (
 from .html import element, escape_text, text_element, void_element
 from .sanitize import (
     sanitize_css_value_for_slot,
+    sanitize_embed_src_doc,
     sanitize_link_anchor,
     sanitize_paint_value,
+    sanitize_theme_scope,
 )
 from .seeds import with_state_seeds
 from .theme import (
@@ -661,6 +663,9 @@ class Renderer:
             if isinstance(gap, int):
                 inline_style = f"gap:{gap}px"
 
+        theme_decls, theme_refusals = sanitize_theme_scope(fields.get("themeScope"))
+        theme_style = ";".join(f"{k}:{v}" for k, v in theme_decls)
+
         heading = fields.get("heading")
         if heading is not None:
             header = text_element("header", [("class", "fuaran-card-heading")], self._text(heading))
@@ -669,12 +674,22 @@ class Renderer:
                 body_attrs.append(("style", inline_style))
             body_attrs.extend(extra_attrs)
             body = element("div", body_attrs, self._children_html(fields))
-            return element(role_tag, [("class", role_class + brk)], header + body)
+            outer_headed_attrs: list[tuple[str, str]] = [("class", role_class + brk)]
+            if theme_style:
+                outer_headed_attrs.append(("style", theme_style))
+            outer_headed_attrs.extend(theme_refusals)
+            return element(role_tag, outer_headed_attrs, header + body)
 
-        outer_attrs: list[tuple[str, str]] = [("class", f"{role_class} {layout_class}{brk}")]
+        combined_style_parts: list[str] = []
+        if theme_style:
+            combined_style_parts.append(theme_style)
         if inline_style is not None:
-            outer_attrs.append(("style", inline_style))
+            combined_style_parts.append(inline_style)
+        outer_attrs: list[tuple[str, str]] = [("class", f"{role_class} {layout_class}{brk}")]
+        if combined_style_parts:
+            outer_attrs.append(("style", ";".join(combined_style_parts)))
         outer_attrs.extend(extra_attrs)
+        outer_attrs.extend(theme_refusals)
         return element(role_tag, outer_attrs, self._children_html(fields))
 
     def _split_panel(self, node: Node, fields: dict[str, Value]) -> str:
@@ -1355,17 +1370,33 @@ class Renderer:
           that page. The refusal is still RECORDED, and the frame is still
           emitted, named and sandboxed.
         """
+        aspect = fields.get("aspectRatio")
+        aspect_class = Renderer._EMBED_ASPECT_CLASS.get(aspect, "") if isinstance(aspect, str) else ""
+        src_doc = fields.get("srcDoc")
+        if isinstance(src_doc, str):
+            attrs: list[tuple[str, str]] = [
+                ("class", "fuaran-embed" + aspect_class),
+                ("title", self._text(fields.get("title"))),
+                ("sandbox", ""),
+                ("loading", "lazy"),
+                ("referrerpolicy", "strict-origin-when-cross-origin"),
+                ("srcdoc", sanitize_embed_src_doc(src_doc)),
+            ]
+            attrs.extend(semantic_attrs)
+            return element("iframe", attrs)
         resolved = resolve_binding(fields.get("src"), self.sources)
-        safe, refusal = sanitize_embed_src_for_egress(self.egress_policy, resolved if isinstance(resolved, str) else "")
+        safe, refusal = (
+            (None, [])
+            if fields.get("src") is None
+            else sanitize_embed_src_for_egress(self.egress_policy, resolved if isinstance(resolved, str) else "")
+        )
         declared: list[str] = []
         permissions = fields.get("permissions")
         granted = {str(pterm) for pterm in permissions.items} if isinstance(permissions, Arr) else set()
         for wire, token in Renderer._SANDBOX_TOKENS:
             if wire in granted:
                 declared.append(token)
-        aspect = fields.get("aspectRatio")
-        aspect_class = Renderer._EMBED_ASPECT_CLASS.get(aspect, "") if isinstance(aspect, str) else ""
-        attrs: list[tuple[str, str]] = [
+        attrs = [
             ("class", "fuaran-embed" + aspect_class),
             ("title", self._text(fields.get("title"))),
             ("sandbox", " ".join(declared)),

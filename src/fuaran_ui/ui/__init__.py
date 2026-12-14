@@ -663,6 +663,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         heading: t.TextInput | None = None,
         keep_together: bool = False,
         break_before: bool = False,
+        theme_scope: dict[str, str] | None = None,
     ) -> UiNode:
         return _node(
             id,
@@ -673,9 +674,18 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
                 heading=_text(heading) if heading is not None else None,
                 keep_together=keep_together,
                 break_before=break_before,
+                theme_scope=dict(theme_scope) if theme_scope is not None else None,
             ),
             accessibility.none,
         )
+
+    @staticmethod
+    def with_theme_scope(overrides: dict[str, str] | Sequence[tuple[str, str]], target: UiNode) -> UiNode:
+        """Attach container-scoped `--fuaran-*` CSS overrides onto a `Box` container (D80)."""
+        if not isinstance(target.kind, t.Box):
+            return target
+        entries = dict(overrides)
+        return target.replace(kind=_replace(target.kind, theme_scope=entries if entries else None))
 
     @staticmethod
     def stack(
@@ -1016,27 +1026,43 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
     def embed(
         id: str,  # noqa: A002
         *,
-        src: t.StringInput,
+        src: t.StringInput | None = None,
         title: t.TextInput,
         aspect_ratio: t.ImageAspect = "Natural",
         permissions: Sequence[t.EmbedPermission] = (),
+        src_doc: str | None = None,
     ) -> UiNode:
-        """A third-party document in a maximally-sandboxed browsing context
-        (fuaran#1111).
-
-        `permissions` defaults to the EMPTY list, which is TOTAL DENIAL: the
-        shortest call is the fully-sandboxed one and every relaxation is
-        something a caller names. `title` is required — a frame is a focus
-        container a reader tabs INTO, so it is never decorative.
-
-        The source must be `https`: the embed egress class refuses every other
-        scheme and every relative reference at RENDER time, because a same-origin
-        frame is exactly where `AllowSameOrigin` plus `AllowScripts` lets the
-        framed document remove its own sandbox.
-        """
+        """A third-party or inline-HTML document in a maximally-sandboxed browsing context."""
         return _node(
             id,
-            t.Embed(_str_binding(src), _text(title), aspect_ratio, tuple(permissions)),
+            t.Embed(
+                src=_str_binding(src) if src is not None else None,
+                title=_text(title),
+                aspect_ratio=aspect_ratio,
+                permissions=tuple(permissions),
+                src_doc=src_doc,
+            ),
+            accessibility.none,
+        )
+
+    @staticmethod
+    def embed_html(
+        id: str,  # noqa: A002
+        *,
+        src_doc: str,
+        title: t.TextInput,
+        aspect_ratio: t.ImageAspect = "Natural",
+    ) -> UiNode:
+        """Sandboxed inline-HTML `Embed` (`sandbox=\"\"` + `srcdoc`, no `src`, D80)."""
+        return _node(
+            id,
+            t.Embed(
+                src=None,
+                title=_text(title),
+                aspect_ratio=aspect_ratio,
+                permissions=(),
+                src_doc=src_doc,
+            ),
             accessibility.none,
         )
 

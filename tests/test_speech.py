@@ -219,6 +219,10 @@ AWAITING_REFERENCE: dict[str, str] = {
     "divider-1": "Divider leaf kind, which the pinned reference predates (Phase 3159)",
     "divider-labelled-1": "Divider leaf kind, which the pinned reference predates (Phase 3159)",
     "box-landmarks-1": "Orthogonal BoxRole landmark roles, which the pinned reference predates (Phase 3159)",
+    "embed-inline-1": "Embed.srcDoc inline-document embed, which the pinned reference predates (Phase 3179)",
+    "embed-inline-aspect-1": "Embed.srcDoc inline-document embed, which the pinned reference predates (Phase 3179)",
+    "box-theme-scope-1": "Box.themeScope scoped tokens, which the pinned reference predates (Phase 3179)",
+    "box-headed-theme-scope-1": "Box.themeScope scoped tokens, which the pinned reference predates (Phase 3179)",
 }
 
 # Pre-D78 reference builds (0.98.0) gated Box.heading speech on role == 'Card' and

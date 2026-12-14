@@ -1320,6 +1320,21 @@
           "type": {
             "$type": "bool"
           }
+        },
+        {
+          "annotations": {
+            "doc": "Optional container-scoped `--fuaran-*` CSS custom-property overrides emitted on this container element without leaking to siblings or ancestors. Omitted when `None`."
+          },
+          "name": "themeScope",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "map",
+            "values": {
+              "$type": "str"
+            }
+          }
         }
       ],
       "tag": "Box"
@@ -2557,11 +2572,11 @@
         },
         {
           "annotations": {
-            "doc": "The URL of the document to frame; only `https` is admitted, with no relative references."
+            "doc": "The URL of the document to frame; only `https` is admitted, with no relative references. Mutually exclusive with `srcDoc`."
           },
           "name": "src",
           "optionality": {
-            "$type": "required"
+            "$type": "optional"
           },
           "type": {
             "$type": "union",
@@ -2571,6 +2586,18 @@
               }
             ],
             "name": "Binding"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Static inline HTML document rendered via `srcdoc` with `sandbox=\"\"` (no `allow-scripts` or `allow-same-origin`). Mutually exclusive with `src`."
+          },
+          "name": "srcDoc",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
           }
         },
         {

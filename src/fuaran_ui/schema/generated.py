@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "16288ea403574787bcd005a35aa0072b3f7a18424b31cb27f95111d483a54199"
+IDL_SHA256 = "9f5d67695ae073aaafd4907f905d9ebaeca29a11d056058602e21c4ab982efec"
 IDL_VERSION = 1
 
 
@@ -59,8 +59,9 @@ T_list_node = T("list", of=T_node)
 T_union_BoxLayout = T("union", "BoxLayout")
 T_enum_BoxRole = T("enum", "BoxRole")
 T_bool = T("bool")
-T_union_Action = T("union", "Action")
 T_str = T("str")
+T_map_str = T("map", of=T_str)
+T_union_Action = T("union", "Action")
 T_fn = T("fn", wire="<closure>")
 T_union_Binding_bool = T("union", "Binding", args=(T_bool,))
 T_record_Affordance = T("record", "Affordance")
@@ -524,6 +525,7 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("role", "omitDefault", T_enum_BoxRole, default="Group"),
         F("keepTogether", "omitDefault", T_bool, default=False),
         F("breakBefore", "omitDefault", T_bool, default=False),
+        F("themeScope", "optional", T_map_str),
     ),
     "Button": (
         F("label", "required", T_union_TextSource),
@@ -622,7 +624,8 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
     "Embed": (
         F("aspectRatio", "omitDefault", T_enum_ImageAspect, default="Natural"),
         F("permissions", "omitDefault", T_list_enum_EmbedPermission, default=[]),
-        F("src", "required", T_union_Binding_str),
+        F("src", "optional", T_union_Binding_str),
+        F("srcDoc", "optional", T_str),
         F("title", "required", T_union_TextSource),
     ),
     "ErrorBoundary": (

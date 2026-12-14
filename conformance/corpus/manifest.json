@@ -2082,6 +2082,15 @@
       "description": "Layout/Box (Phase 1473 breakBefore, the only new member)"
     },
     {
+      "id": "box-headed-theme-scope-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/box-headed-theme-scope-1.json",
+      "expectedFile": "nodes/box-headed-theme-scope-1.json",
+      "description": "Layout/Box (Phase 3179 headed Box with themeScope)"
+    },
+    {
       "id": "box-keep-together-1",
       "kind": "node-round-trip",
       "since": "0.70.0",
@@ -2098,6 +2107,15 @@
       "inputFile": "nodes/box-landmarks-1.json",
       "expectedFile": "nodes/box-landmarks-1.json",
       "description": "Layout/Box landmarks (Phase 3159 — all 7 semantic BoxRole cases)"
+    },
+    {
+      "id": "box-theme-scope-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/box-theme-scope-1.json",
+      "expectedFile": "nodes/box-theme-scope-1.json",
+      "description": "Layout/Box (Phase 3179 container-scoped themeScope)"
     },
     {
       "id": "btn-1",
@@ -2521,6 +2539,24 @@
       "inputFile": "nodes/embed-aspect-1.json",
       "expectedFile": "nodes/embed-aspect-1.json",
       "description": "Display/Embed (Phase 1111 — a declared aspect ratio, sharing Image's enum)"
+    },
+    {
+      "id": "embed-inline-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/embed-inline-1.json",
+      "expectedFile": "nodes/embed-inline-1.json",
+      "description": "Display/Embed (Phase 3179 — inline srcDoc without external src)"
+    },
+    {
+      "id": "embed-inline-aspect-1",
+      "kind": "node-round-trip",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "nodes/embed-inline-aspect-1.json",
+      "expectedFile": "nodes/embed-inline-aspect-1.json",
+      "description": "Display/Embed (Phase 3179 — inline srcDoc with SixteenNine aspect ratio)"
     },
     {
       "id": "embed-permissions-1",
@@ -6094,6 +6130,106 @@
       "expectedErrorCode": "UNKNOWN_DU_CASE",
       "expectedPath": "$.kind.variant",
       "description": "Phase 3160 — invalid legacy Heading.variant value 'Hero' is refused with UNKNOWN_DU_CASE at $.kind.variant"
+    },
+    {
+      "id": "reject-3179-box-themescope-empty-value",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3179-box-themescope-empty-value.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.themeScope.--fuaran-color-primary",
+      "description": "Phase 3179 — Box themeScope whitespace-only value is refused with WRONG_TYPE at $.kind.themeScope.--fuaran-color-primary"
+    },
+    {
+      "id": "reject-3179-box-themescope-invalid-key",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3179-box-themescope-invalid-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.themeScope.color",
+      "description": "Phase 3179 — Box themeScope key outside '--fuaran-[a-z0-9-]+' is refused with WRONG_TYPE at the offending entry"
+    },
+    {
+      "id": "reject-3179-box-themescope-nonobject",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3179-box-themescope-nonobject.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.themeScope",
+      "description": "Phase 3179 — Box with non-object 'themeScope' is refused with WRONG_TYPE at $.kind.themeScope"
+    },
+    {
+      "id": "reject-3179-box-themescope-unsafe-angle",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3179-box-themescope-unsafe-angle.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.themeScope.--fuaran-color-primary",
+      "description": "Phase 3179 — Box themeScope CSS value with '</style>' angle brackets is refused with WRONG_TYPE at $.kind.themeScope.--fuaran-color-primary"
+    },
+    {
+      "id": "reject-3179-box-themescope-unsafe-semicolon",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3179-box-themescope-unsafe-semicolon.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.themeScope.--fuaran-color-primary",
+      "description": "Phase 3179 — Box themeScope CSS value with ';' is refused with WRONG_TYPE at $.kind.themeScope.--fuaran-color-primary"
+    },
+    {
+      "id": "reject-3179-box-themescope-unsafe-url",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3179-box-themescope-unsafe-url.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.themeScope.--fuaran-color-primary",
+      "description": "Phase 3179 — Box themeScope CSS value with 'url(' is refused with WRONG_TYPE at $.kind.themeScope.--fuaran-color-primary"
+    },
+    {
+      "id": "reject-3179-box-themescope-uppercase-key",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3179-box-themescope-uppercase-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.themeScope.--fuaran-Primary",
+      "description": "Phase 3179 — Box themeScope key containing uppercase letters is refused with WRONG_TYPE at $.kind.themeScope.--fuaran-Primary"
+    },
+    {
+      "id": "reject-3179-embed-both-src-and-srcdoc",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3179-embed-both-src-and-srcdoc.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.srcDoc",
+      "description": "Phase 3179 — Embed carrying both 'src' and 'srcDoc' is refused with WRONG_TYPE at $.kind.srcDoc"
+    },
+    {
+      "id": "reject-3179-embed-missing-source",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3179-embed-missing-source.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.src",
+      "description": "Phase 3179 — Embed carrying neither 'src' nor 'srcDoc' is refused with MISSING_FIELD at $.kind.src"
+    },
+    {
+      "id": "reject-3179-embed-srcdoc-nonstring",
+      "kind": "reject",
+      "since": "0.116.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-3179-embed-srcdoc-nonstring.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.srcDoc",
+      "description": "Phase 3179 — Embed with non-string 'srcDoc' (42) is refused with WRONG_TYPE at $.kind.srcDoc"
     },
     {
       "id": "reject-a11y-hidden-nonbool",

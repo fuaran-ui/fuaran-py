@@ -146,6 +146,7 @@ AUTHORING_DEFAULTS: Mapping[str, Mapping[str, str]] = {
         "open": "a closed Static(False) binding",
     },
     "kind:Drawing": {"shapes": _EMPTY, "style": _IDENTITY_STYLE},
+    "kind:Embed": {"title": _REFUSED_IF_ABSENT},
     "kind:FileUpload": {"accept": _EMPTY},
     "kind:Filters": {"items": _EMPTY},
     "kind:Form": {"fields": _EMPTY, "onSubmit": "the no-op Chain() action", "submitLabel": "a literal 'Submit'"},

@@ -8284,14 +8284,33 @@
         "src": {
           "$ref": "#/$defs/Binding_str"
         },
+        "srcDoc": {
+          "type": "string"
+        },
         "title": {
           "$ref": "#/$defs/TextSource"
         }
       },
       "required": [
-        "src",
         "title"
-      ]
+      ],
+      "if": {
+        "required": [
+          "src"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "srcDoc"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "srcDoc"
+        ]
+      }
     },
     "TreeItem": {
       "type": "object",
@@ -11174,6 +11193,15 @@
         },
         "breakBefore": {
           "type": "boolean"
+        },
+        "themeScope": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^--fuaran-[a-z0-9-]+$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       },
       "required": [

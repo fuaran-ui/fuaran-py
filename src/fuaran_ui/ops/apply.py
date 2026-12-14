@@ -602,6 +602,8 @@ def _write_reached(row: _g.F, value: Value, node: Node) -> _Outcome:
         fields.pop(row.name, None)
     else:
         fields[row.name] = value
+        if node.kind.tag == "Embed" and row.name == "srcDoc":
+            fields.pop("src", None)
     whole = decode_node(encode_node(Node(node.id, Obj(node.kind.tag, fields), node.extras)))
     if isinstance(whole, Err):
         tag = "overLimit" if whole.error.code == DECODE_LIMIT_EXCEEDED else "typeMismatch"
@@ -877,6 +879,8 @@ def _read_binding(binding: Value, kind: Obj, camel: str) -> _Coerced:
 
 def _replace_binding(camel: str, binding: Value, kind: Obj) -> Obj:
     fields = dict(kind.fields)
+    if kind.tag == "Embed" and camel == "src":
+        fields.pop("srcDoc", None)
     if kind.tag == "Switch":
         # `stateKey` is the compact spelling of the same selector: the op
         # replaces it, so the switch holds exactly one of the two (3.2).

@@ -3387,17 +3387,72 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     data_label_line = _text_line_height(_DATA_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR)
     data_label_shapes: list[Value] = []
 
+    # ── The rooms a label is measured against (Phase 3194, D82) ──
+    #
+    #   1. THE TOP BAND. Above a positive cap and above an end label the room runs
+    #      to the CEILING: the lowest bottom edge of what the frame draws above
+    #      the plot (title, subtitle, a top legend row, the display-unit slot; a
+    #      text's bottom edge is its baseline), capped at the plot's top edge,
+    #      plus the padding. The room below a negative cap is unchanged.
+    #   2. THE END LABEL'S SIDE, one decision per chart (``push_endpoint_labels``).
+    #   3. ONE WIDTH DECISION for a grouped bar's caps (the dispatch below).
+    #
+    # And a data label never overlaps an annotation label: one whose box, grown
+    # by the padding, meets an admitted annotation label's box is suppressed.
+    top_band_edges: list[float] = []
+    if spec.title is not None:
+        top_band_edges.append(22.0)
+    if spec.subtitle is not None:
+        top_band_edges.append(_SUBTITLE_BASELINE_Y)
+    if legend_pos == "Top":
+        top_band_edges.append(
+            max(
+                _LEGEND_SWATCH_Y + subtitle_band + _LEGEND_SWATCH_SIZE,
+                _LEGEND_LABEL_BASELINE_Y + subtitle_band,
+            )
+        )
+    if y_unit_label != "" and spec.subtitle is None:
+        top_band_edges.append(plot_y0 - 12.0)
+    top_band_bottom = 0.0
+    for edge in top_band_edges:
+        top_band_bottom = max(top_band_bottom, edge)
+    ceiling = _r2(min(top_band_bottom, plot_y0) + _DATA_LABEL_PADDING)
+
+    # ``(x0, y0, x1, y1)`` of every admitted annotation label, filled by the
+    # annotation pass below, which runs before the data labels are placed.
+    annotation_label_boxes: list[tuple[float, float, float, float]] = []
+
+    def meets_annotation(anchor: str, x: float, baseline: float, text: str) -> bool:
+        """Whether a label's box, grown by the padding, meets an annotation label's."""
+        w = _text_width(_DATA_LABEL_FONT_SIZE, text)
+        if anchor == "Middle":
+            x0 = x - w / 2.0
+        elif anchor == "End":
+            x0 = x - w
+        else:
+            x0 = x
+        pad = _DATA_LABEL_PADDING
+        bx0 = x0 - pad
+        bx1 = x0 + w + pad
+        by0 = baseline - data_label_line - pad
+        by1 = baseline + pad
+        return any(bx0 < ax1 and ax0 < bx1 and by0 < ay1 and ay0 < by1 for ax0, ay0, ax1, ay1 in annotation_label_boxes)
+
     def push_data_label(anchor: str, x: float, baseline: float, max_width: float, max_height: float, text: str) -> bool:
         """The single fit gate: ``text_fits_box`` against the room the placement
-        actually has. No fit, no label."""
+        actually has, and no annotation label met. No fit, no label."""
+        lx = _r2(x)
+        lb = _r2(baseline)
         if not text_fits_box(_DATA_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR, max_width, max_height, text):
+            return False
+        if meets_annotation(anchor, lx, lb, text):
             return False
         # Label-role ink at the chrome opacity — NEVER the series colour: a
         # value is a reading of the mark, not a second copy of its identity.
         data_label_shapes.append(
             _label(
-                _r2(x),
-                _r2(baseline),
+                lx,
+                lb,
                 _literal(text),
                 _text_style(_LABEL_OPACITY, anchor, _DATA_LABEL_FONT_SIZE, "Normal"),
             )
@@ -3425,7 +3480,7 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
                 cx,
                 cap_y - _DATA_LABEL_OFFSET_Y,
                 max_width,
-                cap_y - plot_y0 - _DATA_LABEL_OFFSET_Y - _DATA_LABEL_PADDING,
+                cap_y - _DATA_LABEL_OFFSET_Y - ceiling,
                 y_tick_text(v),
             )
 
@@ -3437,52 +3492,50 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         decides who yields, which makes the outcome deterministic."""
         if n == 0:
             return
-        label_x = x_centre(n - 1) + _DATA_LABEL_END_OFFSET_X
-        # The budget runs to the PLOT's right edge, not the canvas's: beyond it
-        # lies the legend column, and running into it is the collision the gate
-        # refuses.
-        max_width = max(0.0, plot_x1 - label_x - _DATA_LABEL_PADDING)
-        admitted: list[float] = []
-        for j in range(m):
-            v = value_at(j)
-            # Phase 2809 — a series whose LAST value is missing or withheld has no
-            # endpoint to label: a number there would belong to no mark.
-            if v is None:
-                continue
-            baseline = y_scale(v) - _DATA_LABEL_END_NUDGE_Y
-            if not all(abs(b - baseline) >= data_label_line + _DATA_LABEL_PADDING for b in admitted):
-                continue
-            if push_data_label(
-                "Start",
-                label_x,
-                baseline,
-                max_width,
-                baseline - plot_y0 - _DATA_LABEL_PADDING,
-                y_tick_text(v),
-            ):
-                admitted.append(baseline)
+        px = x_centre(n - 1)
+        # Phase 2809 — a series whose LAST value is missing or withheld has no
+        # endpoint to label: a number there would belong to no mark.
+        values = [v for v in (value_at(j) for j in range(m)) if v is not None]
 
-    if data_labels_on:
-        if spec.kind in ("Bar", "Column") and stacked:
-            # The TOTAL at the stack cap, once per category.
-            # A category with no drawn segment (Phase 2809) has no cap.
-            for i in range(n):
-                if any(series[j][i] is not None for j in range(m)):
-                    push_cap_label(stacked_bar_x(i) + stacked_bar_w / 2.0, band_w, cums_for(i)[m])
-        elif spec.kind in ("Bar", "Column"):
-            for j in range(m):
-                for i in range(n):
-                    cap_v = series[j][i]
-                    if cap_v is not None:
-                        push_cap_label(grouped_bar_x(i, j) + grouped_bar_w / 2.0, grouped_sub_w, cap_v)
-        elif spec.kind == "Area" and stacked:
-            # The band's own UPPER boundary is the edge that was drawn, so it is
-            # the cumulative value there — not the series' own datum, which is
-            # nowhere on the picture.
-            last_cums = cums_for(n - 1) if n > 0 else ()
-            push_endpoint_labels(lambda j: last_cums[j + 1] if series[j][n - 1] is not None else None)
-        elif spec.kind in ("Line", "Area"):
-            push_endpoint_labels(lambda j: series[j][n - 1])
+        def admit_in_order(admit: Callable[[float, str], bool]) -> None:
+            admitted: list[float] = []
+            for v in values:
+                baseline = y_scale(v) - _DATA_LABEL_END_NUDGE_Y
+                if not all(abs(b - baseline) >= data_label_line + _DATA_LABEL_PADDING for b in admitted):
+                    continue
+                if admit(baseline, y_tick_text(v)):
+                    admitted.append(baseline)
+
+        # Rule 2 — THE SIDE, one decision per chart, on the widest label the
+        # vertical gates (separation, the height to the ceiling) admit: right of
+        # the last point where it fits, as before, else every label LEFT of it,
+        # end-anchored, the mirror of the right-hand placement. On a date axis the
+        # last point IS the plot's right edge, so nothing fits to its right.
+        widths: list[float] = []
+
+        def measure(baseline: float, text: str) -> bool:
+            if data_label_line <= baseline - ceiling:
+                widths.append(_text_width(_DATA_LABEL_FONT_SIZE, text))
+                return True
+            return False
+
+        admit_in_order(measure)
+        widest = 0.0
+        for w in widths:
+            widest = max(widest, w)
+        # The budget on the right runs to the PLOT's right edge, not the canvas's:
+        # beyond it lies the legend column, and running into it is the collision
+        # the gate refuses. On the left it runs to the plot's left edge.
+        right_x = px + _DATA_LABEL_END_OFFSET_X
+        right_room = max(0.0, plot_x1 - right_x - _DATA_LABEL_PADDING)
+        if widest <= right_room:
+            anchor, label_x, max_width = "Start", right_x, right_room
+        else:
+            label_x = px - _DATA_LABEL_END_OFFSET_X
+            anchor, max_width = "End", max(0.0, label_x - plot_x0 - _DATA_LABEL_PADDING)
+        admit_in_order(
+            lambda baseline, text: push_data_label(anchor, label_x, baseline, max_width, baseline - ceiling, text)
+        )
 
     # ── Annotations (Phase 1490 — §4l) — the marks, then the labels ──────────
     #
@@ -3525,7 +3578,18 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             if literal is None
             else text_fits_box(_ANNOTATION_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR, max_width, max_height, literal)
         )
-        return [_label(_r2(x), _r2(baseline), t, annotation_label_style)] if fits else []
+        if not fits:
+            return []
+        lx = _r2(x)
+        lb = _r2(baseline)
+        # Phase 3194 — the box it occupies, for the data labels to yield to: its
+        # measured width, or for a non-literal arm (text unknown here) the whole
+        # budget it was admitted against; one line above its baseline.
+        w = max_width if literal is None else _text_width(_ANNOTATION_LABEL_FONT_SIZE, literal)
+        annotation_label_boxes.append(
+            (lx, lb - _text_line_height(_ANNOTATION_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR), lx + w, lb)
+        )
+        return [_label(lx, lb, t, annotation_label_style)]
 
     # Phase 642 identity: ``annotation|<case>|<n>``, with ``<n>`` the
     # document-order index within this case. NOT the value itself — a float has no
@@ -3725,6 +3789,40 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             max(0.0, plot_y1 - plot_y0 - _ANNOTATION_LABEL_PADDING),
             lbl,
         )
+
+    # Phase 3194 — the data labels are placed after the annotation labels are
+    # known, so they can yield to them; they are still DRAWN in their own slot.
+    if data_labels_on:
+        if spec.kind in ("Bar", "Column") and stacked:
+            # The TOTAL at the stack cap, once per category.
+            # A category with no drawn segment (Phase 2809) has no cap.
+            for i in range(n):
+                if any(series[j][i] is not None for j in range(m)):
+                    push_cap_label(stacked_bar_x(i) + stacked_bar_w / 2.0, band_w, cums_for(i)[m])
+        elif spec.kind in ("Bar", "Column"):
+            # Rule 3 — ONE WIDTH DECISION for the grouped caps, on the widest label
+            # of the chart against the slot pitch: every cap label passes the width
+            # test, or none is drawn. The height test stays per label.
+            widest_cap = 0.0
+            for j in range(m):
+                for i in range(n):
+                    cap_v = series[j][i]
+                    if cap_v is not None:
+                        widest_cap = max(widest_cap, _text_width(_DATA_LABEL_FONT_SIZE, y_tick_text(cap_v)))
+            if widest_cap <= max(0.0, grouped_sub_w - 2.0 * _DATA_LABEL_PADDING):
+                for j in range(m):
+                    for i in range(n):
+                        cap_v = series[j][i]
+                        if cap_v is not None:
+                            push_cap_label(grouped_bar_x(i, j) + grouped_bar_w / 2.0, grouped_sub_w, cap_v)
+        elif spec.kind == "Area" and stacked:
+            # The band's own UPPER boundary is the edge that was drawn, so it is
+            # the cumulative value there — not the series' own datum, which is
+            # nowhere on the picture.
+            last_cums = cums_for(n - 1) if n > 0 else ()
+            push_endpoint_labels(lambda j: last_cums[j + 1] if series[j][n - 1] is not None else None)
+        elif spec.kind in ("Line", "Area"):
+            push_endpoint_labels(lambda j: series[j][n - 1])
 
     # ── Legend (Phase 880) — one entry list, four placements ──
     #

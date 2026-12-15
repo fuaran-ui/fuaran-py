@@ -1,0 +1,18 @@
+{
+  "kind": "gateReads",
+  "landingAnnouncements": false,
+  "_": "Public Python host (fuaran-py). Landing announcements stay on the private workspace channel. run.ps1 checks ruff, mypy, and pytest over src/, tests/, conformance/, examples/, samples/, placeholder/, pyproject.toml, and validator-coverage.json; non-code markdown docs are gate-inert.",
+  "reads": [
+    "pyproject.toml",
+    "*.py",
+    "**/*.py",
+    "*.pyi",
+    "**/*.pyi",
+    "conformance/**",
+    "examples/**",
+    "samples/**",
+    "placeholder/**",
+    "validator-coverage.json"
+  ],
+  "notRead": []
+}

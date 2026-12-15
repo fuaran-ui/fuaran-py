@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Stage-0 entry point for the fuaran-py sibling — the happy-path verify gate.
 .DESCRIPTION
@@ -105,6 +105,14 @@ if ($ReleaseCheck) {
 $venvDir = Join-Path $PSScriptRoot '.venv'
 $venvPython = Join-Path $venvDir 'Scripts\python.exe'
 
+function Fail-GateLeg([string] $Leg, [string] $Step, [int] $Code, [string] $Message) {
+    $exitCode = if ($Code -ne 0) { $Code } else { 1 }
+    Write-Host "GATE-LEG $Leg passed=0 failed=1"
+    Write-Host "== verify FAILED at: $Step (exit $exitCode)" -ForegroundColor Red
+    Write-Error $Message
+    exit $exitCode
+}
+
 if (-not $SkipInstall) {
     # EVERY native command here is checked, including the ones that only PROVISION.
     #
@@ -118,40 +126,52 @@ if (-not $SkipInstall) {
     # it.
     if (-not (Test-Path $venvPython)) {
         Write-Host "==> Creating .venv ..." -ForegroundColor Cyan
+        $global:LASTEXITCODE = 0
         & $python -m venv $venvDir
-        if ($LASTEXITCODE -ne 0) { throw "creating the .venv failed (exit $LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { Fail-GateLeg 'venv-install' 'python -m venv' $LASTEXITCODE "creating the .venv failed (exit $LASTEXITCODE)" }
     }
     Write-Host "==> Installing fuaran-py + dev tooling ..." -ForegroundColor Cyan
+    $global:LASTEXITCODE = 0
     & $venvPython -m pip install --upgrade pip --quiet
-    if ($LASTEXITCODE -ne 0) { throw "upgrading pip failed (exit $LASTEXITCODE)" }
+    if ($LASTEXITCODE -ne 0) { Fail-GateLeg 'venv-install' 'pip upgrade' $LASTEXITCODE "upgrading pip failed (exit $LASTEXITCODE)" }
+    $global:LASTEXITCODE = 0
     & $venvPython -m pip install -e ".[dev]" --quiet
-    if ($LASTEXITCODE -ne 0) { throw "installing the package + dev tooling failed (exit $LASTEXITCODE)" }
+    if ($LASTEXITCODE -ne 0) { Fail-GateLeg 'venv-install' 'pip install -e .[dev]' $LASTEXITCODE "installing the package + dev tooling failed (exit $LASTEXITCODE)" }
+    Write-Host "GATE-LEG venv-install passed=1 failed=0"
 }
 
 if (-not (Test-Path $venvPython)) { $venvPython = $python }
 
 if (-not $SkipLint) {
     Write-Host "==> ruff check" -ForegroundColor Cyan
+    $global:LASTEXITCODE = 0
     & $venvPython -m ruff check .
-    if ($LASTEXITCODE -ne 0) { throw "ruff check failed" }
+    if ($LASTEXITCODE -ne 0) { Fail-GateLeg 'ruff-check' 'ruff check' $LASTEXITCODE "ruff check failed" }
+    Write-Host "GATE-LEG ruff-check passed=1 failed=0"
 }
 
 if (-not $SkipFormat) {
     Write-Host "==> ruff format --check" -ForegroundColor Cyan
+    $global:LASTEXITCODE = 0
     & $venvPython -m ruff format --check .
-    if ($LASTEXITCODE -ne 0) { throw "ruff format check failed (run: ruff format .)" }
+    if ($LASTEXITCODE -ne 0) { Fail-GateLeg 'ruff-format' 'ruff format --check' $LASTEXITCODE "ruff format check failed (run: ruff format .)" }
+    Write-Host "GATE-LEG ruff-format passed=1 failed=0"
 }
 
 if (-not $SkipTypecheck) {
     Write-Host "==> mypy" -ForegroundColor Cyan
+    $global:LASTEXITCODE = 0
     & $venvPython -m mypy
-    if ($LASTEXITCODE -ne 0) { throw "mypy failed" }
+    if ($LASTEXITCODE -ne 0) { Fail-GateLeg 'mypy' 'mypy' $LASTEXITCODE "mypy failed" }
+    Write-Host "GATE-LEG mypy passed=1 failed=0"
 }
 
 if (-not $SkipTests) {
     Write-Host "==> pytest" -ForegroundColor Cyan
+    $global:LASTEXITCODE = 0
     & $venvPython -m pytest
-    if ($LASTEXITCODE -ne 0) { throw "pytest failed" }
+    if ($LASTEXITCODE -ne 0) { Fail-GateLeg 'pytest' 'pytest' $LASTEXITCODE "pytest failed" }
 }
 
 Write-Host "`nfuaran-py: all gates green." -ForegroundColor Green
+exit 0

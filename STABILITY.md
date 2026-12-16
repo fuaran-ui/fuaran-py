@@ -13,6 +13,26 @@ The package is pre-1.0, so a minor version may break; this record is how a consu
 ones did. The wire format itself is governed by the shared specification and its conformance
 corpus, not by this file.
 
+## 0.14.0
+
+### breaking in appearance — the reference stylesheet's new look: a style is painted once, and no automatic frame (Phase 3205)
+
+- `fuaran_ui.renderer` (the bundled `fuaran-reference.css`, a byte-copy of the canonical reference stylesheet): no signature, class or markup change; what a page shows moves.
+  - One painter per kind: buttons and badges paint a declared appearance on the control only, and their wrapper no longer draws a second, full-width frame or fill. A badge draws Plain, Outline and Solid itself.
+  - The automatic section and aside treatment reads the wrapper, so a declared appearance or a Region / Sunken / Chrome / Overlay surface suppresses it (an outlined section draws one frame). A box on a Region surface pads its content.
+  - The default separation is `Rules`: an undeclared section draws a hairline above itself and no box; an undeclared aside a hairline beside itself.
+  - Segmented tracks and dividers follow the theme (they now read in dark); controls inherit the page's typeface; a code block's Copy button sits above the code.
+- What a consumer does: nothing, to take the new look. To restore the old frame on undeclared sections and asides, set on `:root` `--fuaran-section-auto-border-width: var(--fuaran-border-width); --fuaran-section-auto-border-color: var(--fuaran-surface-control-border); --fuaran-section-auto-rule-top: 0px solid transparent; --fuaran-section-auto-radius: var(--fuaran-radius-sm); --fuaran-section-auto-padding: var(--fuaran-space-lg); --fuaran-aside-auto-rule-start: 1px solid var(--fuaran-surface-control-border);`. A skin that painted a button's or badge's wrapper now paints a second frame: paint the element.
+
+### additive & breaking in appearance — a narrow screen keeps the layout the author declared (Phase 3206)
+
+- `fuaran_ui.renderer` (`render`): the element carrying `fuaran-layout-grid` gains `fuaran-layout-grid-declared` when a `templateColumns` was declared (even one the emission grammar refused) or `fuaran-layout-grid-single` for a count of one; a masonry of one gains `fuaran-layout-masonry-single`. A count above one adds nothing. The classes are the same inline and under a strict content policy, on headed and unheaded boxes, and the same on every host (additive).
+- The bundled reference stylesheet's narrow-screen rules (below 768px and 640px): a row that wraps stays a row below 640px; a narrow screen only reduces columns (a grid or masonry of one stays one, a count of two stays two until 640px); a grid with a declared template keeps it at every width, and a fixed-track template wider than the screen scrolls inside itself (`overflow-x: auto`, below 768px only). Above 768px nothing changes. The class vocabulary fingerprint moves to `fv1:129a4068acc1c210`.
+
+### conformance — the bundled corpus snapshot is re-synced to the specification
+
+- `conformance/corpus` (the bundled snapshot, six law files re-stamped at kitVersion 0.49.0) and `conformance/host-capability-manifest.json` (`hostVersion`, `corpusAuthority`): no public-surface change.
+
 ## 0.13.0
 
 ### additive & wire-shape change — `TextFormat.password`, `Box.keyBindings`, `ScrollArea.followEnd`, and `FormFieldKind.Slider` (Phase 3180, D81)

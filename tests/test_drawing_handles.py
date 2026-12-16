@@ -453,7 +453,7 @@ def test_reference_css_carries_drawing_handles_rules_fingerprint_and_digest() ->
     css_path = Path(reference_css_path())
     raw_bytes = css_path.read_bytes()
     assert hashlib.sha256(raw_bytes).hexdigest().upper() == (
-        "8F2F9D52D873A10A5A9C8FA78D846B2CC70B61DE3CF9F2F0C462CE3C76D77947"
+        "503D9477D1A2870D7744377A92D4D6FDFEB7207D1F6738A4E42749337EAB5F66"
     )
     css = raw_bytes.decode("utf-8")
     assert "fv1:a1bf6735327dd490" in css

@@ -639,16 +639,20 @@ class Renderer:
             layout_class = "fuaran-layout-dashboard"
         elif layout_mode == "Grid":
             template = lf.get("templateColumns")
+            # Phase 3206 - the narrow-screen rules cannot read the template, so the
+            # grid states whether it was declared, or comes from a count of one.
+            fact = " fuaran-layout-grid-declared" if isinstance(template, str) else ""
             if not isinstance(template, str):
                 cols = lf.get("cols")
                 cols = cols if isinstance(cols, int) else 1
                 template = f"repeat({cols}, 1fr)"
+                fact = " fuaran-layout-grid-single" if cols == 1 else ""
             template, extra_attrs = sanitize_css_value_for_slot("grid-template-columns", template)
             style = f"grid-template-columns:{template}"
             gap = lf.get("gap")
             if isinstance(gap, int):
                 style = f"{style};gap:{gap}px"
-            layout_class = "fuaran-layout-grid"
+            layout_class = f"fuaran-layout-grid{fact}"
             inline_style = style
         elif layout_mode == "Masonry":
             cols = lf.get("cols")
@@ -657,7 +661,7 @@ class Renderer:
             gap = lf.get("gap")
             if isinstance(gap, int):
                 style = f"{style};gap:{gap}px"
-            layout_class = "fuaran-layout-masonry"
+            layout_class = "fuaran-layout-masonry" + (" fuaran-layout-masonry-single" if cols == 1 else "")
             inline_style = style
         else:
             dir_class = "fuaran-stack-horizontal" if lf.get("direction") == "Horizontal" else "fuaran-stack-vertical"

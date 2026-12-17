@@ -66,6 +66,12 @@ jobs:
         # ever ran, so the sample's tests skipped on every run in a green job.
         extras: ['dev', 'dev,live-host']
     name: "Test (py${{ matrix.python-version }}, ${{ matrix.extras }})"
+    env:
+      # The suite is installed NON-editable (`pip install .`), so the package resolves
+      # the sibling corpus from site-packages, where there is none, and every drift
+      # guard keyed on the authority skipped while the job stayed green. Naming the
+      # corpus checkout below explicitly is what makes them run.
+      FUARAN_WIRE_FIXTURES: ${{ github.workspace }}/wire-format-fixtures
     defaults:
       run:
         working-directory: fuaran-py

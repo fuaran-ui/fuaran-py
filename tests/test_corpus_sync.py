@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -50,6 +51,18 @@ authority_present = pytest.mark.skipif(
     not (AUTHORITY_ROOT / "manifest.json").is_file(),
     reason=f"authoritative corpus not found at {AUTHORITY_ROOT} — snapshot is the corpus",
 )
+
+
+def test_the_authority_is_present_in_ci() -> None:
+    # The drift guards above skip when the authority is absent, which is right for a standalone
+    # checkout and wrong for CI: a skipped guard reads green. CI checks the corpus out beside the
+    # repository AND names it with FUARAN_WIRE_FIXTURES, because a non-editable install resolves
+    # the sibling from site-packages, where no corpus is. This fails the job if either goes.
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        pytest.skip("not running under CI; a standalone checkout may lack the authority")
+    assert (AUTHORITY_ROOT / "manifest.json").is_file(), (
+        f"CI resolved no authoritative corpus at {AUTHORITY_ROOT}; the drift guards would all skip"
+    )
 
 
 def _rel_files(root: Path) -> set[str]:

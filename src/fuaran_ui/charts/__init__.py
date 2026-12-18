@@ -2005,7 +2005,7 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> Obj:  #
     return Obj("Drawing", kind_fields)
 
 
-def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa: C901, PLR0912, PLR0915
+def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:
     """Lower a resolved ``ChartSpec`` + data rows to a canonical ``Drawing`` kind.
 
     Returns the ``Drawing`` kind object (``$type = "Drawing"``); wrap it in a node
@@ -2026,11 +2026,44 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         if len(derived) > MAX_SERIES:
             return _refusal(spec, f"Chart not rendered: {len(derived)} series exceeds the limit of {MAX_SERIES}.")
         spec = dataclasses.replace(spec, y_fields=tuple(derived))
+    return _lower_series(spec, rows)
+
+
+@dataclass(frozen=True, slots=True)
+class _SeriesData:
+    """What the series-data stage hands to the stages after it."""
+
+    rows: list[Mapping[str, object]]
+    categories: list[str]
+    n: int
+    withheld: list[bool]
+    series: list[list[float | None]]
+    m: int
+    stacked: bool
+    cums_for: Callable[[int], list[float]]
+    is_pie: bool
+    declared: list[Obj]
+    reference_lines: list[tuple[float, Value]]
+    range_bands_declared: list[tuple[int, Obj, Value]]
+    value_bands: list[tuple[int, float, float, Value]]
+    intervals: list[tuple[float, float] | None]
+    size_field: str | None
+    sizes: list[float | None]
+    path_field: str | None
+    path_keys: list[float | None]
+    reference_lines_x: list[tuple[float, Value]]
+    data_min: float
+    data_max: float
+
+
+def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesData:
+    """Stage 1 (the reference's ``seriesData``): the rows read into series, the stacking rule, the
+    annotation members and the value extent.
+    """
     # Phase 2654 (D39) — a declared order is applied BEFORE layout.
     rows = _sorted_rows(spec, rows)
     categories = [_string_of(r, spec.x_field) for r in rows]
     n = len(rows)
-
     # Phase 2809 (D38) — a withheld row's values are never read, so they join the
     # missing ones as ``None`` here and every reader below treats them alike; only
     # the placeholder marks and the summary ask which of the two it was.
@@ -2039,7 +2072,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         [None if withheld[i] else _present_value_of(r, yf) for i, r in enumerate(rows)] for yf in spec.y_fields
     ]
     m = len(series)
-
     # Stacking applies to Bar + Area only (Phase 637). Values stack as-is by
     # plain cumulative sum per category — deterministic and total; a negative
     # value simply lowers the running sum.
@@ -2061,7 +2093,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # the polar arm, so the answer is needed before the value domain rather than
     # after it.
     is_pie = spec.kind == "Pie"
-
     # ── Data-addressed annotations (Phase 1490 — §4l) ────────────────────────
     #
     # The reference lines, in DOCUMENT ORDER, which is what ``<n>`` in the mark id
@@ -2077,7 +2108,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # it buys is that a lowering handed one anyway draws the chart it can rather
     # than taking the nice-domain, every gridline and every mark to NaN.
     declared = list(spec.annotations or ())
-
     reference_lines: list[tuple[float, Value]] = []
     if not is_pie:
         for ann in declared:
@@ -2087,7 +2117,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             if not isinstance(raw, (int, float)) or isinstance(raw, bool) or not math.isfinite(float(raw)):
                 continue
             reference_lines.append((float(raw), ann.fields.get("label")))
-
     # ── Range bands (Phase 1492 — §4l) ───────────────────────────────────────
     #
     # The band subsequence in DOCUMENT ORDER, carrying its per-case index —
@@ -2103,7 +2132,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             rng_raw = band_ann.fields.get("range")
             if isinstance(rng_raw, Obj):
                 range_bands_declared.append((i, rng_raw, band_ann.fields.get("label")))
-
     # The VALUE-axis bands, as ``(index, lo, hi, label)`` in the axis's own units.
     # ``lo``/``hi`` are the pair NORMALISED, not the pair as authored: an unordered
     # pair is refused at the wire boundary and pre-emit, so what reaches here
@@ -2154,7 +2182,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             if not isinstance(raw_x, (int, float)) or isinstance(raw_x, bool) or not math.isfinite(float(raw_x)):
                 continue
             reference_lines_x.append((float(raw_x), ann.fields.get("label")))
-
     if stacked:
         series_values = [v for i in range(n) for v in cums_for(i)]
     else:
@@ -2173,11 +2200,56 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     ) or [0.0]
     data_min = min(all_values)
     data_max = max(all_values)
+    return _SeriesData(
+        rows=rows,
+        categories=categories,
+        n=n,
+        withheld=withheld,
+        series=series,
+        m=m,
+        stacked=stacked,
+        cums_for=cums_for,
+        is_pie=is_pie,
+        declared=declared,
+        reference_lines=reference_lines,
+        range_bands_declared=range_bands_declared,
+        value_bands=value_bands,
+        intervals=intervals,
+        size_field=size_field,
+        sizes=sizes,
+        path_field=path_field,
+        path_keys=path_keys,
+        reference_lines_x=reference_lines_x,
+        data_min=data_min,
+        data_max=data_max,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _ValueAxis:
+    """What the value-axis stage hands to the stages after it."""
+
+    nice_lo: float
+    nice_hi: float
+    ticks: list[float]
+    y_unit_label: str
+    y_tick_text: Callable[[float], str]
+    datum_tip: Callable[[Obj, str, str, float], Obj]
+    datum_tip_with: Callable[[Obj, str, str, float, str], Obj]
+    interval_tip: Callable[[Obj, str, str, float, float], Obj]
+    series_tip: Callable[[Obj, str], Obj]
+
+
+def _value_axis(spec: ChartSpec, data: _SeriesData) -> _ValueAxis:
+    """Stage 2 (``valueAxis``): the nice value domain, its ticks, the display unit and the text and tips
+    that format a value.
+    """
+    data_min = data.data_min
+    data_max = data.data_max
     # Bars + lines share a zero-anchored domain — deterministic + honest for
     # bars. Stacked domains come from the cumulative partial sums, so the axis
     # covers the stack totals, never a single series' range.
     nice_lo, nice_hi, y_step, ticks = _nice_domain(min(0.0, data_min), max(0.0, data_max))
-
     # ── Value-axis number formatting (Phase 876) ──
     # The declared meaning (``spec.value_format``) chooses the arms; the style
     # chooses whether a large magnitude is stated once as a display unit; the
@@ -2245,13 +2317,51 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         line."""
         return _with_tip(style, series_field)
 
+    return _ValueAxis(
+        nice_lo=nice_lo,
+        nice_hi=nice_hi,
+        ticks=ticks,
+        y_unit_label=y_unit_label,
+        y_tick_text=y_tick_text,
+        datum_tip=datum_tip,
+        datum_tip_with=datum_tip_with,
+        interval_tip=interval_tip,
+        series_tip=series_tip,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _CategoryAxis:
+    """What the category-axis stage hands to the stages after it."""
+
+    is_scatter: bool
+    is_temporal: bool
+    event_markers: list[tuple[int, Value]]
+    x_bands: list[tuple[int, int, int, Value]]
+    is_continuous_x: bool
+    x_values: list[float]
+    x_nice_lo: float
+    x_nice_hi: float
+    x_ticks: list[float]
+    x_tick_text: Callable[[float], str]
+
+
+def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
+    """Stage 3 (``categoryAxis``): scatter and temporal detection, the x annotation positions and the
+    continuous x domain with its ticks.
+    """
+    rows = data.rows
+    categories = data.categories
+    is_pie = data.is_pie
+    declared = data.declared
+    range_bands_declared = data.range_bands_declared
+    reference_lines_x = data.reference_lines_x
     # ── Linear x-scale (Phase 636 — the Scatter arm's numeric x axis) ──
     # Scatter reads the x-field NUMERICALLY and plots on a linear x-domain (the
     # first non-band x-scale arm). The domain is NOT zero-anchored — a scatter's
     # x range carries no baseline semantics (the y domain stays zero-anchored
     # with the other arms, deliberately: one shared y-domain rule).
     is_scatter = spec.kind == "Scatter"
-
     # ── Temporal x-scale (Phase 882 — the SECOND non-band x-scale) ──
     #
     # DECLARED, never inferred. ``x_scale == "Temporal"`` is the author saying
@@ -2269,14 +2379,12 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # dead intent the polar arm cannot honour, and neutralising it here keeps the
     # pie geometry free of a scale it never reads.
     is_temporal = (spec.x_scale or _X_SCALE_DEFAULT) == "Temporal" and spec.kind != "Pie"
-
     # Each row's x as a DAY NUMBER, read off the same string projection the band
     # arms label with — which is exactly the canonical ISO-8601 form a date /
     # timestamp cell carries through the row bridge. So the mark identity keeps
     # the day number while the geometry uses the same integer, and neither has to
     # be derived from the other.
     day_values = [_day_of(c) for c in categories] if is_temporal else []
-
     # ── Event markers (Phase 1491 — §4l) ─────────────────────────────────────
     #
     # The vertical half of the annotation family, in DOCUMENT ORDER within its own
@@ -2318,7 +2426,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         at_i = _resolve_annotation_x(ann.fields.get("at"))
         if at_i is not None:
             event_markers.append((at_i, ann.fields.get("label")))
-
     # The X-AXIS bands (Phase 1492), as ``(index, from, to, label)`` with the two
     # addresses RESOLVED to the chart's one form, exactly as ``event_markers``
     # resolves its single address and for the same reason.
@@ -2335,7 +2442,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         b_i = _resolve_annotation_x(rng.fields.get("to"))
         if a_i is not None and b_i is not None:
             x_bands.append((i, min(a_i, b_i), max(a_i, b_i), lbl))
-
     # §4l rule 3 on the X axis — A TEMPORAL ADDRESS ENTERS THE EXTENT, before the
     # ticks are chosen, on the same terms the row dates do. A launch marked a month
     # after the last datum is still drawn, and the axis says so; a recession band
@@ -2354,14 +2460,12 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         if is_temporal
         else []
     )
-
     # The x axis is CONTINUOUS (Phase 903's split) on exactly two arms: the
     # Scatter arm's numeric x and a temporal x. Everything keyed off this — tick
     # marks AT the value, vertical gridlines, marks placed by value rather than
     # by band index — follows from that one property rather than from a list of
     # kinds.
     is_continuous_x = is_scatter or is_temporal
-
     if is_temporal:
         x_values = [float(d) for d in day_values]
     elif is_scatter:
@@ -2370,7 +2474,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         x_values = [_nan_if_none(_present_value_of(r, spec.x_field)) for r in rows]
     else:
         x_values = []
-
     # The chosen calendar rung, on a temporal axis only. ONE value decides both
     # the tick positions and the label format, so the two cannot disagree about
     # the axis's granularity.
@@ -2381,7 +2484,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         # for the axis the reader will actually see.
         temporal_lo, temporal_hi = _temporal_domain(domain_days)
         temporal_step = _choose_temporal_step(int(_TARGET_TICK_COUNT) + 1, temporal_lo, temporal_hi)
-
     if temporal_step is not None:
         # The domain is the data's own extent (rule 2) — deliberately NOT nice-d
         # outward — and the ticks are the calendar-aligned instants inside it.
@@ -2413,10 +2515,54 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             return _temporal_label(temporal_step, int(v))
         return _format_value(None, 1.0, False, x_step, v)
 
+    return _CategoryAxis(
+        is_scatter=is_scatter,
+        is_temporal=is_temporal,
+        event_markers=event_markers,
+        x_bands=x_bands,
+        is_continuous_x=is_continuous_x,
+        x_values=x_values,
+        x_nice_lo=x_nice_lo,
+        x_nice_hi=x_nice_hi,
+        x_ticks=x_ticks,
+        x_tick_text=x_tick_text,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _Frame:
+    """What the frame stage hands to the stages after it."""
+
+    tick_size: float
+    title_size: float
+    subtitle_size: float
+    line_height: float
+    widest_of: Callable[[Sequence[str]], float]
+    x_title: Value
+    y_title: Value
+    subtitle_band: float
+    margin_top: float
+    bound_text: Callable[[float, float, Value], Value]
+    y_tick_label_text: Callable[[float], str]
+    plot_x0: float
+    pie_values: list[float | None]
+    pie_refused: bool
+    pie_fractions: list[float]
+
+
+def _frame(spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, x_axis: _CategoryAxis) -> _Frame:
+    """Stage 4 (``frame``): text metrics, the axis titles, the top and left margins and the pie's shares
+    (layout input, so decided before the margins).
+    """
+    series = data.series
+    m = data.m
+    is_pie = data.is_pie
+    ticks = v_axis.ticks
+    y_tick_text = v_axis.y_tick_text
+    is_temporal = x_axis.is_temporal
     tick_size = _TICK_FONT_SIZE
     title_size = 18.0
     subtitle_size = _SUBTITLE_FONT_SIZE
-
     # ── Text-metric layout (Phase 879) ───────────────────────────────────────
     #
     # ORDER IS LOAD-BEARING. The plot rectangle used to be four module
@@ -2466,7 +2612,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # nothing before 882 could tell a date column from a string one, which is why
     # 878 recorded the rule instead of shipping it.
     x_title = None if (is_temporal and spec.x_title is None) else axis_title_of(spec.x_title, spec.x_field)
-
     # The y fallback is the capitalised FIRST y-field. It is the honest answer
     # to "what is on this axis", where the retired "Value" literal named neither
     # the measure nor its unit — and it makes ONE rule cover both axes rather
@@ -2475,7 +2620,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # author plotting genuinely different measures should declare ``y_title``,
     # which is precisely why the field exists.
     y_title = axis_title_of(spec.y_title, spec.y_fields[0] if spec.y_fields else "")
-
     # ── Top margin ──
     # A subtitle takes one line under the visible title, and EVERYTHING below it
     # in the top band moves down by exactly that line: the legend row, the
@@ -2500,7 +2644,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # The truncation budget is derived from the CEILING — a constant — so the
     # truncation that feeds the margin never depends on the margin it decides.
     left_ceiling = _MARGIN_LEFT_MAX_SHARE * _W
-
     # Phase 878 — the rotated y-axis title occupies one LINE of the left margin,
     # outboard of the tick column. Only its line height (plus the padding beside
     # it) is reserved here: the title is rotated, so its LENGTH runs vertically
@@ -2508,7 +2651,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # this acyclic — exactly the shape Phase 879 gave the x-axis title's line in
     # the bottom margin.
     y_title_band = line_height + _AXIS_LABEL_PADDING if y_title is not None else 0.0
-
     tick_text_budget = max(0.0, left_ceiling - _TICK_LABEL_GAP - _AXIS_LABEL_PADDING - y_title_band)
 
     def y_tick_label_text(v: float) -> str:
@@ -2518,9 +2660,7 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         _TICK_LABEL_GAP + widest_of([y_tick_label_text(t) for t in ticks]) + _AXIS_LABEL_PADDING + y_title_band
     )
     margin_left = _r2(max(_MARGIN_LEFT, min(left_ceiling, required_left)))
-
     plot_x0 = margin_left
-
     # ── Legend placement (Phase 880; BAND overflow fallback 2026-08-18) ──────
     #
     # ONE legend with four placements, resolved HERE — AFTER the left margin,
@@ -2536,7 +2676,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     #
     # The pie arm's shares are resolved here for the same reason: its legend
     # labels carry them ("name (NN%)"), so they are layout input, not output.
-    is_pie = spec.kind == "Pie"
     # Phase 2809 — a missing or withheld category (``None``) takes no share.
     pie_values: list[float | None] = series[0] if is_pie and m == 1 else []
     pie_total = sum(v for v in pie_values if v is not None)
@@ -2546,7 +2685,50 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # a claim about data the drawing declined to show.
     pie_refused = is_pie and (m != 1 or any(v is not None and v < 0.0 for v in pie_values) or pie_total <= 0.0)
     pie_fractions = [(0.0 if v is None else v) / pie_total for v in pie_values] if is_pie and not pie_refused else []
+    return _Frame(
+        tick_size=tick_size,
+        title_size=title_size,
+        subtitle_size=subtitle_size,
+        line_height=line_height,
+        widest_of=widest_of,
+        x_title=x_title,
+        y_title=y_title,
+        subtitle_band=subtitle_band,
+        margin_top=margin_top,
+        bound_text=bound_text,
+        y_tick_label_text=y_tick_label_text,
+        plot_x0=plot_x0,
+        pie_values=pie_values,
+        pie_refused=pie_refused,
+        pie_fractions=pie_fractions,
+    )
 
+
+@dataclass(frozen=True, slots=True)
+class _LegendLayout:
+    """What the legend-layout stage hands to the stages after it."""
+
+    legend_entries: list[tuple[str, str]]
+    legend_swatches: list[Obj]
+    band_entry_width: Callable[[str], float]
+    legend_pos: str
+    legend_texts: list[str]
+    legend_column_w: float
+    legend_band_h: float
+
+
+def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLayout:
+    """Stage 5 (``legendLayout``): the legend's entries, placement and measured band."""
+    categories = data.categories
+    withheld = data.withheld
+    m = data.m
+    is_pie = data.is_pie
+    tick_size = frm.tick_size
+    line_height = frm.line_height
+    widest_of = frm.widest_of
+    plot_x0 = frm.plot_x0
+    pie_values = frm.pie_values
+    pie_fractions = frm.pie_fractions
     # The legend's rows in draw order — ``(colour, label)``. TWO sources, ONE
     # shape, which is what Phase 880 unified: the cartesian arms legend their
     # SERIES and only when there is more than one (with a single series the
@@ -2584,7 +2766,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     elif m > 1:
         legend_entries = [(_colour_for(j), spec.y_fields[j]) for j in range(m)]
         legend_swatches = [_style_fill(_colour_for(j)) for j in range(m)]
-
     # The placement the author ASKED FOR: their explicit spec value where there
     # is one, else the host default. With no entries at all the answer is
     # ``None`` whatever either of them said — so an explicit position on a
@@ -2613,7 +2794,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # canvas-minus-declared-margins: the band packs from ``plot_x0``, the
     # AUTOSIZED left margin, not from ``_MARGIN_LEFT``.
     band_available_w = _W - _MARGIN_RIGHT - plot_x0
-
     # **The BAND overflow rule (operator decision, 2026-08-18).** An explicit
     # ``Top`` or ``Bottom`` legend whose entries do not pack into one band row
     # FALLS BACK TO THE RIGHT-HAND COLUMN. A band's width is the SUM of its
@@ -2637,35 +2817,85 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     band_overflows = requested_pos in ("Top", "Bottom") and (
         sum(band_entry_width(t) for _, t in legend_entries) > band_available_w
     )
-
     # The placement actually used.
     legend_pos = "Right" if band_overflows else requested_pos
-
     # COLUMN arms: the widest label decides the column, bounded by
     # ``_LEGEND_COLUMN_MAX_SHARE`` of the canvas and truncated beyond it — the
     # margin autosizes' posture, adopted for the same reason. A name with no
     # bound is a data problem the layout should report by truncating, not absorb
     # by shrinking the picture.
     legend_name_budget = max(0.0, _LEGEND_COLUMN_MAX_SHARE * _W - _LEGEND_LABEL_OFFSET_X - _LEGEND_COLUMN_GAP)
-
     # A BAND arm packs at NATURAL width and never truncates: its overflow is in
     # the SUM, not in one name, so truncating would cost information without
     # fixing anything — a band that cannot pack falls back to the column above.
     legend_texts = [
         _truncate_to_width(tick_size, legend_name_budget, t) if legend_pos == "Right" else t for _, t in legend_entries
     ]
-
     legend_column_w = (
         _r2(_LEGEND_COLUMN_GAP + _LEGEND_LABEL_OFFSET_X + widest_of(legend_texts)) if legend_pos == "Right" else 0.0
     )
-
     # The ``Bottom`` band's height — one line plus its padding, reserved BELOW
     # everything the bottom margin's autosize already accounts for (the x-axis
     # title's line included), so the two computations never contend for the same
     # pixels. The exact mirror of ``subtitle_band`` at the top: one term that
     # shifts the whole band, present only when the arm is.
     legend_band_h = _r2(line_height + _AXIS_LABEL_PADDING) if legend_pos == "Bottom" else 0.0
+    return _LegendLayout(
+        legend_entries=legend_entries,
+        legend_swatches=legend_swatches,
+        band_entry_width=band_entry_width,
+        legend_pos=legend_pos,
+        legend_texts=legend_texts,
+        legend_column_w=legend_column_w,
+        legend_band_h=legend_band_h,
+    )
 
+
+@dataclass(frozen=True, slots=True)
+class _PlotArea:
+    """What the plot-area stage hands to the stages after it."""
+
+    plot_x1: float
+    plot_w: float
+    band_w: float
+    centre_x: Callable[[int], float]
+    boundary_x: Callable[[int], float]
+    tilt_degrees: float
+    x_label_texts: list[str]
+    plot_y0: float
+    plot_y1: float
+    plot_h: float
+    y_scale: Callable[[float], float]
+    x_scale_raw: Callable[[float], float]
+    x_scale: Callable[[float], float]
+
+
+def _plot_area(
+    spec: ChartSpec,
+    data: _SeriesData,
+    v_axis: _ValueAxis,
+    x_axis: _CategoryAxis,
+    frm: _Frame,
+    legend_box: _LegendLayout,
+) -> _PlotArea:
+    """Stage 6 (``plotArea``): the plot rectangle, the category label tilt and the scales."""
+    categories = data.categories
+    n = data.n
+    nice_lo = v_axis.nice_lo
+    nice_hi = v_axis.nice_hi
+    is_scatter = x_axis.is_scatter
+    is_temporal = x_axis.is_temporal
+    x_nice_lo = x_axis.x_nice_lo
+    x_nice_hi = x_axis.x_nice_hi
+    x_ticks = x_axis.x_ticks
+    x_tick_text = x_axis.x_tick_text
+    tick_size = frm.tick_size
+    line_height = frm.line_height
+    widest_of = frm.widest_of
+    margin_top = frm.margin_top
+    plot_x0 = frm.plot_x0
+    legend_column_w = legend_box.legend_column_w
+    legend_band_h = legend_box.legend_band_h
     # Phase 880 — a ``Right`` legend takes its column off the PLOT, not off the
     # right margin: the margin stays the clearance between the legend's widest
     # label and the canvas edge, exactly as it was the clearance to the plot
@@ -2673,7 +2903,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # pre-880 rectangle is recovered term-for-term.
     plot_x1 = _W - _MARGIN_RIGHT - legend_column_w
     plot_w = plot_x1 - plot_x0
-
     band_w = plot_w / float(n) if n > 0 else plot_w
 
     def centre_x(i: int) -> float:
@@ -2694,7 +2923,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # contribute NO drop, or their bottom margin — and with it the pie's centre —
     # would move for a decision they never take.
     draws_category_labels = not is_scatter and not is_temporal and spec.kind != "Pie"
-
     # Phase 882 — a TEMPORAL axis labels its TICKS, and the ladder applies to
     # them: same three rungs, same footprint formula, measured against the TICK
     # PITCH instead of the band pitch. A date label is not short by construction
@@ -2703,11 +2931,9 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # — and reusing the ladder rather than adding a second rule is what keeps one
     # angle policy for the whole x axis.
     temporal_tick_texts = [x_tick_text(t) for t in x_ticks] if is_temporal else []
-
     # Whether the x axis draws labels the ladder governs at all — the band arms'
     # categories or a temporal axis's ticks. Scatter and Pie: no.
     draws_x_axis_labels = draws_category_labels or is_temporal
-
     # The pitch the ladder measures a label against: a band's width, or — on a
     # temporal axis — the SMALLEST pixel gap between consecutive ticks, since
     # calendar gaps are not uniform (28 to 31 days a month) and the tightest pair
@@ -2725,7 +2951,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         for a, b in zip(x_ticks[:-1], x_ticks[1:], strict=True):
             min_gap = min(min_gap, b - a)
         x_label_pitch = plot_w * min_gap / span
-
     # The labels the ladder decides on, AS AUTHORED (see below).
     x_labels_as_authored = temporal_tick_texts if is_temporal else categories
 
@@ -2763,7 +2988,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         tilt_degrees = _LABEL_TILT_DEGREES
     else:
         tilt_degrees = _VERTICAL_TILT_DEGREES
-
     # ── Bottom margin ──
     # Below the plot, top to bottom: the label offset, the tilted label's drop
     # (w·sin θ), the padding, the x-axis title's own LINE (its offset measures
@@ -2796,7 +3020,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     # LABELS eating the plot, and the legend is not a label. So the picture
     # shrinks by the band, and the tilt escalation still sees the budget it had.
     margin_bottom = _r2(legend_band_h + max(_MARGIN_BOTTOM, min(bottom_ceiling, required_bottom)))
-
     plot_y0 = margin_top
     plot_y1 = _H - margin_bottom
     plot_h = plot_y1 - plot_y0
@@ -2814,11 +3037,81 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     def x_scale(v: float) -> float:
         return _r2(x_scale_raw(v))
 
+    return _PlotArea(
+        plot_x1=plot_x1,
+        plot_w=plot_w,
+        band_w=band_w,
+        centre_x=centre_x,
+        boundary_x=boundary_x,
+        tilt_degrees=tilt_degrees,
+        x_label_texts=x_label_texts,
+        plot_y0=plot_y0,
+        plot_y1=plot_y1,
+        plot_h=plot_h,
+        y_scale=y_scale,
+        x_scale_raw=x_scale_raw,
+        x_scale=x_scale,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _AxisChrome:
+    """What the axis-chrome stage hands to the stages after it."""
+
+    gridlines: list[Value]
+    x_gridlines: list[Value]
+    zero_line: list[Value]
+    axes: list[Value]
+    tick_marks: list[Value]
+    y_tick_labels: list[Value]
+    x_labels: list[Value]
+    axis_titles: list[Value]
+
+
+def _axis_chrome(
+    spec: ChartSpec,
+    data: _SeriesData,
+    v_axis: _ValueAxis,
+    x_axis: _CategoryAxis,
+    frm: _Frame,
+    legend_box: _LegendLayout,
+    plot: _PlotArea,
+) -> _AxisChrome:
+    """Stage 7 (``axisChrome``): gridlines, axes, the zero line, tick marks, tick and category labels and
+    the axis titles.
+    """
+    n = data.n
+    nice_lo = v_axis.nice_lo
+    nice_hi = v_axis.nice_hi
+    ticks = v_axis.ticks
+    y_unit_label = v_axis.y_unit_label
+    is_scatter = x_axis.is_scatter
+    is_temporal = x_axis.is_temporal
+    is_continuous_x = x_axis.is_continuous_x
+    x_ticks = x_axis.x_ticks
+    x_tick_text = x_axis.x_tick_text
+    tick_size = frm.tick_size
+    x_title = frm.x_title
+    y_title = frm.y_title
+    bound_text = frm.bound_text
+    y_tick_label_text = frm.y_tick_label_text
+    plot_x0 = frm.plot_x0
+    legend_band_h = legend_box.legend_band_h
+    plot_x1 = plot.plot_x1
+    plot_w = plot.plot_w
+    centre_x = plot.centre_x
+    boundary_x = plot.boundary_x
+    tilt_degrees = plot.tilt_degrees
+    x_label_texts = plot.x_label_texts
+    plot_y0 = plot.plot_y0
+    plot_y1 = plot.plot_y1
+    plot_h = plot.plot_h
+    y_scale = plot.y_scale
+    x_scale = plot.x_scale
     # ── Cartesian chrome (painter's order pieces) ──
     grid_style = _style_stroke_ink(_GRID_OPACITY, 1.0)
     axis_stroke_style = _style_stroke_ink(_AXIS_OPACITY, 1.0)
     gridlines: list[Value] = [_line(_r2(plot_x0), y_scale(t), _r2(plot_x1), y_scale(t), grid_style) for t in ticks]
-
     # Vertical gridlines — wherever the x axis is CONTINUOUS (Phase 875 for
     # Scatter, extended to the temporal axis by Phase 882). A continuous scale has
     # readable x positions, so a reader traces a point back to an x value the same
@@ -2833,7 +3126,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         if is_continuous_x
         else []
     )
-
     # Zero baseline — only when the domain CROSSES zero, where the sign of a
     # value is a reading of the chart and the zero line is what the reader
     # measures against. Drawn at axis strength, over the ordinary gridline it
@@ -2845,12 +3137,10 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         if nice_lo < 0.0 < nice_hi
         else []
     )
-
     axes: list[Value] = [
         _line(_r2(plot_x0), _r2(plot_y0), _r2(plot_x0), _r2(plot_y1), axis_stroke_style),
         _line(_r2(plot_x0), _r2(plot_y1), _r2(plot_x1), _r2(plot_y1), axis_stroke_style),
     ]
-
     # Outside tick marks — outside the plot on both axes, so the plot area
     # stays ink-free and the marks tie each label to its position. y marks
     # come first, then x marks. Suppressed entirely when `_TICK_MARK_LENGTH`
@@ -2881,7 +3171,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         else:
             x_marks = [_x_mark(boundary_x(i)) for i in range(n + 1)]
         tick_marks = y_marks + x_marks
-
     # y-axis tick labels — right-anchored (End) in the left margin. The text is
     # the margin-bounded one (Phase 879): whatever the margin was sized for is
     # exactly what gets drawn.
@@ -2894,7 +3183,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         )
         for t in ticks
     ]
-
     # x-axis labels — band arms label each category under its band centre;
     # Scatter labels its numeric x-ticks along the linear axis (Phase 636).
     #
@@ -2922,7 +3210,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
         if tilt_degrees > 0.0
         else _text_style(_LABEL_OPACITY, "Middle", tick_size, "Normal")
     )
-
     if is_scatter:
         x_labels: list[Value] = [
             _label(
@@ -2948,7 +3235,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             _label(centre_x(i), _r2(plot_y1 + _CATEGORY_LABEL_OFFSET_Y), _literal(c), x_label_style)
             for i, c in enumerate(x_label_texts)
         ]
-
     # ── Axis titles + the display-unit slot (Phase 878) ──
     #
     # Three rules, and together they retire the hardcoded "Value":
@@ -3022,7 +3308,58 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
                 _text_style(None, "Start", tick_size, "Normal"),
             )
         )
+    return _AxisChrome(
+        gridlines=gridlines,
+        x_gridlines=x_gridlines,
+        zero_line=zero_line,
+        axes=axes,
+        tick_marks=tick_marks,
+        y_tick_labels=y_tick_labels,
+        x_labels=x_labels,
+        axis_titles=axis_titles,
+    )
 
+
+@dataclass(frozen=True, slots=True)
+class _SeriesMarks:
+    """What the series-marks stage hands to the stages after it."""
+
+    x_centre: Callable[[int], float]
+    stacked_bar_w: float
+    grouped_sub_w: float
+    grouped_bar_w: float
+    stacked_bar_x: Callable[[int], float]
+    grouped_bar_x: Callable[[int, int], float]
+    series_shapes: list[Value]
+
+
+def _series_marks(
+    spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, x_axis: _CategoryAxis, frm: _Frame, plot: _PlotArea
+) -> _SeriesMarks:
+    """Stage 8 (``seriesMarks``): the bar slot geometry and every kind's series shapes."""
+    categories = data.categories
+    n = data.n
+    withheld = data.withheld
+    series = data.series
+    m = data.m
+    stacked = data.stacked
+    cums_for = data.cums_for
+    intervals = data.intervals
+    size_field = data.size_field
+    sizes = data.sizes
+    path_keys = data.path_keys
+    datum_tip = v_axis.datum_tip
+    datum_tip_with = v_axis.datum_tip_with
+    interval_tip = v_axis.interval_tip
+    series_tip = v_axis.series_tip
+    is_temporal = x_axis.is_temporal
+    x_values = x_axis.x_values
+    plot_x0 = frm.plot_x0
+    band_w = plot.band_w
+    centre_x = plot.centre_x
+    y_scale = plot.y_scale
+    x_scale_raw = plot.x_scale_raw
+    x_scale = plot.x_scale
     # ── Where a datum sits along x (Phase 882) ───────────────────────────────
     #
     # ONE pair of expressions the series geometry reads, and the band-vs-value
@@ -3355,7 +3692,345 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
                 lambda i: _format_num(x_values[i]),
             )
         )
+    return _SeriesMarks(
+        x_centre=x_centre,
+        stacked_bar_w=stacked_bar_w,
+        grouped_sub_w=grouped_sub_w,
+        grouped_bar_w=grouped_bar_w,
+        stacked_bar_x=stacked_bar_x,
+        grouped_bar_x=grouped_bar_x,
+        series_shapes=series_shapes,
+    )
 
+
+@dataclass(frozen=True, slots=True)
+class _AnnotationMarks:
+    """What the annotation stage hands to the stages after it."""
+
+    annotation_label_boxes: list[tuple[float, float, float, float]]
+    reference_line_shapes: list[Value]
+    range_band_shapes: list[Value]
+    event_marker_shapes: list[Value]
+    annotation_label_shapes: list[Value]
+
+
+def _annotation_marks(data: _SeriesData, x_axis: _CategoryAxis, frm: _Frame, plot: _PlotArea) -> _AnnotationMarks:
+    """Stage 9 (``annotationMarks``): reference lines, range bands, event markers and the annotation
+    labels, whose boxes the data labels then yield to.
+    """
+    reference_lines = data.reference_lines
+    value_bands = data.value_bands
+    reference_lines_x = data.reference_lines_x
+    is_temporal = x_axis.is_temporal
+    event_markers = x_axis.event_markers
+    x_bands = x_axis.x_bands
+    plot_x0 = frm.plot_x0
+    plot_x1 = plot.plot_x1
+    centre_x = plot.centre_x
+    boundary_x = plot.boundary_x
+    plot_y0 = plot.plot_y0
+    plot_y1 = plot.plot_y1
+    y_scale = plot.y_scale
+    x_scale = plot.x_scale
+    # ``(x0, y0, x1, y1)`` of every admitted annotation label, filled by the
+    # annotation pass below, which runs before the data labels are placed.
+    annotation_label_boxes: list[tuple[float, float, float, float]] = []
+    # ── Annotations (Phase 1490 — §4l) — the marks, then the labels ──────────
+    #
+    # TWO lists, not one, because §4l's draw order separates them: the lines sit
+    # in front of the series (rung 3) and EVERY annotation label is last, above
+    # all marks (rung 4). Within each rung the tie is document order inside the
+    # case, which is the same order ``<n>`` counts in — so the mark id and the
+    # paint order are read off one list and cannot disagree.
+    #
+    # The order is stated in the design doc, pinned by the goldens, and left to no
+    # stylesheet on purpose: in inline SVG z-order IS emission order, so a host
+    # that painted these in a different sequence would still produce a valid
+    # document showing a different picture, and no schema or validator could see it.
+    reference_style = _style_stroke_ink(_REFERENCE_OPACITY, _REFERENCE_STROKE_WIDTH)
+    # ``Quiet`` — the vocabulary's own word for subordinate text, and the only
+    # label in this lowering that takes it (the visible title is ``Loud``, every
+    # other label ``Normal``). An annotation label NAMES a line the picture has
+    # already drawn, so it should not compete with the values and the axis names
+    # that carry the data; it is also what makes an annotation label identifiable
+    # in a lowered drawing at all, since a ``Start``-anchored muted 12px label is
+    # otherwise exactly what a Phase-881 endpoint data label is.
+    annotation_label_style = _text_style(_LABEL_OPACITY, "Start", _ANNOTATION_LABEL_FONT_SIZE, "Quiet")
+
+    def annotation_label_shapes_for(
+        x: float, baseline: float, max_width: float, max_height: float, t: Value
+    ) -> list[Value]:
+        """An annotation label, under Phase 881's rule and the Phase 1143 text
+        contract at once. ``text_fits_box`` is the single predicate and a no-fit is
+        a SUPPRESSION — never a clip, never an overlap, never a nudge onto a mark —
+        but it can only be asked of a ``Literal`` (a bare string here): the text
+        behind a ``Bound`` or an ``I18n`` arm is not known at lowering time, and
+        measuring text that is not the text drawn is silently wrong. So a
+        non-literal label is admitted on PRESENCE and may overrun, which is the
+        same honest boundary the text contract draws for truncation. A suppressed
+        label never suppresses its annotation: the line still draws."""
+        literal = _literal_text_of(t)
+        fits = (
+            True
+            if literal is None
+            else text_fits_box(_ANNOTATION_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR, max_width, max_height, literal)
+        )
+        if not fits:
+            return []
+        lx = _r2(x)
+        lb = _r2(baseline)
+        # Phase 3194 — the box it occupies, for the data labels to yield to: its
+        # measured width, or for a non-literal arm (text unknown here) the whole
+        # budget it was admitted against; one line above its baseline.
+        w = max_width if literal is None else _text_width(_ANNOTATION_LABEL_FONT_SIZE, literal)
+        annotation_label_boxes.append(
+            (lx, lb - _text_line_height(_ANNOTATION_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR), lx + w, lb)
+        )
+        return [_label(lx, lb, t, annotation_label_style)]
+
+    # Phase 642 identity: ``annotation|<case>|<n>``, with ``<n>`` the
+    # document-order index within this case. NOT the value itself — a float has no
+    # canonical string form the wire defines, and an ordinal is unique by
+    # construction and moved by no data change.
+    reference_line_shapes: list[Value] = [
+        _line(
+            _r2(plot_x0),
+            y_scale(v),
+            _r2(plot_x1),
+            y_scale(v),
+            _with_mark(reference_style, f"annotation|reference|{i}"),
+        )
+        for i, (v, _) in enumerate(reference_lines)
+    ]
+    reference_line_shapes += [
+        # Phase 2654 — the x reference lines: the same line standing across the
+        # plot's height at a numeric x, numbered in their own case.
+        _line(
+            x_scale(v),
+            _r2(plot_y0),
+            x_scale(v),
+            _r2(plot_y1),
+            _with_mark(reference_style, f"annotation|referencex|{i}"),
+        )
+        for i, (v, _) in enumerate(reference_lines_x)
+    ]
+    # The range bands as PLOT RECTANGLES — ``(index, x0, y0, x1, y1, label)``,
+    # ordered by the per-case index both arms were numbered with, so the paint
+    # order and the ``annotation|band|<n>`` ids agree by construction rather than
+    # by the arms happening to be appended the right way round.
+    #
+    # EACH BAND SPANS THE OTHER AXIS IN FULL, because the band's claim is about ONE
+    # axis: a tolerance band that stopped short of the plot's edge would be
+    # asserting something about x it was never given.
+    #
+    # THE X ARM TAKES PHASE 903'S BOUNDARIES, not its centres — which is where the
+    # band differs from the event marker drawn from the same address. A marker is a
+    # POSITION and a band is an EXTENT, so "Q2 to Q3" runs from Q2's band START to
+    # Q3's band END. On a continuous temporal axis a date IS a position, so the
+    # band runs between the two mapped days and there are no boundaries to take.
+    range_band_rects: list[tuple[int, float, float, float, float, Value]] = [
+        (i, _r2(plot_x0), y_scale(hi), _r2(plot_x1), y_scale(lo), lbl) for i, lo, hi, lbl in value_bands
+    ] + [
+        (
+            i,
+            x_scale(float(a)) if is_temporal else boundary_x(a),
+            _r2(plot_y0),
+            x_scale(float(b)) if is_temporal else boundary_x(b + 1),
+            _r2(plot_y1),
+            lbl,
+        )
+        for i, a, b, lbl in x_bands
+    ]
+    range_band_rects.sort(key=lambda t: t[0])
+    # The band's ink: ``currentColor`` as a FILL at ``_BAND_OPACITY``, with no
+    # stroke. §4l's prohibition is what makes this one line: the wire carries no
+    # colour, no opacity and no edge, so there is nothing here to read off the
+    # annotation.
+    band_style = _style_fill_opacity(_INK, _BAND_OPACITY)
+    range_band_shapes: list[Value] = [
+        _rectangle(
+            x0,
+            y0,
+            _r2(x1 - x0),
+            _r2(y1 - y0),
+            # No corner radius. A band is a region of the SPACE, and a rounded
+            # region would read as an object drawn on the chart rather than as
+            # part of its ground.
+            None,
+            _with_mark(band_style, f"annotation|band|{i}"),
+        )
+        for i, x0, y0, x1, y1, _ in range_band_rects
+    ]
+    event_style = _style_stroke_ink(_EVENT_OPACITY, _EVENT_STROKE_WIDTH)
+
+    def event_marker_x(i: int) -> float:
+        """The x an event marker's line stands at (Phase 1491). PHASE 903'S SPLIT,
+        applied to an address rather than to a datum: a BAND axis has no positions,
+        only extents, so the marker sits at the band's CENTRE — the same place the
+        band's own label sits. A CONTINUOUS axis has positions, so the marker sits
+        at the mapped value."""
+        at = event_markers[i][0]
+        return x_scale(float(at)) if is_temporal else centre_x(at)
+
+    event_marker_shapes: list[Value] = [
+        _line(
+            event_marker_x(i),
+            _r2(plot_y0),
+            event_marker_x(i),
+            _r2(plot_y1),
+            _with_mark(event_style, f"annotation|event|{i}"),
+        )
+        for i in range(len(event_markers))
+    ]
+    # The x each event marker's label must not reach — Phase 881's rule applied
+    # ALONG X, which is where this member earns its own phase.
+    #
+    # Markers close together are the normal case (five shocks in a decade land
+    # within a few pixels of each other), and the rule is: never overlapped, never
+    # nudged across another marker, SUPPRESSED on no fit. So a label's width budget
+    # runs to its NEIGHBOUR's line rather than to the plot edge, and the neighbour
+    # is the successor in ``(x, document index)`` order — total and stable, so the
+    # goldens pin one answer.
+    #
+    # Two markers on ONE position are legitimate (§4l says so explicitly, which is
+    # why identity is an ordinal rather than the address). They fall out of the
+    # same rule rather than needing one of their own: the earlier gets a budget of
+    # zero and is suppressed, the later runs to the next distinct position.
+    event_marker_xs = [event_marker_x(i) for i in range(len(event_markers))]
+    event_label_right = _label_right_of(event_marker_xs, plot_x1)
+    annotation_label_shapes: list[Value] = []
+    for v, lbl in reference_lines:
+        if lbl is None:
+            continue
+        baseline = y_scale(v) - _ANNOTATION_LABEL_NUDGE_Y
+        x = plot_x0 + _ANNOTATION_LABEL_OFFSET_X
+        annotation_label_shapes += annotation_label_shapes_for(
+            x,
+            baseline,
+            # The width budget runs to the PLOT's right edge: beyond it lies the
+            # legend column or the right margin, and a label that ran into either
+            # is the collision the gate exists to refuse.
+            max(0.0, plot_x1 - x - _ANNOTATION_LABEL_PADDING),
+            max(0.0, baseline - plot_y0 - _ANNOTATION_LABEL_PADDING),
+            lbl,
+        )
+    # Phase 1491 — the event markers' labels, after the reference lines' and in
+    # document order within their own case. Both families are rung 4, so this is a
+    # tie inside a rung; ordering by case keeps every pre-1491 golden
+    # byte-identical, and §4l's tiebreak is honoured inside each run.
+    for i, (_, lbl) in enumerate(event_markers):
+        if lbl is None:
+            continue
+        # AT THE TOP OF THE PLOT, beside the line. Top rather than beside the mark
+        # it names, because a vertical marker names no single datum — it names the
+        # whole column of the picture — and the top is the one place on that column
+        # no series occupies by construction.
+        x = event_marker_x(i) + _ANNOTATION_LABEL_OFFSET_X
+        baseline = plot_y0 + _ANNOTATION_LABEL_FONT_SIZE + _ANNOTATION_LABEL_NUDGE_Y
+        annotation_label_shapes += annotation_label_shapes_for(
+            x,
+            baseline,
+            max(0.0, event_label_right[i] - x - _ANNOTATION_LABEL_PADDING),
+            # The vertical budget is the plot's own height: one line always fits
+            # it, which is the honest statement — markers collide along X, and that
+            # is the axis the gate is really measuring.
+            max(0.0, plot_y1 - plot_y0 - _ANNOTATION_LABEL_PADDING),
+            lbl,
+        )
+    # Phase 1492 — the range bands' labels, after the other two cases'. All three
+    # are rung 4, so the case order here is a tie inside a rung and is chosen to
+    # keep every pre-1492 golden byte-identical.
+    for _, bx0, by0, bx1, by1, lbl in range_band_rects:
+        if lbl is None:
+            continue
+        # INSIDE THE BAND'S TOP EDGE, which is one rule serving both arms rather
+        # than two placements: the top-left corner of the band's own rectangle is
+        # the one point every band has, whichever axis it spans, and it is where a
+        # reader looks for the name of a region. Inside and not above, deliberately
+        # — a label ABOVE a value band would sit over the series, and a label above
+        # an x band would leave the plot entirely.
+        x = bx0 + _ANNOTATION_LABEL_OFFSET_X
+        baseline = by0 + _ANNOTATION_LABEL_FONT_SIZE + _ANNOTATION_LABEL_NUDGE_Y
+        annotation_label_shapes += annotation_label_shapes_for(
+            x,
+            baseline,
+            # BOTH BUDGETS ARE THE BAND'S OWN, not the plot's, and that is what
+            # makes this member's gate bite where the other two's do not. A narrow
+            # x band is the ordinary case — a fortnight on a decade axis — and its
+            # name will not fit inside it. Suppressed, per Phase 881, and the band
+            # still draws.
+            max(0.0, bx1 - x - _ANNOTATION_LABEL_PADDING),
+            max(0.0, by1 - by0 - _ANNOTATION_LABEL_PADDING),
+            lbl,
+        )
+    # Phase 2654 — the x reference lines' labels, last of the rung: at the top of
+    # the plot beside the line, the width budget running to the next line (the
+    # event markers' rule).
+    reference_x_xs = [x_scale(v) for v, _ in reference_lines_x]
+    reference_x_right = _label_right_of(reference_x_xs, plot_x1)
+    for i, (_, lbl) in enumerate(reference_lines_x):
+        if lbl is None:
+            continue
+        x = reference_x_xs[i] + _ANNOTATION_LABEL_OFFSET_X
+        baseline = plot_y0 + _ANNOTATION_LABEL_FONT_SIZE + _ANNOTATION_LABEL_NUDGE_Y
+        annotation_label_shapes += annotation_label_shapes_for(
+            x,
+            baseline,
+            max(0.0, reference_x_right[i] - x - _ANNOTATION_LABEL_PADDING),
+            max(0.0, plot_y1 - plot_y0 - _ANNOTATION_LABEL_PADDING),
+            lbl,
+        )
+    return _AnnotationMarks(
+        annotation_label_boxes=annotation_label_boxes,
+        reference_line_shapes=reference_line_shapes,
+        range_band_shapes=range_band_shapes,
+        event_marker_shapes=event_marker_shapes,
+        annotation_label_shapes=annotation_label_shapes,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _DataLabels:
+    """What the data-label stage hands to the stages after it."""
+
+    data_label_shapes: list[Value]
+
+
+def _data_labels(
+    spec: ChartSpec,
+    data: _SeriesData,
+    v_axis: _ValueAxis,
+    frm: _Frame,
+    legend_box: _LegendLayout,
+    plot: _PlotArea,
+    marks: _SeriesMarks,
+    annotations: _AnnotationMarks,
+) -> _DataLabels:
+    """Stage 10 (``dataLabels``): the values written at the bar caps and line ends, each measured against
+    the room the frame left and the annotation labels' boxes.
+    """
+    n = data.n
+    series = data.series
+    m = data.m
+    stacked = data.stacked
+    cums_for = data.cums_for
+    y_unit_label = v_axis.y_unit_label
+    y_tick_text = v_axis.y_tick_text
+    subtitle_band = frm.subtitle_band
+    plot_x0 = frm.plot_x0
+    legend_pos = legend_box.legend_pos
+    plot_x1 = plot.plot_x1
+    band_w = plot.band_w
+    plot_y0 = plot.plot_y0
+    plot_y1 = plot.plot_y1
+    y_scale = plot.y_scale
+    x_centre = marks.x_centre
+    stacked_bar_w = marks.stacked_bar_w
+    grouped_sub_w = marks.grouped_sub_w
+    grouped_bar_w = marks.grouped_bar_w
+    stacked_bar_x = marks.stacked_bar_x
+    grouped_bar_x = marks.grouped_bar_x
+    annotation_label_boxes = annotations.annotation_label_boxes
     # ── Data labels (Phase 881) — the values, written selectively ────────────
     #
     # Two states and no third: ``Off`` (the default, and what an absent field
@@ -3386,7 +4061,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     data_labels_on = (spec.data_labels or _DATA_LABEL_MODE_DEFAULT) == "Ends"
     data_label_line = _text_line_height(_DATA_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR)
     data_label_shapes: list[Value] = []
-
     # ── The rooms a label is measured against (Phase 3194, D82) ──
     #
     #   1. THE TOP BAND. Above a positive cap and above an end label the room runs
@@ -3417,10 +4091,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     for edge in top_band_edges:
         top_band_bottom = max(top_band_bottom, edge)
     ceiling = _r2(min(top_band_bottom, plot_y0) + _DATA_LABEL_PADDING)
-
-    # ``(x0, y0, x1, y1)`` of every admitted annotation label, filled by the
-    # annotation pass below, which runs before the data labels are placed.
-    annotation_label_boxes: list[tuple[float, float, float, float]] = []
 
     def meets_annotation(anchor: str, x: float, baseline: float, text: str) -> bool:
         """Whether a label's box, grown by the padding, meets an annotation label's."""
@@ -3537,259 +4207,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             lambda baseline, text: push_data_label(anchor, label_x, baseline, max_width, baseline - ceiling, text)
         )
 
-    # ── Annotations (Phase 1490 — §4l) — the marks, then the labels ──────────
-    #
-    # TWO lists, not one, because §4l's draw order separates them: the lines sit
-    # in front of the series (rung 3) and EVERY annotation label is last, above
-    # all marks (rung 4). Within each rung the tie is document order inside the
-    # case, which is the same order ``<n>`` counts in — so the mark id and the
-    # paint order are read off one list and cannot disagree.
-    #
-    # The order is stated in the design doc, pinned by the goldens, and left to no
-    # stylesheet on purpose: in inline SVG z-order IS emission order, so a host
-    # that painted these in a different sequence would still produce a valid
-    # document showing a different picture, and no schema or validator could see it.
-    reference_style = _style_stroke_ink(_REFERENCE_OPACITY, _REFERENCE_STROKE_WIDTH)
-
-    # ``Quiet`` — the vocabulary's own word for subordinate text, and the only
-    # label in this lowering that takes it (the visible title is ``Loud``, every
-    # other label ``Normal``). An annotation label NAMES a line the picture has
-    # already drawn, so it should not compete with the values and the axis names
-    # that carry the data; it is also what makes an annotation label identifiable
-    # in a lowered drawing at all, since a ``Start``-anchored muted 12px label is
-    # otherwise exactly what a Phase-881 endpoint data label is.
-    annotation_label_style = _text_style(_LABEL_OPACITY, "Start", _ANNOTATION_LABEL_FONT_SIZE, "Quiet")
-
-    def annotation_label_shapes_for(
-        x: float, baseline: float, max_width: float, max_height: float, t: Value
-    ) -> list[Value]:
-        """An annotation label, under Phase 881's rule and the Phase 1143 text
-        contract at once. ``text_fits_box`` is the single predicate and a no-fit is
-        a SUPPRESSION — never a clip, never an overlap, never a nudge onto a mark —
-        but it can only be asked of a ``Literal`` (a bare string here): the text
-        behind a ``Bound`` or an ``I18n`` arm is not known at lowering time, and
-        measuring text that is not the text drawn is silently wrong. So a
-        non-literal label is admitted on PRESENCE and may overrun, which is the
-        same honest boundary the text contract draws for truncation. A suppressed
-        label never suppresses its annotation: the line still draws."""
-        literal = _literal_text_of(t)
-        fits = (
-            True
-            if literal is None
-            else text_fits_box(_ANNOTATION_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR, max_width, max_height, literal)
-        )
-        if not fits:
-            return []
-        lx = _r2(x)
-        lb = _r2(baseline)
-        # Phase 3194 — the box it occupies, for the data labels to yield to: its
-        # measured width, or for a non-literal arm (text unknown here) the whole
-        # budget it was admitted against; one line above its baseline.
-        w = max_width if literal is None else _text_width(_ANNOTATION_LABEL_FONT_SIZE, literal)
-        annotation_label_boxes.append(
-            (lx, lb - _text_line_height(_ANNOTATION_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR), lx + w, lb)
-        )
-        return [_label(lx, lb, t, annotation_label_style)]
-
-    # Phase 642 identity: ``annotation|<case>|<n>``, with ``<n>`` the
-    # document-order index within this case. NOT the value itself — a float has no
-    # canonical string form the wire defines, and an ordinal is unique by
-    # construction and moved by no data change.
-    reference_line_shapes: list[Value] = [
-        _line(
-            _r2(plot_x0),
-            y_scale(v),
-            _r2(plot_x1),
-            y_scale(v),
-            _with_mark(reference_style, f"annotation|reference|{i}"),
-        )
-        for i, (v, _) in enumerate(reference_lines)
-    ]
-    reference_line_shapes += [
-        # Phase 2654 — the x reference lines: the same line standing across the
-        # plot's height at a numeric x, numbered in their own case.
-        _line(
-            x_scale(v),
-            _r2(plot_y0),
-            x_scale(v),
-            _r2(plot_y1),
-            _with_mark(reference_style, f"annotation|referencex|{i}"),
-        )
-        for i, (v, _) in enumerate(reference_lines_x)
-    ]
-
-    # The range bands as PLOT RECTANGLES — ``(index, x0, y0, x1, y1, label)``,
-    # ordered by the per-case index both arms were numbered with, so the paint
-    # order and the ``annotation|band|<n>`` ids agree by construction rather than
-    # by the arms happening to be appended the right way round.
-    #
-    # EACH BAND SPANS THE OTHER AXIS IN FULL, because the band's claim is about ONE
-    # axis: a tolerance band that stopped short of the plot's edge would be
-    # asserting something about x it was never given.
-    #
-    # THE X ARM TAKES PHASE 903'S BOUNDARIES, not its centres — which is where the
-    # band differs from the event marker drawn from the same address. A marker is a
-    # POSITION and a band is an EXTENT, so "Q2 to Q3" runs from Q2's band START to
-    # Q3's band END. On a continuous temporal axis a date IS a position, so the
-    # band runs between the two mapped days and there are no boundaries to take.
-    range_band_rects: list[tuple[int, float, float, float, float, Value]] = [
-        (i, _r2(plot_x0), y_scale(hi), _r2(plot_x1), y_scale(lo), lbl) for i, lo, hi, lbl in value_bands
-    ] + [
-        (
-            i,
-            x_scale(float(a)) if is_temporal else boundary_x(a),
-            _r2(plot_y0),
-            x_scale(float(b)) if is_temporal else boundary_x(b + 1),
-            _r2(plot_y1),
-            lbl,
-        )
-        for i, a, b, lbl in x_bands
-    ]
-    range_band_rects.sort(key=lambda t: t[0])
-
-    # The band's ink: ``currentColor`` as a FILL at ``_BAND_OPACITY``, with no
-    # stroke. §4l's prohibition is what makes this one line: the wire carries no
-    # colour, no opacity and no edge, so there is nothing here to read off the
-    # annotation.
-    band_style = _style_fill_opacity(_INK, _BAND_OPACITY)
-
-    range_band_shapes: list[Value] = [
-        _rectangle(
-            x0,
-            y0,
-            _r2(x1 - x0),
-            _r2(y1 - y0),
-            # No corner radius. A band is a region of the SPACE, and a rounded
-            # region would read as an object drawn on the chart rather than as
-            # part of its ground.
-            None,
-            _with_mark(band_style, f"annotation|band|{i}"),
-        )
-        for i, x0, y0, x1, y1, _ in range_band_rects
-    ]
-
-    event_style = _style_stroke_ink(_EVENT_OPACITY, _EVENT_STROKE_WIDTH)
-
-    def event_marker_x(i: int) -> float:
-        """The x an event marker's line stands at (Phase 1491). PHASE 903'S SPLIT,
-        applied to an address rather than to a datum: a BAND axis has no positions,
-        only extents, so the marker sits at the band's CENTRE — the same place the
-        band's own label sits. A CONTINUOUS axis has positions, so the marker sits
-        at the mapped value."""
-        at = event_markers[i][0]
-        return x_scale(float(at)) if is_temporal else centre_x(at)
-
-    event_marker_shapes: list[Value] = [
-        _line(
-            event_marker_x(i),
-            _r2(plot_y0),
-            event_marker_x(i),
-            _r2(plot_y1),
-            _with_mark(event_style, f"annotation|event|{i}"),
-        )
-        for i in range(len(event_markers))
-    ]
-
-    # The x each event marker's label must not reach — Phase 881's rule applied
-    # ALONG X, which is where this member earns its own phase.
-    #
-    # Markers close together are the normal case (five shocks in a decade land
-    # within a few pixels of each other), and the rule is: never overlapped, never
-    # nudged across another marker, SUPPRESSED on no fit. So a label's width budget
-    # runs to its NEIGHBOUR's line rather than to the plot edge, and the neighbour
-    # is the successor in ``(x, document index)`` order — total and stable, so the
-    # goldens pin one answer.
-    #
-    # Two markers on ONE position are legitimate (§4l says so explicitly, which is
-    # why identity is an ordinal rather than the address). They fall out of the
-    # same rule rather than needing one of their own: the earlier gets a budget of
-    # zero and is suppressed, the later runs to the next distinct position.
-    event_marker_xs = [event_marker_x(i) for i in range(len(event_markers))]
-    event_label_right = _label_right_of(event_marker_xs, plot_x1)
-
-    annotation_label_shapes: list[Value] = []
-    for v, lbl in reference_lines:
-        if lbl is None:
-            continue
-        baseline = y_scale(v) - _ANNOTATION_LABEL_NUDGE_Y
-        x = plot_x0 + _ANNOTATION_LABEL_OFFSET_X
-        annotation_label_shapes += annotation_label_shapes_for(
-            x,
-            baseline,
-            # The width budget runs to the PLOT's right edge: beyond it lies the
-            # legend column or the right margin, and a label that ran into either
-            # is the collision the gate exists to refuse.
-            max(0.0, plot_x1 - x - _ANNOTATION_LABEL_PADDING),
-            max(0.0, baseline - plot_y0 - _ANNOTATION_LABEL_PADDING),
-            lbl,
-        )
-    # Phase 1491 — the event markers' labels, after the reference lines' and in
-    # document order within their own case. Both families are rung 4, so this is a
-    # tie inside a rung; ordering by case keeps every pre-1491 golden
-    # byte-identical, and §4l's tiebreak is honoured inside each run.
-    for i, (_, lbl) in enumerate(event_markers):
-        if lbl is None:
-            continue
-        # AT THE TOP OF THE PLOT, beside the line. Top rather than beside the mark
-        # it names, because a vertical marker names no single datum — it names the
-        # whole column of the picture — and the top is the one place on that column
-        # no series occupies by construction.
-        x = event_marker_x(i) + _ANNOTATION_LABEL_OFFSET_X
-        baseline = plot_y0 + _ANNOTATION_LABEL_FONT_SIZE + _ANNOTATION_LABEL_NUDGE_Y
-        annotation_label_shapes += annotation_label_shapes_for(
-            x,
-            baseline,
-            max(0.0, event_label_right[i] - x - _ANNOTATION_LABEL_PADDING),
-            # The vertical budget is the plot's own height: one line always fits
-            # it, which is the honest statement — markers collide along X, and that
-            # is the axis the gate is really measuring.
-            max(0.0, plot_y1 - plot_y0 - _ANNOTATION_LABEL_PADDING),
-            lbl,
-        )
-    # Phase 1492 — the range bands' labels, after the other two cases'. All three
-    # are rung 4, so the case order here is a tie inside a rung and is chosen to
-    # keep every pre-1492 golden byte-identical.
-    for _, bx0, by0, bx1, by1, lbl in range_band_rects:
-        if lbl is None:
-            continue
-        # INSIDE THE BAND'S TOP EDGE, which is one rule serving both arms rather
-        # than two placements: the top-left corner of the band's own rectangle is
-        # the one point every band has, whichever axis it spans, and it is where a
-        # reader looks for the name of a region. Inside and not above, deliberately
-        # — a label ABOVE a value band would sit over the series, and a label above
-        # an x band would leave the plot entirely.
-        x = bx0 + _ANNOTATION_LABEL_OFFSET_X
-        baseline = by0 + _ANNOTATION_LABEL_FONT_SIZE + _ANNOTATION_LABEL_NUDGE_Y
-        annotation_label_shapes += annotation_label_shapes_for(
-            x,
-            baseline,
-            # BOTH BUDGETS ARE THE BAND'S OWN, not the plot's, and that is what
-            # makes this member's gate bite where the other two's do not. A narrow
-            # x band is the ordinary case — a fortnight on a decade axis — and its
-            # name will not fit inside it. Suppressed, per Phase 881, and the band
-            # still draws.
-            max(0.0, bx1 - x - _ANNOTATION_LABEL_PADDING),
-            max(0.0, by1 - by0 - _ANNOTATION_LABEL_PADDING),
-            lbl,
-        )
-    # Phase 2654 — the x reference lines' labels, last of the rung: at the top of
-    # the plot beside the line, the width budget running to the next line (the
-    # event markers' rule).
-    reference_x_xs = [x_scale(v) for v, _ in reference_lines_x]
-    reference_x_right = _label_right_of(reference_x_xs, plot_x1)
-    for i, (_, lbl) in enumerate(reference_lines_x):
-        if lbl is None:
-            continue
-        x = reference_x_xs[i] + _ANNOTATION_LABEL_OFFSET_X
-        baseline = plot_y0 + _ANNOTATION_LABEL_FONT_SIZE + _ANNOTATION_LABEL_NUDGE_Y
-        annotation_label_shapes += annotation_label_shapes_for(
-            x,
-            baseline,
-            max(0.0, reference_x_right[i] - x - _ANNOTATION_LABEL_PADDING),
-            max(0.0, plot_y1 - plot_y0 - _ANNOTATION_LABEL_PADDING),
-            lbl,
-        )
-
     # Phase 3194 — the data labels are placed after the annotation labels are
     # known, so they can yield to them; they are still DRAWN in their own slot.
     if data_labels_on:
@@ -3823,7 +4240,35 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             push_endpoint_labels(lambda j: last_cums[j + 1] if series[j][n - 1] is not None else None)
         elif spec.kind in ("Line", "Area"):
             push_endpoint_labels(lambda j: series[j][n - 1])
+    return _DataLabels(data_label_shapes=data_label_shapes)
 
+
+@dataclass(frozen=True, slots=True)
+class _LegendAndTitles:
+    """What the legend-and-titles stage hands to the assembly."""
+
+    legend: list[Value]
+    title_shapes: list[Value]
+    subtitle_shapes: list[Value]
+
+
+def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, plot: _PlotArea) -> _LegendAndTitles:
+    """Stage 11 (``legendAndTitles``): the legend shapes and the title and subtitle."""
+    tick_size = frm.tick_size
+    title_size = frm.title_size
+    subtitle_size = frm.subtitle_size
+    subtitle_band = frm.subtitle_band
+    bound_text = frm.bound_text
+    plot_x0 = frm.plot_x0
+    legend_entries = legend_box.legend_entries
+    legend_swatches = legend_box.legend_swatches
+    band_entry_width = legend_box.band_entry_width
+    legend_pos = legend_box.legend_pos
+    legend_texts = legend_box.legend_texts
+    legend_band_h = legend_box.legend_band_h
+    plot_x1 = plot.plot_x1
+    plot_w = plot.plot_w
+    plot_y0 = plot.plot_y0
     # ── Legend (Phase 880) — one entry list, four placements ──
     #
     # COLUMN (``Right``, the shipped default): one row per entry, each a swatch
@@ -3910,13 +4355,11 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             )
             # The same ``band_entry_width`` the overflow rule measured against.
             lx_acc += band_entry_width(legend_texts[j])
-
     # ── Visible title (a Label — bigger + emphasised) ──
     title_x = _r2(plot_x0)
     title_shapes: list[Value] = []
     if spec.title is not None:
         title_shapes.append(_label(title_x, 22.0, spec.title, _text_style(None, "Start", title_size, "Loud")))
-
     # ── Subtitle (Phase 878) — the muted line under the title ──
     #
     # MUTED (label-role opacity, not full-strength ink) and SMALLER than the
@@ -3934,73 +4377,34 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
                 _text_style(_LABEL_OPACITY, "Start", subtitle_size, "Normal"),
             )
         )
+    return _LegendAndTitles(legend=legend, title_shapes=title_shapes, subtitle_shapes=subtitle_shapes)
 
-    # Pie is polar — no axes/gridlines/tick chrome; every other arm assembles
-    # the shared cartesian chrome in painter's order: gridlines (h then v),
-    # the zero baseline, axes, tick marks, y-tick + x labels, axis titles,
-    # series, legend, chart title. Since Phase 880 BOTH arms take the same
-    # ``legend`` in the same slot — geometry, then legend, then titles.
-    if spec.kind == "Pie":
-        shapes: list[Value] = (
-            _pie_shapes(
-                spec,
-                categories,
-                n,
-                pie_refused,
-                pie_fractions,
-                plot_x0,
-                plot_x1,
-                plot_y0,
-                plot_y1,
-                [0.0 if v is None else v for v in pie_values],
-                datum_tip,
-            )
-            + legend
-            + title_shapes
-            + subtitle_shapes
-        )
-    else:
-        shapes = (
-            # Phase 1492 (§4l rung 1) — the RANGE BANDS, first of everything:
-            # behind the series, and behind the grid and axes with it. In inline
-            # SVG z-order IS emission order, so a host that emitted a band after
-            # its series would draw a tinted rectangle OVER the data: a valid
-            # document, a different picture, and nothing in a schema or a
-            # validator could see it. Before the GRID too, not merely before the
-            # series — a gridline is chrome for reading positions off the plot,
-            # and chrome a band covered would go missing exactly where the band
-            # drew attention.
-            range_band_shapes
-            + gridlines
-            + x_gridlines
-            + zero_line
-            + axes
-            + tick_marks
-            + y_tick_labels
-            + x_labels
-            + axis_titles
-            + series_shapes
-            # Phase 881 — the values sit ON the series, so they are painted
-            # straight after it and before the legend.
-            + data_label_shapes
-            # Phase 1490 (§4l rung 3) — reference lines in FRONT of the series. A
-            # threshold drawn under the bars it measures is a threshold the reader
-            # cannot check the bars against.
-            + reference_line_shapes
-            # Phase 1491 (§4l rung 3, beside the reference lines) — the event
-            # markers, also in FRONT of the series.
-            + event_marker_shapes
-            + legend
-            + title_shapes
-            + subtitle_shapes
-            # Phase 1490 (§4l rung 4) — every annotation label LAST, above all
-            # marks. Last literally, and not merely after the series: the label is
-            # the only part of an annotation that carries authored words, and a
-            # rung that put it under the legend column would suppress it on
-            # exactly the charts that are busiest.
-            + annotation_label_shapes
-        )
 
+def _accessible_summary_of(
+    spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, x_axis: _CategoryAxis, frm: _Frame
+) -> str | None:
+    """Stage 13 (``accessibleSummaryOf``): the accessible description, or ``None`` for a refused pie."""
+    categories = data.categories
+    n = data.n
+    withheld = data.withheld
+    series = data.series
+    m = data.m
+    stacked = data.stacked
+    reference_lines = data.reference_lines
+    value_bands = data.value_bands
+    size_field = data.size_field
+    path_field = data.path_field
+    reference_lines_x = data.reference_lines_x
+    y_unit_label = v_axis.y_unit_label
+    y_tick_text = v_axis.y_tick_text
+    is_temporal = x_axis.is_temporal
+    event_markers = x_axis.event_markers
+    x_bands = x_axis.x_bands
+    is_continuous_x = x_axis.is_continuous_x
+    x_nice_lo = x_axis.x_nice_lo
+    x_nice_hi = x_axis.x_nice_hi
+    x_tick_text = x_axis.x_tick_text
+    pie_refused = frm.pie_refused
     # ── The accessible summary (Phase 921) ───────────────────────────────────
     #
     # The grammar is stated at the section head above and normatively in §4i;
@@ -4177,7 +4581,125 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
             clauses.append(f"Sorted by {_clamp_text(_SUMMARY_MAX_NAME_CHARS, sort[0])}, {direction_words}")
 
         accessible_summary = _clamp_text(_SUMMARY_MAX_CHARS, _SUMMARY_CLAUSE_SEPARATOR.join(clauses) + ".")
+    return accessible_summary
 
+
+# ─── The staged lowering (Phase 2800) ────────────────────────────────────────
+#
+# ``_lower_series`` composes the stages above in the reference host's order: series
+# data, value axis, category axis, frame, legend layout, plot area, axis chrome,
+# series marks, annotations, data labels, legend and titles, then the painter's-order
+# assembly and the accessible summary. Each stage is a pure function of the spec and
+# the records of the stages before it; its body is the original statements, moved,
+# and its record is exactly what a later stage reads. Every stage runs for every
+# kind, in the order the single function ran them, so the drawing is byte-identical
+# to the unstaged lowering.
+def _lower_series(spec: ChartSpec, rows: list[Mapping[str, object]]) -> Obj:
+    """Lower a series chart (every kind but Heatmap) through the stages, in order."""
+    data = _series_data(spec, rows)
+    v_axis = _value_axis(spec, data)
+    x_axis = _category_axis(spec, data)
+    frm = _frame(spec, data, v_axis, x_axis)
+    legend_box = _legend_layout(spec, data, frm)
+    plot = _plot_area(spec, data, v_axis, x_axis, frm, legend_box)
+    chrome = _axis_chrome(spec, data, v_axis, x_axis, frm, legend_box, plot)
+    marks = _series_marks(spec, data, v_axis, x_axis, frm, plot)
+    annotations = _annotation_marks(data, x_axis, frm, plot)
+    labels = _data_labels(spec, data, v_axis, frm, legend_box, plot, marks, annotations)
+    titles = _legend_and_titles(spec, frm, legend_box, plot)
+    categories = data.categories
+    n = data.n
+    datum_tip = v_axis.datum_tip
+    plot_x0 = frm.plot_x0
+    pie_values = frm.pie_values
+    pie_refused = frm.pie_refused
+    pie_fractions = frm.pie_fractions
+    plot_x1 = plot.plot_x1
+    plot_y0 = plot.plot_y0
+    plot_y1 = plot.plot_y1
+    gridlines = chrome.gridlines
+    x_gridlines = chrome.x_gridlines
+    zero_line = chrome.zero_line
+    axes = chrome.axes
+    tick_marks = chrome.tick_marks
+    y_tick_labels = chrome.y_tick_labels
+    x_labels = chrome.x_labels
+    axis_titles = chrome.axis_titles
+    series_shapes = marks.series_shapes
+    reference_line_shapes = annotations.reference_line_shapes
+    range_band_shapes = annotations.range_band_shapes
+    event_marker_shapes = annotations.event_marker_shapes
+    annotation_label_shapes = annotations.annotation_label_shapes
+    data_label_shapes = labels.data_label_shapes
+    legend = titles.legend
+    title_shapes = titles.title_shapes
+    subtitle_shapes = titles.subtitle_shapes
+    # Pie is polar — no axes/gridlines/tick chrome; every other arm assembles
+    # the shared cartesian chrome in painter's order: gridlines (h then v),
+    # the zero baseline, axes, tick marks, y-tick + x labels, axis titles,
+    # series, legend, chart title. Since Phase 880 BOTH arms take the same
+    # ``legend`` in the same slot — geometry, then legend, then titles.
+    if spec.kind == "Pie":
+        shapes: list[Value] = (
+            _pie_shapes(
+                spec,
+                categories,
+                n,
+                pie_refused,
+                pie_fractions,
+                plot_x0,
+                plot_x1,
+                plot_y0,
+                plot_y1,
+                [0.0 if v is None else v for v in pie_values],
+                datum_tip,
+            )
+            + legend
+            + title_shapes
+            + subtitle_shapes
+        )
+    else:
+        shapes = (
+            # Phase 1492 (§4l rung 1) — the RANGE BANDS, first of everything:
+            # behind the series, and behind the grid and axes with it. In inline
+            # SVG z-order IS emission order, so a host that emitted a band after
+            # its series would draw a tinted rectangle OVER the data: a valid
+            # document, a different picture, and nothing in a schema or a
+            # validator could see it. Before the GRID too, not merely before the
+            # series — a gridline is chrome for reading positions off the plot,
+            # and chrome a band covered would go missing exactly where the band
+            # drew attention.
+            range_band_shapes
+            + gridlines
+            + x_gridlines
+            + zero_line
+            + axes
+            + tick_marks
+            + y_tick_labels
+            + x_labels
+            + axis_titles
+            + series_shapes
+            # Phase 881 — the values sit ON the series, so they are painted
+            # straight after it and before the legend.
+            + data_label_shapes
+            # Phase 1490 (§4l rung 3) — reference lines in FRONT of the series. A
+            # threshold drawn under the bars it measures is a threshold the reader
+            # cannot check the bars against.
+            + reference_line_shapes
+            # Phase 1491 (§4l rung 3, beside the reference lines) — the event
+            # markers, also in FRONT of the series.
+            + event_marker_shapes
+            + legend
+            + title_shapes
+            + subtitle_shapes
+            # Phase 1490 (§4l rung 4) — every annotation label LAST, above all
+            # marks. Last literally, and not merely after the series: the label is
+            # the only part of an annotation that carries authored words, and a
+            # rung that put it under the legend column would suppress it on
+            # exactly the charts that are busiest.
+            + annotation_label_shapes
+        )
+    accessible_summary = _accessible_summary_of(spec, data, v_axis, x_axis, frm)
     kind_fields: dict[str, Value] = {
         "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": _W, "height": _H}),
         "shapes": Arr(shapes),

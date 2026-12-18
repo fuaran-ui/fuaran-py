@@ -2536,7 +2536,6 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:  # noqa
     #
     # The pie arm's shares are resolved here for the same reason: its legend
     # labels carry them ("name (NN%)"), so they are layout input, not output.
-    is_pie = spec.kind == "Pie"
     # Phase 2809 — a missing or withheld category (``None``) takes no share.
     pie_values: list[float | None] = series[0] if is_pie and m == 1 else []
     pie_total = sum(v for v in pie_values if v is not None)

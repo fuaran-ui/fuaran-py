@@ -523,8 +523,15 @@ def _cast_cell(ty: str, c: Cell) -> Result[Cell, EvalError]:  # noqa: C901, PLR0
 
 
 def _round_half_away(x: float) -> float:
-    """Round half away from zero — host-independent (not banker's rounding)."""
-    return math.floor(x + 0.5) if x >= 0.0 else math.ceil(x - 0.5)
+    """Round half away from zero — host-independent (not banker's rounding). The fraction is read
+    EXACTLY, ``x - floor x`` (or ``ceil x - x`` below zero), and compared with one half, as the
+    reference does (fuaran-core#623): ``floor (x + 0.5)`` rounded the sum first, so
+    0.49999999999999994 answered 1 and an odd whole float between 2^52 and 2^53 the next one up."""
+    if x >= 0.0:
+        f = float(math.floor(x))
+        return f + 1.0 if x - f >= 0.5 else f
+    c = float(math.ceil(x))
+    return c - 1.0 if c - x >= 0.5 else c
 
 
 def _scale_refused(scale: int) -> Err[EvalError] | None:
@@ -818,7 +825,11 @@ def _apply_scalar(fn: str, args: list[Cell]) -> Result[Cell, EvalError]:  # noqa
             return Ok(NULL)
         if fn == "abs":
             if c.kind == INT:
-                return Ok(cell_int(abs(c.value)))  # type: ignore[arg-type]
+                magnitude = abs(int(c.value))  # type: ignore[arg-type]
+                # fuaran-core#623: the magnitude of the least int32 is past the band, refused by name.
+                if magnitude > 2147483647:
+                    return Err(EvalError(TYPE_ERROR, f"abs overflowed int32: {magnitude}"))
+                return Ok(cell_int(magnitude))
             if c.kind == FLOAT:
                 return Ok(cell_float(abs(c.value)))  # type: ignore[arg-type]
             if c.kind == DECIMAL:
@@ -1359,6 +1370,16 @@ def _unpivot_typing(types: list[str]) -> str | None:
 
 def _agg_error(detail: str) -> Err[EvalError]:
     return Err(EvalError(AGG_ERROR, detail))
+
+
+def _rolling_mean(xs: list[float]) -> float:
+    """A window's mean. Where the window total left the float range while every value is finite, the
+    values are summed again at a quarter (exact for a normal value), divided, and scaled back by four,
+    as the reference does (fuaran-core#623); every other window answers the plain mean."""
+    total = _left_sum(xs)
+    if math.isinf(total) and all(math.isfinite(x) for x in xs):
+        return _left_sum([x * 0.25 for x in xs]) / len(xs) * 4.0
+    return total / len(xs)
 
 
 def _left_sum(xs: list[float]) -> float:
@@ -2122,7 +2143,7 @@ def _eval_window(f: Frame, spec: WindowSpec) -> Result[Frame, EvalError]:  # noq
             for i in range(n):
                 lo = max(0, i - 2)
                 nums = [x for x in (num_at(v) for v in vals[lo : i + 1]) if x is not None]
-                outs.append(NULL if not nums else cell_float(_left_sum(nums) / len(nums)))
+                outs.append(NULL if not nums else cell_float(_rolling_mean(nums)))
         for (orig_i, _), out in zip(ordered, outs, strict=True):
             computed.append((orig_i, out))
 

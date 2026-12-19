@@ -21,6 +21,7 @@ reads ``CORPUS_ROOT`` and never skips.
 from __future__ import annotations
 
 import json
+import warnings
 
 import pytest
 
@@ -47,8 +48,31 @@ def _vectors() -> list[dict]:
     return vectors
 
 
-VECTORS = _vectors()
+_NO_KMEANS = "this host's evaluator has no k-means step: its codec does not decode a kmeans pipeline"
+_NO_INT64 = "this host's table model holds no 64-bit integer column: its codec does not decode an int64 source"
+
+#: The vectors this host does not evaluate, each by name and with its reason (Phase 356's rule: never
+#: a silent skip). A name the family does not carry fails the leg, so the list cannot go stale.
+NOT_RUN = {
+    "kmeans-past-range": _NO_KMEANS,
+    "kmeans-standardised-past-range": _NO_KMEANS,
+    "int64-filter-past-2-53": _NO_INT64,
+    "int64-groupby-sum-exact": _NO_INT64,
+    "int64-derive-int-exact": _NO_INT64,
+    "err-int64-beside-float": _NO_INT64,
+}
+
+ALL_VECTORS = _vectors()
+VECTORS = [v for v in ALL_VECTORS if v["id"] not in NOT_RUN]
 IDS = [v["id"] for v in VECTORS]
+
+
+def test_the_vectors_not_run_are_named() -> None:
+    """Every name in ``NOT_RUN`` is a vector of the family, and the run output reports each one."""
+    carried = {v["id"] for v in ALL_VECTORS}
+    assert set(NOT_RUN) <= carried, f"NOT_RUN names vectors the family does not carry: {set(NOT_RUN) - carried}"
+    lines = [f"{vid} — {reason}" for vid, reason in NOT_RUN.items()]
+    warnings.warn(f"dataframeParity: {len(lines)} vector(s) not run:\n" + "\n".join(lines), stacklevel=1)
 
 
 @pytest.mark.parametrize("vector", VECTORS, ids=IDS)

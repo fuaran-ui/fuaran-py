@@ -6002,6 +6002,88 @@
             "replicates",
             "seed"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "lttb"
+            },
+            "threshold": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$param": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "$param"
+                  ]
+                }
+              ]
+            },
+            "withheld": {
+              "type": "string"
+            },
+            "x": {
+              "type": "string"
+            },
+            "y": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "threshold",
+            "x",
+            "y"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "envelopeBin"
+            },
+            "buckets": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$param": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "$param"
+                  ]
+                }
+              ]
+            },
+            "withheld": {
+              "type": "string"
+            },
+            "x": {
+              "type": "string"
+            },
+            "y": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "buckets",
+            "x",
+            "y"
+          ]
         }
       ]
     },

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "1b7b15be5e13c2b421ef05730d90ba8b3fbbb3f0347fe479cf74ca057917f23b"
+IDL_SHA256 = "7c4f93c600746b2f2ad9be3053d141d6fdf08f2b19d0cb49fe998cfe9a39ac0a"
 IDL_VERSION = 1
 
 
@@ -80,6 +80,7 @@ T_list_union_ChartAnnotation = T("list", of=T_union_ChartAnnotation)
 T_union_ChartScale = T("union", "ChartScale")
 T_record_ChartInterval = T("record", "ChartInterval")
 T_record_ChartSort = T("record", "ChartSort")
+T_enum_Orientation = T("enum", "Orientation")
 T_int = T("int")
 T_list_int = T("list", of=T_int)
 T_json = T("json")
@@ -90,7 +91,6 @@ T_list_record_ColumnErased = T("list", of=T_record_ColumnErased)
 T_record_DefaultSort = T("record", "DefaultSort")
 T_union_Binding_int = T("union", "Binding", args=(T_int,))
 T_record_StaticRows = T("record", "StaticRows")
-T_enum_Orientation = T("enum", "Orientation")
 T_record_DrawingHandle = T("record", "DrawingHandle")
 T_list_record_DrawingHandle = T("list", of=T_record_DrawingHandle)
 T_record_DrawingManipulation = T("record", "DrawingManipulation")
@@ -568,6 +568,8 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("sizeField", "optional", T_str),
         F("sortBy", "optional", T_record_ChartSort),
         F("pathField", "optional", T_str),
+        F("orientation", "omitDefault", T_enum_Orientation, default="Vertical"),
+        F("facetField", "optional", T_str),
         F("onPointClick", "optional", T_fn),
     ),
     "CodeBlock": (

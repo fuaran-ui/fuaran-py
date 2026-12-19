@@ -2744,6 +2744,10 @@ class Renderer:
         sort_by = (sort_field, sort_direction) if sort_field is not None and sort_direction is not None else None
         size_src = fields.get("sizeField")
         path_src = fields.get("pathField")
+        # Phase 2843 — the layout members, carried as declared: the lowering reads
+        # each only on the kinds that admit it.
+        orientation_src = fields.get("orientation")
+        facet_src = fields.get("facetField")
 
         spec = ChartSpec(
             kind=kind,
@@ -2766,6 +2770,8 @@ class Renderer:
             size_field=size_src if isinstance(size_src, str) else None,
             sort_by=sort_by,
             path_field=path_src if isinstance(path_src, str) else None,
+            orientation=orientation_src if isinstance(orientation_src, str) else None,
+            facet_field=facet_src if isinstance(facet_src, str) else None,
         )
         return spec, rows
 

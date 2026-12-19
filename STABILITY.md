@@ -13,6 +13,28 @@ The package is pre-1.0, so a minor version may break; this record is how a consu
 ones did. The wire format itself is governed by the shared specification and its conformance
 corpus, not by this file.
 
+## 0.15.0 (draft — the release act sets the version)
+
+### additive & wire-shape change — a horizontal Bar and facets under shared scales (Phase 2843, D86)
+
+- `fuaran_ui.schema.types`: `Chart` gains `orientation: Orientation = "Vertical"` (`orientation` on the wire, omitted
+  at `"Vertical"`) and `facet_field: str | None = None` (`facetField` on the wire, omitted when absent). Every chart
+  authored before them encodes byte-for-byte as it did. The structural layer (`fuaran_ui.schema.generated`) is
+  regenerated from the corpus's `idl.json`.
+- `fuaran_ui.ui`: `fuaran.chart(...)` gains the `orientation` and `facet_field` keywords, with the same defaults.
+- `fuaran_ui.charts`: `ChartSpec` gains `orientation` and `facet_field`, and `MAX_FACETS` (12) is exported. The
+  lowering follows the specification's chart-lowering layout rules (§3.6.43), byte-identical to the reference on
+  every `chart-lowering/layout/` vector, and no earlier golden moves:
+  - A `"Horizontal"` Bar on a category axis draws its categories down the left and its values along the bottom.
+    Its event markers and range bands are not drawn (`FUARAN207`).
+  - A facet column on a Bar, Line, Area or Scatter draws one panel per distinct value, in a near-square grid, under
+    the whole chart's scales. More than 12 panels is drawn as the refusal, and `table_model` returns `None`.
+  - `table_model` gains the facet column after the x column.
+  - On a kind that does not read it, each member is neutralised.
+- `fuaran_ui.renderer` (`render`): a chart's `orientation` and `facetField` reach the lowering.
+- `conformance/corpus` (the bundled snapshot, `idl.json` and `schema.json`) and `conformance/host-capability-manifest.json`
+  are re-synced to the corpus commit that adds the vectors and the two members.
+
 ## 0.14.0
 
 ### breaking in appearance — the reference stylesheet's new look: a style is painted once, and no automatic frame (Phase 3205)

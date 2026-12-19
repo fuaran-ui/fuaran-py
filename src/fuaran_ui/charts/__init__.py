@@ -1301,6 +1301,13 @@ class ChartSpec:
     size_field: str | None = None
     sort_by: tuple[str, str] | None = None
     path_field: str | None = None
+    #: Phase 2843 (D86) — the layout members: ``orientation="Horizontal"`` lays a
+    #: ``Bar``'s categories down the left with its bars extending right (``None``
+    #: means ``"Vertical"``); ``facet_field`` draws one panel per distinct value of
+    #: the column under shared scales (Bar, Line, Area, Scatter). A member the kind
+    #: does not read is NEUTRALISED.
+    orientation: str | None = None
+    facet_field: str | None = None
     # Phase 876 — the VALUE axis's number format, reusing the existing
     # ``Format`` vocabulary, carried as its canonical wire mapping
     # (``{"$type": "Currency", "isoCode": "GBP"}``). A WIRE field: a semantic
@@ -1446,6 +1453,28 @@ def _sort_applies(spec: ChartSpec) -> tuple[str, str] | None:
     if spec.x_scale == "Temporal" or spec.kind not in ("Bar", "Line", "Area", "Pie"):
         return None
     return spec.sort_by
+
+
+def _horizontal_applies(spec: ChartSpec) -> bool:
+    """Phase 2843 (D86) — whether a HORIZONTAL frame is drawn: a ``Bar`` declaring
+    ``"Horizontal"`` over a category axis. A temporal Bar is drawn vertical."""
+    return spec.kind == "Bar" and spec.orientation == "Horizontal" and spec.x_scale != "Temporal"
+
+
+def _facet_applies(spec: ChartSpec) -> str | None:
+    """Phase 2843 (D86) — the facet column, where the kind draws a facet grid."""
+    return spec.facet_field if spec.kind in ("Bar", "Line", "Area", "Scatter") else None
+
+
+def _facet_keys_of(field_name: str, rows: Sequence[Mapping[str, object]]) -> list[str]:
+    """Phase 2843 (D86) — the facet keys: each row's facet cell read as a category,
+    distinct, in first-appearance order."""
+    return list(dict.fromkeys(_string_of(r, field_name) for r in rows))
+
+
+#: Phase 2843 (D86) — the most facet panels one chart draws: the reference host's
+#: ``ChartLimits.defaults.MaxFacets``. A chart past it is refused, never truncated.
+MAX_FACETS = 12
 
 
 def _sorted_rows(spec: ChartSpec, rows: list[Mapping[str, object]]) -> list[Mapping[str, object]]:
@@ -2026,7 +2055,15 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:
         if len(derived) > MAX_SERIES:
             return _refusal(spec, f"Chart not rendered: {len(derived)} series exceeds the limit of {MAX_SERIES}.")
         spec = dataclasses.replace(spec, y_fields=tuple(derived))
-    return _lower_series(spec, rows)
+    # Phase 2843 (D86) — past the facet cap a chart is the refusal drawing, never
+    # truncated; faceted it is the grid; else one chart.
+    facet_field = _facet_applies(spec)
+    if facet_field is None:
+        return _lower_series(spec, rows, None, _layout_clauses_of(spec))
+    count = len(_facet_keys_of(facet_field, rows))
+    if count > MAX_FACETS:
+        return _refusal(spec, f"Chart not rendered: {count} facets exceeds the limit of {MAX_FACETS}.")
+    return _lower_faceted(spec, facet_field, rows)
 
 
 @dataclass(frozen=True, slots=True)
@@ -2530,9 +2567,30 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
 
 
 @dataclass(frozen=True, slots=True)
+class _Canvas:
+    """Phase 2843 (D86) — the canvas a chart is laid out on and its title's metrics: the reference host's
+    ``ChartStyle`` fields a facet panel overrides. Every chart but a facet panel is laid out on
+    ``_DEFAULT_CANVAS``.
+    """
+
+    width: float
+    height: float
+    margin_top: float
+    title_baseline_y: float
+    title_size: float
+    title_centred: bool
+
+
+_DEFAULT_CANVAS = _Canvas(
+    width=_W, height=_H, margin_top=_MARGIN_TOP, title_baseline_y=22.0, title_size=18.0, title_centred=False
+)
+
+
+@dataclass(frozen=True, slots=True)
 class _Frame:
     """What the frame stage hands to the stages after it."""
 
+    canvas: _Canvas
     tick_size: float
     title_size: float
     subtitle_size: float
@@ -2550,7 +2608,13 @@ class _Frame:
     pie_fractions: list[float]
 
 
-def _frame(spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, x_axis: _CategoryAxis) -> _Frame:
+def _frame(
+    spec: ChartSpec,
+    data: _SeriesData,
+    v_axis: _ValueAxis,
+    x_axis: _CategoryAxis,
+    canvas: _Canvas = _DEFAULT_CANVAS,
+) -> _Frame:
     """Stage 4 (``frame``): text metrics, the axis titles, the top and left margins and the pie's shares
     (layout input, so decided before the margins).
     """
@@ -2561,7 +2625,7 @@ def _frame(spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, x_axis: _Cate
     y_tick_text = v_axis.y_tick_text
     is_temporal = x_axis.is_temporal
     tick_size = _TICK_FONT_SIZE
-    title_size = 18.0
+    title_size = canvas.title_size
     subtitle_size = _SUBTITLE_FONT_SIZE
     # ── Text-metric layout (Phase 879) ───────────────────────────────────────
     #
@@ -2627,7 +2691,7 @@ def _frame(spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, x_axis: _Cate
     # moves too). Reserved only when a subtitle is present, so a chart without
     # one keeps the pre-878 layout byte-for-byte.
     subtitle_band = _text_line_height(subtitle_size, _TEXT_LINE_HEIGHT_FACTOR) if spec.subtitle is not None else 0.0
-    margin_top = _r2(_MARGIN_TOP + subtitle_band)
+    margin_top = _r2(canvas.margin_top + subtitle_band)
 
     def bound_text(font_size: float, extent: float, t: Value) -> Value:
         """Bound a title to the extent it runs along. Only a ``Literal`` can be
@@ -2643,7 +2707,7 @@ def _frame(spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, x_axis: _Cate
     # ── Left margin ──
     # The truncation budget is derived from the CEILING — a constant — so the
     # truncation that feeds the margin never depends on the margin it decides.
-    left_ceiling = _MARGIN_LEFT_MAX_SHARE * _W
+    left_ceiling = _MARGIN_LEFT_MAX_SHARE * canvas.width
     # Phase 878 — the rotated y-axis title occupies one LINE of the left margin,
     # outboard of the tick column. Only its line height (plus the padding beside
     # it) is reserved here: the title is rotated, so its LENGTH runs vertically
@@ -2686,6 +2750,7 @@ def _frame(spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, x_axis: _Cate
     pie_refused = is_pie and (m != 1 or any(v is not None and v < 0.0 for v in pie_values) or pie_total <= 0.0)
     pie_fractions = [(0.0 if v is None else v) / pie_total for v in pie_values] if is_pie and not pie_refused else []
     return _Frame(
+        canvas=canvas,
         tick_size=tick_size,
         title_size=title_size,
         subtitle_size=subtitle_size,
@@ -2793,7 +2858,7 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
     # circular, and it is the PLOT's width rather than
     # canvas-minus-declared-margins: the band packs from ``plot_x0``, the
     # AUTOSIZED left margin, not from ``_MARGIN_LEFT``.
-    band_available_w = _W - _MARGIN_RIGHT - plot_x0
+    band_available_w = frm.canvas.width - _MARGIN_RIGHT - plot_x0
     # **The BAND overflow rule (operator decision, 2026-08-18).** An explicit
     # ``Top`` or ``Bottom`` legend whose entries do not pack into one band row
     # FALLS BACK TO THE RIGHT-HAND COLUMN. A band's width is the SUM of its
@@ -2824,7 +2889,9 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
     # margin autosizes' posture, adopted for the same reason. A name with no
     # bound is a data problem the layout should report by truncating, not absorb
     # by shrinking the picture.
-    legend_name_budget = max(0.0, _LEGEND_COLUMN_MAX_SHARE * _W - _LEGEND_LABEL_OFFSET_X - _LEGEND_COLUMN_GAP)
+    legend_name_budget = max(
+        0.0, _LEGEND_COLUMN_MAX_SHARE * frm.canvas.width - _LEGEND_LABEL_OFFSET_X - _LEGEND_COLUMN_GAP
+    )
     # A BAND arm packs at NATURAL width and never truncates: its overflow is in
     # the SUM, not in one name, so truncating would cost information without
     # fixing anything — a band that cannot pack falls back to the column above.
@@ -2901,7 +2968,7 @@ def _plot_area(
     # label and the canvas edge, exactly as it was the clearance to the plot
     # before. Every other placement leaves ``legend_column_w = 0``, so the
     # pre-880 rectangle is recovered term-for-term.
-    plot_x1 = _W - _MARGIN_RIGHT - legend_column_w
+    plot_x1 = frm.canvas.width - _MARGIN_RIGHT - legend_column_w
     plot_w = plot_x1 - plot_x0
     band_w = plot_w / float(n) if n > 0 else plot_w
 
@@ -2994,7 +3061,7 @@ def _plot_area(
     # to its BASELINE, so the glyphs above it need reserving separately), and
     # that offset. Same ceiling-then-truncate posture as the left margin.
     sin_tilt = math.sin(math.radians(tilt_degrees))
-    bottom_ceiling = _MARGIN_BOTTOM_MAX_SHARE * _H
+    bottom_ceiling = _MARGIN_BOTTOM_MAX_SHARE * frm.canvas.height
     drop_ceiling = max(
         0.0,
         bottom_ceiling - _CATEGORY_LABEL_OFFSET_Y - _AXIS_LABEL_PADDING - line_height - _AXIS_TITLE_BOTTOM_OFFSET,
@@ -3021,7 +3088,7 @@ def _plot_area(
     # shrinks by the band, and the tilt escalation still sees the budget it had.
     margin_bottom = _r2(legend_band_h + max(_MARGIN_BOTTOM, min(bottom_ceiling, required_bottom)))
     plot_y0 = margin_top
-    plot_y1 = _H - margin_bottom
+    plot_y1 = frm.canvas.height - margin_bottom
     plot_h = plot_y1 - plot_y0
 
     def y_scale(v: float) -> float:
@@ -3281,7 +3348,7 @@ def _axis_chrome(
                 # keeping its own inset from whatever is beneath it.
                 # ``legend_band_h`` is 0 on every other arm, so the pre-880
                 # baseline is unchanged.
-                _r2(_H - legend_band_h - _AXIS_TITLE_BOTTOM_OFFSET),
+                _r2(frm.canvas.height - legend_band_h - _AXIS_TITLE_BOTTOM_OFFSET),
                 bound_text(tick_size, plot_w, x_title),
                 _text_style(None, "Middle", tick_size, "Normal"),
             )
@@ -4075,7 +4142,7 @@ def _data_labels(
     # by the padding, meets an admitted annotation label's box is suppressed.
     top_band_edges: list[float] = []
     if spec.title is not None:
-        top_band_edges.append(22.0)
+        top_band_edges.append(frm.canvas.title_baseline_y)
     if spec.subtitle is not None:
         top_band_edges.append(_SUBTITLE_BASELINE_Y)
     if legend_pos == "Top":
@@ -4328,7 +4395,7 @@ def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, 
         # mirrors from the canvas bottom off the band the margin already
         # reserved, so it needs no constants of its own.
         if legend_pos == "Bottom":
-            band_row_top = _H - legend_band_h
+            band_row_top = frm.canvas.height - legend_band_h
             swatch_y = band_row_top
             baseline_y = band_row_top + _LEGEND_LABEL_BASELINE_DY
         else:
@@ -4356,10 +4423,24 @@ def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, 
             # The same ``band_entry_width`` the overflow rule measured against.
             lx_acc += band_entry_width(legend_texts[j])
     # ── Visible title (a Label — bigger + emphasised) ──
-    title_x = _r2(plot_x0)
+    canvas = frm.canvas
     title_shapes: list[Value] = []
     if spec.title is not None:
-        title_shapes.append(_label(title_x, 22.0, spec.title, _text_style(None, "Start", title_size, "Loud")))
+        if canvas.title_centred:
+            title_shapes.append(
+                _label(
+                    _r2((plot_x0 + plot.plot_x1) / 2.0),
+                    canvas.title_baseline_y,
+                    spec.title,
+                    _text_style(None, "Middle", title_size, "Loud"),
+                )
+            )
+        else:
+            title_shapes.append(
+                _label(
+                    _r2(plot_x0), canvas.title_baseline_y, spec.title, _text_style(None, "Start", title_size, "Loud")
+                )
+            )
     # ── Subtitle (Phase 878) — the muted line under the title ──
     #
     # MUTED (label-role opacity, not full-strength ink) and SMALLER than the
@@ -4371,7 +4452,7 @@ def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, 
     if spec.subtitle is not None:
         subtitle_shapes.append(
             _label(
-                title_x,
+                _r2(plot_x0),
                 _SUBTITLE_BASELINE_Y,
                 bound_text(subtitle_size, plot_w, spec.subtitle),
                 _text_style(_LABEL_OPACITY, "Start", subtitle_size, "Normal"),
@@ -4381,7 +4462,12 @@ def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, 
 
 
 def _accessible_summary_of(
-    spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, x_axis: _CategoryAxis, frm: _Frame
+    spec: ChartSpec,
+    data: _SeriesData,
+    v_axis: _ValueAxis,
+    x_axis: _CategoryAxis,
+    frm: _Frame,
+    layout_clauses: Sequence[str] = (),
 ) -> str | None:
     """Stage 13 (``accessibleSummaryOf``): the accessible description, or ``None`` for a refused pie."""
     categories = data.categories
@@ -4580,6 +4666,9 @@ def _accessible_summary_of(
             direction_words = "ascending" if sort[1] == "asc" else "descending"
             clauses.append(f"Sorted by {_clamp_text(_SUMMARY_MAX_NAME_CHARS, sort[0])}, {direction_words}")
 
+        # Phase 2843 (D86) — the layout members' clauses.
+        clauses.extend(layout_clauses)
+
         accessible_summary = _clamp_text(_SUMMARY_MAX_CHARS, _SUMMARY_CLAUSE_SEPARATOR.join(clauses) + ".")
     return accessible_summary
 
@@ -4594,12 +4683,36 @@ def _accessible_summary_of(
 # and its record is exactly what a later stage reads. Every stage runs for every
 # kind, in the order the single function ran them, so the drawing is byte-identical
 # to the unstaged lowering.
-def _lower_series(spec: ChartSpec, rows: list[Mapping[str, object]]) -> Obj:
-    """Lower a series chart (every kind but Heatmap) through the stages, in order."""
+def _lower_series(
+    spec_in: ChartSpec,
+    rows: list[Mapping[str, object]],
+    shared: _SharedScales | None,
+    layout_clauses: Sequence[str],
+    canvas: _Canvas = _DEFAULT_CANVAS,
+) -> Obj:
+    """Lower a series chart (every kind but Heatmap) through the stages, in order.
+
+    Phase 2843 (D86) — under a facet grid's SHARED scales a panel takes the whole chart's value domain
+    and, on a continuous x, its x domain and ticks; on its own canvas. A horizontal Bar is drawn by
+    :func:`_lower_horizontal_bar` from the same first four stages.
+    """
+    spec = _layout_spec(spec_in)
     data = _series_data(spec, rows)
+    if shared is not None:
+        data = dataclasses.replace(data, data_min=shared.data_min, data_max=shared.data_max)
     v_axis = _value_axis(spec, data)
     x_axis = _category_axis(spec, data)
-    frm = _frame(spec, data, v_axis, x_axis)
+    if shared is not None and x_axis.is_continuous_x:
+        x_axis = dataclasses.replace(
+            x_axis,
+            x_nice_lo=shared.x_axis.x_nice_lo,
+            x_nice_hi=shared.x_axis.x_nice_hi,
+            x_ticks=shared.x_axis.x_ticks,
+            x_tick_text=shared.x_axis.x_tick_text,
+        )
+    frm = _frame(spec, data, v_axis, x_axis, canvas)
+    if _horizontal_applies(spec):
+        return _lower_horizontal_bar(spec, data, v_axis, x_axis, frm, layout_clauses)
     legend_box = _legend_layout(spec, data, frm)
     plot = _plot_area(spec, data, v_axis, x_axis, frm, legend_box)
     chrome = _axis_chrome(spec, data, v_axis, x_axis, frm, legend_box, plot)
@@ -4699,10 +4812,475 @@ def _lower_series(spec: ChartSpec, rows: list[Mapping[str, object]]) -> Obj:
             # exactly the charts that are busiest.
             + annotation_label_shapes
         )
-    accessible_summary = _accessible_summary_of(spec, data, v_axis, x_axis, frm)
+    accessible_summary = _accessible_summary_of(spec, data, v_axis, x_axis, frm, layout_clauses)
+    kind_fields: dict[str, Value] = {
+        "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": canvas.width, "height": canvas.height}),
+        "shapes": Arr(shapes),
+        "style": Obj(None, {}),
+    }
+    if spec.title is not None:
+        kind_fields["title"] = spec.title
+    if accessible_summary is not None:
+        kind_fields["description"] = _literal(accessible_summary)
+    return Obj("Drawing", kind_fields)
+
+
+# ─── The layout members (Phase 2843, D86) ────────────────────────────────────
+#
+# WIRE_FORMAT §3.6.43, the reference host's own construction. A HORIZONTAL Bar is
+# the vertical Bar's marks drawn in a transposed plot and mirrored across the
+# diagonal (``_transpose`` swaps coordinates and computes none), with its text laid
+# out afresh. A FACETED chart is one panel per distinct facet value, in a grid,
+# every panel this lowering under the whole chart's scales.
+
+
+@dataclass(frozen=True, slots=True)
+class _SharedScales:
+    """The facet grid's shared scales: the whole chart's value domain and x axis."""
+
+    data_min: float
+    data_max: float
+    x_axis: _CategoryAxis
+
+
+def _layout_clauses_of(spec: ChartSpec, facets: int | None = None) -> list[str]:
+    """The summary clauses the layout members add."""
+    clauses: list[str] = []
+    if _horizontal_applies(spec):
+        clauses.append("Bars drawn horizontally")
+    facet_field = _facet_applies(spec)
+    if facet_field is not None and facets is not None:
+        clauses.append(f"In {facets} panels by {_clamp_text(_SUMMARY_MAX_NAME_CHARS, facet_field)}")
+    return clauses
+
+
+def _layout_spec(spec: ChartSpec) -> ChartSpec:
+    """What a horizontal Bar does not draw (FUARAN207) is dropped before any stage."""
+    if not _horizontal_applies(spec) or spec.annotations is None:
+        return spec
+    kept = [a for a in spec.annotations if a.tag not in ("EventMarker", "RangeBand")]
+    return dataclasses.replace(spec, annotations=kept)
+
+
+def _map_points(value: Value, f: Callable[[Obj], Obj]) -> Value:
+    """Every point of a curve command (or a point list) mapped by ``f``."""
+    if isinstance(value, Arr):
+        return Arr([_map_points(v, f) for v in value.items])
+    if isinstance(value, Obj) and value.tag is None and "x" in value.fields and "y" in value.fields:
+        return f(value)
+    if isinstance(value, Obj):
+        return Obj(
+            value.tag,
+            {
+                k: (_map_points(v, f) if k in ("to", "control", "control1", "control2") else v)
+                for k, v in value.fields.items()
+            },
+        )
+    return value
+
+
+def _swap_point(p: Obj) -> Obj:
+    return Obj(None, {**p.fields, "x": p.fields["y"], "y": p.fields["x"]})
+
+
+def _swapped(fields: dict[str, Value], *pairs: tuple[str, str]) -> dict[str, Value]:
+    out = dict(fields)
+    for a, b in pairs:
+        out[a], out[b] = fields[b], fields[a]
+    return out
+
+
+def _transpose(shape: Value) -> Value:
+    """A shape mirrored across the diagonal: x and y swap, and a rectangle's width and height, an
+    ellipse's radii, with them."""
+    if not isinstance(shape, Obj):
+        return shape
+    f = shape.fields
+    match shape.tag:
+        case "Group":
+            children = f["children"]
+            assert isinstance(children, Arr)
+            return Obj("Group", {**f, "children": Arr([_transpose(c) for c in children.items])})
+        case "Rectangle":
+            return Obj("Rectangle", _swapped(f, ("x", "y"), ("width", "height")))
+        case "Line":
+            return Obj("Line", _swapped(f, ("x1", "y1"), ("x2", "y2")))
+        case "Polyline" | "Polygon":
+            return Obj(shape.tag, {**f, "points": _map_points(f["points"], _swap_point)})
+        case "Curve":
+            return Obj("Curve", {**f, "commands": _map_points(f["commands"], _swap_point)})
+        case "Circle":
+            return Obj("Circle", _swapped(f, ("cx", "cy")))
+        case "Ellipse":
+            return Obj("Ellipse", _swapped(f, ("cx", "cy"), ("rx", "ry")))
+        case "Label":
+            return Obj("Label", _swapped(f, ("x", "y")))
+        case _:
+            return shape
+
+
+def _num(v: Value) -> float:
+    assert isinstance(v, (int, float))
+    return float(v)
+
+
+def _place_in_panel(facet: str, dx: float, dy: float, shape: Value) -> Value:
+    """A panel's shape moved to its cell, its mark id given the panel's facet key after its first part
+    (``series|facet|category``)."""
+    if not isinstance(shape, Obj):
+        return shape
+    f = dict(shape.fields)
+    style = f.get("style")
+    if isinstance(style, Obj):
+        mark_id = style.fields.get("markId")
+        if isinstance(mark_id, str) and "|" in mark_id:
+            head, rest = mark_id.split("|", 1)
+            f["style"] = Obj(style.tag, {**style.fields, "markId": f"{head}|{facet}|{rest}"})
+
+    def move(p: Obj) -> Obj:
+        return Obj(None, {**p.fields, "x": _r2(_num(p.fields["x"]) + dx), "y": _r2(_num(p.fields["y"]) + dy)})
+
+    match shape.tag:
+        case "Group":
+            children = f["children"]
+            assert isinstance(children, Arr)
+            f["children"] = Arr([_place_in_panel(facet, dx, dy, c) for c in children.items])
+        case "Rectangle" | "Label":
+            f["x"] = _r2(_num(f["x"]) + dx)
+            f["y"] = _r2(_num(f["y"]) + dy)
+        case "Line":
+            f["x1"] = _r2(_num(f["x1"]) + dx)
+            f["y1"] = _r2(_num(f["y1"]) + dy)
+            f["x2"] = _r2(_num(f["x2"]) + dx)
+            f["y2"] = _r2(_num(f["y2"]) + dy)
+        case "Polyline" | "Polygon":
+            f["points"] = _map_points(f["points"], move)
+        case "Curve":
+            f["commands"] = _map_points(f["commands"], move)
+        case "Circle" | "Ellipse":
+            f["cx"] = _r2(_num(f["cx"]) + dx)
+            f["cy"] = _r2(_num(f["cy"]) + dy)
+        case _:
+            pass
+    return Obj(shape.tag, f)
+
+
+def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
+    spec: ChartSpec,
+    data: _SeriesData,
+    v_axis: _ValueAxis,
+    x_axis: _CategoryAxis,
+    frm_in: _Frame,
+    layout_clauses: Sequence[str],
+) -> Obj:
+    """A horizontal Bar from the stages it shares with the vertical one."""
+    n = data.n
+    m = data.m
+    series = data.series
+    nice_lo = v_axis.nice_lo
+    nice_hi = v_axis.nice_hi
+    ticks = v_axis.ticks
+    y_tick_text = v_axis.y_tick_text
+    canvas = frm_in.canvas
+    tick_size = frm_in.tick_size
+    line_height = frm_in.line_height
+    x_title = frm_in.x_title
+    y_title = frm_in.y_title
+
+    # The LEFT margin holds the category labels and the category axis's title, on
+    # the rule the vertical frame applies to its value tick labels.
+    left_ceiling = _MARGIN_LEFT_MAX_SHARE * canvas.width
+    category_title_band = line_height + _AXIS_LABEL_PADDING if x_title is not None else 0.0
+    label_budget = max(0.0, left_ceiling - _TICK_LABEL_GAP - _AXIS_LABEL_PADDING - category_title_band)
+    category_texts = [_truncate_to_width(tick_size, label_budget, c) for c in data.categories]
+    required_left = _TICK_LABEL_GAP + frm_in.widest_of(category_texts) + _AXIS_LABEL_PADDING + category_title_band
+    plot_x0 = _r2(max(_MARGIN_LEFT, min(left_ceiling, required_left)))
+    frm = dataclasses.replace(frm_in, plot_x0=plot_x0)
+    legend_box = _legend_layout(spec, data, frm)
+    legend_column_w = legend_box.legend_column_w
+    legend_band_h = legend_box.legend_band_h
+    plot_x1 = canvas.width - _MARGIN_RIGHT - legend_column_w
+    plot_w = plot_x1 - plot_x0
+
+    # The BOTTOM margin holds the value tick labels and the value axis's title.
+    required_bottom = _CATEGORY_LABEL_OFFSET_Y + _AXIS_LABEL_PADDING + line_height + _AXIS_TITLE_BOTTOM_OFFSET
+    margin_bottom = _r2(
+        legend_band_h + max(_MARGIN_BOTTOM, min(_MARGIN_BOTTOM_MAX_SHARE * canvas.height, required_bottom))
+    )
+    plot_y0 = frm.margin_top
+    plot_y1 = canvas.height - margin_bottom
+    plot_h = plot_y1 - plot_y0
+    band_h = plot_h / n if n > 0 else plot_h
+
+    def centre_y(i: int) -> float:
+        return _r2(plot_y0 + band_h * (i + 0.5))
+
+    def boundary_y(i: int) -> float:
+        return _r2(plot_y0 + band_h * i)
+
+    def value_x_raw(v: float) -> float:
+        return plot_x0 + (v - nice_lo) / (nice_hi - nice_lo) * plot_w
+
+    def value_x(v: float) -> float:
+        return _r2(value_x_raw(v))
+
+    # The real plot: the category axis down the left and the value scale across.
+    plot = _PlotArea(
+        plot_x1=plot_x1,
+        plot_w=plot_w,
+        band_w=band_h,
+        centre_x=centre_y,
+        boundary_x=boundary_y,
+        tilt_degrees=0.0,
+        x_label_texts=category_texts,
+        plot_y0=plot_y0,
+        plot_y1=plot_y1,
+        plot_h=plot_h,
+        y_scale=value_x,
+        x_scale_raw=value_x_raw,
+        x_scale=value_x,
+    )
+
+    # The marks, in the transposed plot: the stage lays its slots out from
+    # ``plot_x0``, which here is the plot's top edge.
+    marks = _series_marks(spec, data, v_axis, x_axis, dataclasses.replace(frm, plot_x0=plot_y0), plot)
+
+    axis_style = _style_stroke_ink(_AXIS_OPACITY, 1.0)
+    grid_style = _style_stroke_ink(_GRID_OPACITY, 1.0)
+
+    def label_style(anchor: str) -> Obj:
+        return _text_style(_LABEL_OPACITY, anchor, tick_size, "Normal")
+
+    def title_style(anchor: str, rotation: float | None = None) -> Obj:
+        return _text_style(None, anchor, tick_size, "Normal", rotation)
+
+    bound_text = frm.bound_text
+    gridlines: list[Value] = [_line(value_x(t), _r2(plot_y0), value_x(t), _r2(plot_y1), grid_style) for t in ticks]
+    zero_line: list[Value] = (
+        [_line(value_x(0.0), _r2(plot_y0), value_x(0.0), _r2(plot_y1), axis_style)] if nice_lo < 0.0 < nice_hi else []
+    )
+    axes: list[Value] = [
+        _line(_r2(plot_x0), _r2(plot_y0), _r2(plot_x0), _r2(plot_y1), axis_style),
+        _line(_r2(plot_x0), _r2(plot_y1), _r2(plot_x1), _r2(plot_y1), axis_style),
+    ]
+    tick_marks: list[Value] = []
+    if _TICK_MARK_LENGTH > 0.0:
+        tick_marks.extend(
+            _line(value_x(t), _r2(plot_y1), value_x(t), _r2(plot_y1 + _TICK_MARK_LENGTH), axis_style) for t in ticks
+        )
+        if n > 0:
+            tick_marks.extend(
+                _line(_r2(plot_x0 - _TICK_MARK_LENGTH), boundary_y(i), _r2(plot_x0), boundary_y(i), axis_style)
+                for i in range(n + 1)
+            )
+    value_tick_labels: list[Value] = [
+        _label(value_x(t), _r2(plot_y1 + _CATEGORY_LABEL_OFFSET_Y), _literal(y_tick_text(t)), label_style("Middle"))
+        for t in ticks
+    ]
+    category_labels: list[Value] = [
+        _label(_r2(plot_x0 - _TICK_LABEL_GAP), _r2(centre_y(i) + 4.0), _literal(c), label_style("End"))
+        for i, c in enumerate(category_texts)
+    ]
+    axis_titles: list[Value] = []
+    if y_title is not None:
+        axis_titles.append(
+            _label(
+                _r2((plot_x0 + plot_x1) / 2.0),
+                _r2(canvas.height - legend_band_h - _AXIS_TITLE_BOTTOM_OFFSET),
+                bound_text(tick_size, plot_w, y_title),
+                title_style("Middle"),
+            )
+        )
+    if x_title is not None:
+        axis_titles.append(
+            _label(
+                _r2(_Y_AXIS_TITLE_OFFSET_X),
+                _r2((plot_y0 + plot_y1) / 2.0),
+                bound_text(tick_size, plot_h, x_title),
+                title_style("Middle", _r2(-_Y_AXIS_TITLE_DEGREES)),
+            )
+        )
+    if v_axis.y_unit_label != "" and spec.subtitle is None:
+        axis_titles.append(_label(_r2(8.0), _r2(plot_y0 - 12.0), _literal(v_axis.y_unit_label), title_style("Start")))
+
+    # A reference line addresses the value axis, which runs across: it is drawn
+    # and labelled as an x reference line is, keeping its own mark identity.
+    annotations = _annotation_marks(
+        dataclasses.replace(data, reference_lines=[], reference_lines_x=data.reference_lines, value_bands=[]),
+        dataclasses.replace(x_axis, event_markers=[], x_bands=[]),
+        frm,
+        plot,
+    )
+
+    def as_value_reference(sh: Value) -> Value:
+        if isinstance(sh, Obj) and sh.tag == "Line":
+            style = sh.fields["style"]
+            assert isinstance(style, Obj)
+            mark_id = style.fields.get("markId")
+            if isinstance(mark_id, str):
+                renamed = mark_id.replace("annotation|referencex|", "annotation|reference|")
+                return Obj("Line", {**sh.fields, "style": Obj(style.tag, {**style.fields, "markId": renamed})})
+        return sh
+
+    reference_line_shapes = [as_value_reference(sh) for sh in annotations.reference_line_shapes]
+
+    # The values sit beyond each bar's end, inside the bar's own thickness. Beyond
+    # a positive end the room runs to whatever the frame draws right of the plot
+    # (D82 rule 1 turned); beyond a negative end to the plot's left edge.
+    data_label_shapes: list[Value] = []
+    if spec.data_labels == "Ends":
+        size = _DATA_LABEL_FONT_SIZE
+        line_h = _text_line_height(size, _TEXT_LINE_HEIGHT_FACTOR)
+        pad = _DATA_LABEL_PADDING
+
+        def push(v: float, cy: float, thickness: float) -> None:
+            text = y_tick_text(v)
+            w = _text_width(size, text)
+            ex = value_x(v)
+            negative = v < 0.0
+            x = _r2(ex - _DATA_LABEL_OFFSET_Y) if negative else _r2(ex + _DATA_LABEL_OFFSET_Y)
+            room = (
+                ex - _DATA_LABEL_OFFSET_Y - plot_x0 - pad
+                if negative
+                else canvas.width - legend_column_w - ex - _DATA_LABEL_OFFSET_Y - pad
+            )
+            baseline = _r2(cy + 4.0)
+            x0 = x - w if negative else x
+            meets = any(
+                x0 - pad < bx1 and bx0 < x0 + w + pad and baseline - line_h - pad < by1 and by0 < baseline + pad
+                for bx0, by0, bx1, by1 in annotations.annotation_label_boxes
+            )
+            if text_fits_box(size, _TEXT_LINE_HEIGHT_FACTOR, max(0.0, room), thickness - 2.0 * pad, text) and not meets:
+                data_label_shapes.append(
+                    _label(
+                        x,
+                        baseline,
+                        _literal(text),
+                        _text_style(_LABEL_OPACITY, "End" if negative else "Start", size, "Normal"),
+                    )
+                )
+
+        if data.stacked:
+            for i in range(n):
+                if any(s[i] is not None for s in series):
+                    push(data.cums_for(i)[m], marks.stacked_bar_x(i) + marks.stacked_bar_w / 2.0, band_h)
+        else:
+            for j in range(m):
+                for i in range(n):
+                    v = series[j][i]
+                    if v is not None:
+                        push(v, marks.grouped_bar_x(i, j) + marks.grouped_bar_w / 2.0, marks.grouped_sub_w)
+
+    titles = _legend_and_titles(spec, frm, legend_box, plot)
+    accessible_summary = _accessible_summary_of(spec, data, v_axis, x_axis, frm, layout_clauses)
+    shapes: list[Value] = (
+        gridlines
+        + zero_line
+        + axes
+        + tick_marks
+        + value_tick_labels
+        + category_labels
+        + axis_titles
+        + [_transpose(sh) for sh in marks.series_shapes]
+        + data_label_shapes
+        + reference_line_shapes
+        + titles.legend
+        + titles.title_shapes
+        + titles.subtitle_shapes
+        + annotations.annotation_label_shapes
+    )
+    kind_fields: dict[str, Value] = {
+        "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": canvas.width, "height": canvas.height}),
+        "shapes": Arr(shapes),
+        "style": Obj(None, {}),
+    }
+    if spec.title is not None:
+        kind_fields["title"] = spec.title
+    if accessible_summary is not None:
+        kind_fields["description"] = _literal(accessible_summary)
+    return Obj("Drawing", kind_fields)
+
+
+def _lower_faceted(  # noqa: PLR0914
+    spec_in: ChartSpec, facet_field: str, source_rows: list[Mapping[str, object]]
+) -> Obj:
+    """The facet grid."""
+    spec = _layout_spec(spec_in)
+    rows = _sorted_rows(spec, source_rows)
+    keys = _facet_keys_of(facet_field, rows)
+    count = len(keys)
+    clauses = _layout_clauses_of(spec, count)
+    if count == 0:
+        return _lower_series(spec, rows, None, clauses)
+
+    # The whole chart's stages: the shared scales, the legend and the titles.
+    data = _series_data(spec, rows)
+    v_axis = _value_axis(spec, data)
+    x_axis = _category_axis(spec, data)
+    frm = _frame(spec, data, v_axis, x_axis)
+    legend_box = _legend_layout(spec, data, frm)
+    plot = _plot_area(spec, data, v_axis, x_axis, frm, legend_box)
+    titles = _legend_and_titles(spec, frm, legend_box, plot)
+    shared = _SharedScales(data_min=data.data_min, data_max=data.data_max, x_axis=x_axis)
+
+    # The grid: the smallest square number of columns that holds the panels.
+    columns = 0
+    while columns * columns < count:
+        columns += 1
+    grid_rows = -(-count // columns)
+    headed = spec.title is not None or spec.subtitle is not None or legend_box.legend_pos == "Top"
+    grid_y0 = _r2(frm.subtitle_band + 43.0 + _AXIS_LABEL_PADDING) if headed else 0.0
+    cell_w = _r2((_W - legend_box.legend_column_w) / columns)
+    cell_h = _r2((_H - legend_box.legend_band_h - grid_y0) / grid_rows)
+    panel_title_baseline = _r2(_TICK_FONT_SIZE + _AXIS_LABEL_PADDING)
+    panel_canvas = _Canvas(
+        width=cell_w,
+        height=cell_h,
+        margin_top=_r2(panel_title_baseline + _TICK_LABEL_GAP),
+        title_baseline_y=panel_title_baseline,
+        title_size=_TICK_FONT_SIZE,
+        title_centred=True,
+    )
+
+    # On a category axis each panel holds every category of the chart in its
+    # order: its own first row for the category, or a row holding the category
+    # alone, which draws the gap a missing value draws.
+    category_rows: list[tuple[str, Mapping[str, object]]] | None = None
+    if not x_axis.is_continuous_x:
+        firsts: dict[str, Mapping[str, object]] = {}
+        for r in rows:
+            firsts.setdefault(_string_of(r, spec.x_field), r)
+        category_rows = list(firsts.items())
+
+    def panel_rows(key: str) -> list[Mapping[str, object]]:
+        own = [r for r in rows if _string_of(r, facet_field) == key]
+        if category_rows is None:
+            return own
+        out: list[Mapping[str, object]] = []
+        for x, first in category_rows:
+            found = next((r for r in own if _string_of(r, spec.x_field) == x), None)
+            if found is not None:
+                out.append(found)
+            else:
+                out.append({spec.x_field: first[spec.x_field]} if spec.x_field in first else {})
+        return out
+
+    panels: list[Value] = []
+    for i, key in enumerate(keys):
+        panel_spec = dataclasses.replace(
+            spec, title=_literal(key), subtitle=None, legend_position="None", sort_by=None, facet_field=None
+        )
+        panel = _lower_series(panel_spec, panel_rows(key), shared, [], panel_canvas)
+        dx = _r2((i % columns) * cell_w)
+        dy = _r2(grid_y0 + (i // columns) * cell_h)
+        panel_shapes = panel.fields["shapes"]
+        assert isinstance(panel_shapes, Arr)
+        panels.extend(_place_in_panel(key, dx, dy, sh) for sh in panel_shapes.items)
+
+    accessible_summary = _accessible_summary_of(spec, data, v_axis, x_axis, frm, clauses)
     kind_fields: dict[str, Value] = {
         "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": _W, "height": _H}),
-        "shapes": Arr(shapes),
+        "shapes": Arr(panels + titles.legend + titles.title_shapes + titles.subtitle_shapes),
         "style": Obj(None, {}),
     }
     if spec.title is not None:
@@ -5001,6 +5579,11 @@ def _series_table(spec: ChartSpec, admitted: list[Mapping[str, object]]) -> Char
         return None if withheld[i] else _present_value_of(rows[i], field_name)
 
     columns: list[tuple[str, Callable[[int], str]]] = [(spec.x_field, lambda i: _string_of(rows[i], spec.x_field))]
+    # Phase 2843 (D86) — a faceted chart's facet column follows the x column: it
+    # says which panel each row was drawn in.
+    facet_field = _facet_applies(spec)
+    if facet_field is not None:
+        columns.append((facet_field, lambda i: _string_of(rows[i], facet_field)))
 
     def series_cell(field_name: str) -> Callable[[int], str]:
         return lambda i: _table_cell(fmt, withheld[i], read(field_name, i))
@@ -5078,5 +5661,9 @@ def table_model(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> ChartT
         return _heatmap_table(spec, rows)
     fields = spec.y_fields or tuple(derived_series_fields(spec.x_field, rows))
     if len(fields) > MAX_SERIES:
+        return None
+    # Phase 2843 (D86) — a chart past the facet cap is drawn as the refusal.
+    facet_field = _facet_applies(spec)
+    if facet_field is not None and len(_facet_keys_of(facet_field, rows)) > MAX_FACETS:
         return None
     return _series_table(dataclasses.replace(spec, y_fields=fields), rows)

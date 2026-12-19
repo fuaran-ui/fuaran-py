@@ -1520,9 +1520,11 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         size_field: str | None = None,
         sort_by: t.ChartSort | None = None,
         path_field: str | None = None,
+        orientation: t.Orientation = "Vertical",
+        facet_field: str | None = None,
         on_point_click: bool = False,
     ) -> UiNode:
-        """The eight slots past ``stacked`` are each ABSENT by default, so a chart
+        """Every slot past ``stacked`` is ABSENT (or at its omitted default) by default, so a chart
         authored before they existed encodes byte-for-byte as it did.
 
         ``annotations`` takes the three-member ``§4l`` union — ``t.ReferenceLine``
@@ -1550,6 +1552,8 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             size_field=size_field,
             sort_by=sort_by,
             path_field=path_field,
+            orientation=orientation,
+            facet_field=facet_field,
             on_point_click=on_point_click,
         )
         return _node(id, spec, accessibility.chart)

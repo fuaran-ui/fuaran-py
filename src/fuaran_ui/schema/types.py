@@ -3218,6 +3218,11 @@ class Chart:
     size_field: str | None = None
     sort_by: ChartSort | None = None
     path_field: str | None = None
+    #: Phase 2843 (D86) — the layout members: ``"Horizontal"`` lays a Bar's
+    #: categories down the left (the default ``"Vertical"`` omits), and a facet
+    #: column draws one panel per distinct value under shared scales (absent omits).
+    orientation: Orientation = "Vertical"
+    facet_field: str | None = None
     #: Phase 2334 — whether the emitting host holds a point-click handler. A closure: it
     #: crosses the wire as the sentinel when true and is omitted when false.
     on_point_click: bool = False
@@ -3228,10 +3233,12 @@ class Chart:
             {
                 "annotations": list(self.annotations) if self.annotations is not None else None,
                 "dataLabels": self.data_labels,
+                "facetField": self.facet_field,
                 "interval": self.interval,
                 "kind": self.kind,
                 "legendPosition": self.legend_position,
                 "onPointClick": CLOSURE if self.on_point_click else None,
+                "orientation": None if self.orientation == "Vertical" else self.orientation,
                 "pathField": self.path_field,
                 "scale": self.scale,
                 "sizeField": self.size_field,

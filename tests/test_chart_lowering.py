@@ -176,6 +176,9 @@ def _spec_and_rows(inp: dict) -> tuple[ChartSpec, list[dict]]:
         size_field=inp.get("sizeField"),
         sort_by=(inp["sortBy"]["field"], inp["sortBy"]["direction"]) if "sortBy" in inp else None,
         path_field=inp.get("pathField"),
+        # Phase 2843 — the layout members, WIRE fields omitted when absent.
+        orientation=inp.get("orientation"),
+        facet_field=inp.get("facetField"),
     )
     return spec, list(inp["data"])
 
@@ -1245,6 +1248,78 @@ def test_a_withheld_row_reaches_no_channel_readout() -> None:
     got = encode_node(lower_node("c", spec, rows))
     assert "11 – 19" not in got
     assert "effect · E · 6 – 13" in got
+
+
+# ── Phase 2843 — the layout members (`chart-lowering/layout/`, WIRE_FORMAT §3.6.43, D86) ──
+#
+# A horizontal Bar and the facet grid. A subfamily for the channels' reason: the
+# top-level enumeration above does not reach it.
+
+_LAYOUT_DIR = _CHART_LOWERING_DIR / "layout"
+
+
+def _layout_cases() -> list[str]:
+    if not corpus_available() or not _LAYOUT_DIR.is_dir():
+        return []
+    return sorted(p.name[: -len(".input.json")] for p in _LAYOUT_DIR.glob("*.input.json"))
+
+
+_layout_available = pytest.mark.skipif(
+    not _layout_cases(),
+    reason=f"chart-lowering/layout fixtures not found at {_LAYOUT_DIR}",
+)
+
+
+def _layout_input(name: str) -> dict:
+    return json.loads((_LAYOUT_DIR / f"{name}.input.json").read_text(encoding="utf-8"))
+
+
+@_layout_available
+@pytest.mark.parametrize("name", _layout_cases())
+def test_layout_lowers_byte_identical_to_golden(name: str) -> None:
+    expected = (_LAYOUT_DIR / f"{name}.expected.json").read_text(encoding="utf-8")
+    spec, rows = _spec_and_rows(_layout_input(name))
+    got = encode_node(lower_node(f"chart-{name}", spec, rows))
+    assert got == expected, f"{name}: layout lowering drifted from golden"
+
+
+@_layout_available
+@pytest.mark.parametrize("name", [n for n in _layout_cases() if n.endswith("-neutralised")])
+def test_a_neutralised_layout_member_lowers_as_its_absence(name: str) -> None:
+    spec, rows = _spec_and_rows(_layout_input(name))
+    plain = replace(spec, orientation=None, facet_field=None)
+    assert encode_node(lower_node("c", spec, rows)) == encode_node(lower_node("c", plain, rows))
+
+
+@_layout_available
+def test_a_horizontal_bar_drops_event_markers_and_range_bands() -> None:
+    spec, rows = _spec_and_rows(_layout_input("bar-horizontal-grouped"))
+    marked = replace(
+        spec,
+        annotations=[
+            Obj("EventMarker", {"at": Obj("Category", {"key": "South"})}),
+            Obj("RangeBand", {"range": Obj("ValueRange", {"from": 10, "to": 20})}),
+        ],
+    )
+    assert encode_node(lower_node("c", marked, rows)) == encode_node(
+        lower_node("c", replace(spec, annotations=[]), rows)
+    )
+
+
+@_layout_available
+def test_a_faceted_chart_past_the_cap_is_refused() -> None:
+    spec, rows = _spec_and_rows(_layout_input("scatter-facets-refused"))
+    assert "Chart not rendered: 13 facets exceeds the limit of 12." in encode_node(lower_node("c", spec, rows))
+    assert table_model(spec, rows) is None
+
+
+@_layout_available
+def test_a_panel_mark_carries_its_facet_key_and_the_table_names_the_panel() -> None:
+    spec, rows = _spec_and_rows(_layout_input("bar-facets"))
+    assert '"markId":"online|South|Q1"' in encode_node(lower_node("c", spec, rows))
+    table = table_model(spec, rows)
+    assert table is not None
+    assert table.columns == ("quarter", "region", "online", "store")
 
 
 # ── Phase 2804 — the data-table alternative ──────────────────────────────────

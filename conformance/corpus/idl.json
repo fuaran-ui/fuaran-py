@@ -1859,6 +1859,35 @@
         },
         {
           "annotations": {
+            "doc": "How a `Bar` chart's frame is laid out: `Vertical` (categories along the bottom, bars rising) or `Horizontal` (categories down the left, bars extending right). Read by `Bar` only. Absent means `Vertical`."
+          },
+          "name": "orientation",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "enum",
+              "case": "Vertical"
+            }
+          },
+          "type": {
+            "$type": "enum",
+            "name": "Orientation"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The column whose distinct values each draw one panel of the chart, in a grid under shared value and category scales and one legend, in the order the values first appear. Read by `Bar`, `Line`, `Area` and `Scatter`. Absent means one panel."
+          },
+          "name": "facetField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
             "doc": "An in-process handler called with the clicked point's row; it travels on the wire only as a `\"<closure>\"` sentinel."
           },
           "name": "onPointClick",

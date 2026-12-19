@@ -10816,6 +10816,12 @@
         "pathField": {
           "type": "string"
         },
+        "orientation": {
+          "$ref": "#/$defs/Orientation"
+        },
+        "facetField": {
+          "type": "string"
+        },
         "onPointClick": {
           "const": "<closure>"
         }

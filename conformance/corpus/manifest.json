@@ -2290,6 +2290,15 @@
       "description": "Visualisation/Chart (Phase 881 — dataLabels: values written onto the picture)"
     },
     {
+      "id": "chart-exportable-1",
+      "kind": "node-round-trip",
+      "since": "0.124.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-exportable-1.json",
+      "expectedFile": "nodes/chart-exportable-1.json",
+      "description": "Visualisation/Chart (Phase 2768 exportable, the only new member)"
+    },
+    {
       "id": "chart-legend-position",
       "kind": "node-round-trip",
       "since": "0.26.0",
@@ -8671,6 +8680,16 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.keepTogether",
       "description": "Box keepTogether is the STRING \"true\", not a boolean — the container arm of the print-break pair. Refused, never coerced: absence is the only spelling of \"not declared\" (Phase 1473)"
+    },
+    {
+      "id": "reject-wrongtype-chart-exportable",
+      "kind": "reject",
+      "since": "0.124.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-wrongtype-chart-exportable.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.exportable",
+      "description": "Chart exportable is the STRING \"true\", not a boolean. Refused, never coerced, exactly as the grid's member is (Phase 2768)"
     },
     {
       "id": "reject-wrongtype-clipboard-payload",

@@ -3223,6 +3223,9 @@ class Chart:
     #: column draws one panel per distinct value under shared scales (absent omits).
     orientation: Orientation = "Vertical"
     facet_field: str | None = None
+    #: Phase 2768 — the grid's ``exportable`` on a chart: the values the chart plotted are
+    #: the reader's to take. Omitted when false.
+    exportable: bool = False
     #: Phase 2334 — whether the emitting host holds a point-click handler. A closure: it
     #: crosses the wire as the sentinel when true and is omitted when false.
     on_point_click: bool = False
@@ -3233,6 +3236,7 @@ class Chart:
             {
                 "annotations": list(self.annotations) if self.annotations is not None else None,
                 "dataLabels": self.data_labels,
+                "exportable": True if self.exportable else None,
                 "facetField": self.facet_field,
                 "interval": self.interval,
                 "kind": self.kind,

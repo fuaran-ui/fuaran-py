@@ -1522,6 +1522,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         path_field: str | None = None,
         orientation: t.Orientation = "Vertical",
         facet_field: str | None = None,
+        exportable: bool = False,
         on_point_click: bool = False,
     ) -> UiNode:
         """Every slot past ``stacked`` is ABSENT (or at its omitted default) by default, so a chart
@@ -1554,6 +1555,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             path_field=path_field,
             orientation=orientation,
             facet_field=facet_field,
+            exportable=exportable,
             on_point_click=on_point_click,
         )
         return _node(id, spec, accessibility.chart)

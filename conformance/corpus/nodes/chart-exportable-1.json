@@ -1,0 +1,1 @@
+{"id":"chart-exportable-1","kind":{"$type":"Chart","exportable":true,"kind":"Bar","source":{"$type":"Query","name":"takings"},"xField":"quarter","yFields":["revenue"]}}

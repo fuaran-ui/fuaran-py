@@ -1888,6 +1888,22 @@
         },
         {
           "annotations": {
+            "doc": "Offer the reader a control that downloads the values the chart plotted (the x field and every field a mark reads, after its pipeline, one row per plotted row, in drawing order) as an RFC 4180 CSV file of canonical values; nothing is written back to the tree. Omitted on the wire at `false`."
+          },
+          "name": "exportable",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "bool",
+              "value": false
+            }
+          },
+          "type": {
+            "$type": "bool"
+          }
+        },
+        {
+          "annotations": {
             "doc": "An in-process handler called with the clicked point's row; it travels on the wire only as a `\"<closure>\"` sentinel."
           },
           "name": "onPointClick",

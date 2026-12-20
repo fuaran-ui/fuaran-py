@@ -10904,6 +10904,9 @@
         "facetField": {
           "type": "string"
         },
+        "exportable": {
+          "type": "boolean"
+        },
         "onPointClick": {
           "const": "<closure>"
         }

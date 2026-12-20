@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "7c4f93c600746b2f2ad9be3053d141d6fdf08f2b19d0cb49fe998cfe9a39ac0a"
+IDL_SHA256 = "0c215e544ca2db51bfcfaf9130105dcddc05121f27d8f033cf2c65d8191d8d58"
 IDL_VERSION = 1
 
 
@@ -570,6 +570,7 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("pathField", "optional", T_str),
         F("orientation", "omitDefault", T_enum_Orientation, default="Vertical"),
         F("facetField", "optional", T_str),
+        F("exportable", "omitDefault", T_bool, default=False),
         F("onPointClick", "optional", T_fn),
     ),
     "CodeBlock": (

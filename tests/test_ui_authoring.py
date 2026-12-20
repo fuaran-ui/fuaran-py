@@ -1520,6 +1520,16 @@ def _authored() -> dict[str, t.UiNode]:
                 data_labels="Ends",
             )
         ),
+        "chart-exportable-1": node.bare(
+            fuaran.chart(
+                "chart-exportable-1",
+                source=binding.query("takings"),
+                x_field="quarter",
+                y_fields=["revenue"],
+                kind="Bar",
+                exportable=True,
+            )
+        ),
         "chart-legend-position": node.bare(
             fuaran.chart(
                 "chart-legend-position",

@@ -643,6 +643,19 @@
       ],
       "omissions": []
     },
+    "chart-exportable-1": {
+      "text": "Chart\n",
+      "ssml": "<speak>\n<s>Chart</s><break strength=\"medium\"/>\n</speak>\n",
+      "utterances": [
+        {
+          "nodeId": "chart-exportable-1",
+          "source": "announced",
+          "emphasis": false,
+          "pause": "short"
+        }
+      ],
+      "omissions": []
+    },
     "chart-legend-position": {
       "text": "Chart: Sales vs target\n",
       "ssml": "<speak>\n<s>Chart: Sales vs target</s><break strength=\"medium\"/>\n</speak>\n",

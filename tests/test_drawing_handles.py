@@ -453,10 +453,10 @@ def test_reference_css_carries_drawing_handles_rules_fingerprint_and_digest() ->
     css_path = Path(reference_css_path())
     raw_bytes = css_path.read_bytes()
     assert hashlib.sha256(raw_bytes).hexdigest().upper() == (
-        "CE27820B94DBD62193A65EFFA943B2E79A0C4BC8352FF00ED89EA42BE83C609B"
+        "6111AA7D426DD6E823872D59BFE24B55199605DCCBCC076D8706FA042843C558"
     )
     css = raw_bytes.decode("utf-8")
-    assert "fv1:129a4068acc1c210" in css
+    assert "fv1:c57a89d90c543ff7" in css
     for hook in (
         ".fuaran-drawing-handles-overlay",
         ".fuaran-drawing-handles",

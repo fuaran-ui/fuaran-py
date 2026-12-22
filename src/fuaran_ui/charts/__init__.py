@@ -30,8 +30,9 @@ import datetime
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
-from ..canonical import format_finite_double
+from ..canonical import encode_value, format_finite_double
 from ..model import Arr, Node, Obj, Value
 
 # ── Layout constants (the fixed canonical drawing space) ─────────────────────
@@ -1429,6 +1430,7 @@ _WITHHELD_MARK_SIZE = 8.0
 
 # ─── The mark channels (Phase 2654, D39, WIRE_FORMAT §3.6.37) ──────────────────
 
+_SCATTER_POINT_RADIUS = 4.0  # a point with no size channel
 _SCATTER_MIN_RADIUS = 2.0  # a sized point's floor (``ChartStyle.ScatterMinRadius``)
 _SCATTER_MAX_RADIUS = 16.0  # the largest size drawn (``ChartStyle.ScatterMaxRadius``)
 _INTERVAL_CAP_WIDTH = 8.0  # an error bar's caps (``ChartStyle.IntervalCapWidth``)
@@ -1729,9 +1731,354 @@ def _heatmap_scale(
     return ramp, seq_bin, lo, hi, None
 
 
-def _refusal(spec: ChartSpec, description: str) -> Obj:
+# ─── The layout diagnostics (Phase 3124) ─────────────────────────────────────
+#
+# WIRE_FORMAT §3.6.46: each metric's formula, unit and rounding, and each
+# threshold, reproduced from the reference host. The diagnostics OBSERVE: no mark
+# moves for them, and none is computed unless :func:`try_lower_with_diagnostics`
+# asks. A lowering hands back its drawing and a closure over the stage records it
+# already holds, so the two are one pass and :func:`lower` runs no part of this.
+
+#: The share of the canvas below which a plot is reported as starved.
+_MINIMUM_PLOT_AREA_FRACTION = 0.2
+
+#: The degree of overplotting above which a scatter's marks are reported.
+_MAXIMUM_OVERPLOT_RATIO = 0.25
+
+
+@dataclass(frozen=True, slots=True)
+class ChartLayoutFinding:
+    """One breached threshold of a chart's layout: what a caller repairs from."""
+
+    #: The stable code naming what was breached, e.g. ``x-labels-vertical``.
+    code: str
+    threshold: float
+    value: float
+
+
+@dataclass(frozen=True, slots=True)
+class ChartLayoutDiagnostics:
+    """What a chart's lowering measured of its own legibility."""
+
+    #: Every breached threshold, in a fixed order; empty for a clean chart.
+    findings: tuple[ChartLayoutFinding, ...]
+    #: Legend entries below the canvas's bottom edge, where they are clipped.
+    hidden_legend_entries: int
+    #: Whether a declared top or bottom legend did not fit its band and is drawn
+    #: as the right-hand column instead.
+    legend_band_overflowed: bool
+    #: Where the legend is drawn; ``None`` (the word) when there is none.
+    legend_placement: str
+    #: The share of a scatter's marks drawn in a square another mark already holds.
+    overplot_ratio: float
+    #: The plot rectangle's share of the canvas.
+    plot_area_fraction: float
+    #: Declared annotation labels that did not fit and are not drawn.
+    suppressed_annotation_labels: int
+    #: Declared data labels that did not fit and are not drawn.
+    suppressed_data_labels: int
+    #: Category labels drawn cut short.
+    truncated_category_labels: int
+    #: Legend labels drawn cut short.
+    truncated_legend_labels: int
+    #: Value and date tick labels drawn cut short.
+    truncated_tick_labels: int
+    #: The x labels' turn from horizontal, in degrees.
+    x_label_degrees: float
+    #: How the x labels are set: ``horizontal``, ``tilted``, ``vertical``, or
+    #: ``none`` when none is drawn.
+    x_label_rung: str
+    #: The data's x positions to one drawn label, rounded up.
+    x_label_stride: int
+
+    def to_json(self) -> str:
+        """The diagnostics as canonical JSON, identical on every host."""
+        return encode_value(_wire_record(self))
+
+
+@dataclass(frozen=True, slots=True)
+class ChartRefusal:
+    """Why a lowering refused: the cap's stable code, the limit it breached and
+    the magnitude observed."""
+
+    code: str
+    limit: int
+    observed: int
+
+    def to_json(self) -> str:
+        """The refusal as canonical JSON, identical on every host."""
+        return encode_value(Obj(None, {"refusal": _wire_record(self)}))
+
+
+@dataclass(frozen=True, slots=True)
+class DiagnosedChart:
+    """A chart lowered: the drawing :func:`lower` gives, and its diagnostics."""
+
+    drawing: Obj
+    diagnostics: ChartLayoutDiagnostics
+
+
+@dataclass(frozen=True, slots=True)
+class RefusedChart:
+    """A chart a cost cap refuses: the refusal drawing :func:`lower` gives, and
+    the refusal. It has no layout to measure."""
+
+    drawing: Obj
+    refusal: ChartRefusal
+
+
+def _wire_record(record: Any) -> Obj:
+    """A record of this section as a wire object: its fields under their wire names."""
+    members: dict[str, Value] = {}
+    for f in dataclasses.fields(record):
+        head, *rest = f.name.split("_")
+        value = getattr(record, f.name)
+        members[head + "".join(w.capitalize() for w in rest)] = (
+            Arr([_wire_record(item) for item in value]) if isinstance(value, tuple) else value
+        )
+    return Obj(None, members)
+
+
+@dataclass(frozen=True, slots=True)
+class _LayoutMeasures:
+    """What one lowering measured of its own picture, before any threshold."""
+
+    #: The turn of the x labels, or ``None`` when none is drawn.
+    x_label_degrees: float | None
+    x_label_stride: int
+    truncated_category_labels: int
+    truncated_tick_labels: int
+    truncated_legend_labels: int
+    suppressed_data_labels: int
+    suppressed_annotation_labels: int
+    legend_placement: str
+    legend_band_overflow: tuple[float, float] | None
+    hidden_legend_entries: int
+    #: The plot rectangle's area, in square canvas units.
+    plot_units: float
+    scatter_marks: int = 0
+    scatter_cells: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class _Lowered:
+    """A chart lowered: its drawing, and what the lowering measured, read only
+    when asked."""
+
+    drawing: Obj
+    measure: Callable[[], _LayoutMeasures]
+
+
+def _truncated_count(authored: Sequence[str], drawn: Sequence[str]) -> int:
+    """How many labels are drawn as something other than their text."""
+    return sum(a != d for a, d in zip(authored, drawn, strict=False))
+
+
+def _plot_units(width: float, height: float) -> float:
+    """The area of a plot rectangle; one squeezed past nothing has none."""
+    return max(0.0, width) * max(0.0, height)
+
+
+def _declared_data_labels(spec: ChartSpec, data: _SeriesData) -> int:
+    """The data labels ``"Ends"`` declares for a series chart: a value per bar, a
+    total per stack, the last value of each line or area."""
+    if spec.data_labels != "Ends":
+        return 0
+
+    def present(i: int) -> int:
+        return sum(s[i] is not None for s in data.series)
+
+    if spec.kind == "Bar":
+        return sum(min(1, present(i)) if data.stacked else present(i) for i in range(data.n))
+    return present(data.n - 1) if spec.kind in ("Line", "Area") and data.n > 0 else 0
+
+
+def _declared_annotation_labels(data: _SeriesData, x_axis: _CategoryAxis) -> int:
+    """The annotation labels a chart declares: one per labelled annotation that
+    resolves to a place on it."""
+    annotations: list[tuple[object, ...]] = [
+        *data.reference_lines,
+        *data.reference_lines_x,
+        *data.value_bands,
+        *x_axis.event_markers,
+        *x_axis.x_bands,
+    ]
+    return sum(a[-1] is not None for a in annotations)
+
+
+def _scatter_occupancy(shapes: Sequence[Value]) -> tuple[int, int]:
+    """The scatter marks and the squares they occupy: the canvas is divided into
+    squares one point across, and each mark is counted in the square its centre is
+    in, so the cost is one step a mark."""
+    side = 2.0 * _SCATTER_POINT_RADIUS
+    centres = [
+        (math.floor(_num(sh.fields["cx"]) / side), math.floor(_num(sh.fields["cy"]) / side))
+        for sh in shapes
+        if isinstance(sh, Obj) and sh.tag == "Circle"
+    ]
+    return len(centres), len(set(centres))
+
+
+def _shared_measures(
+    spec: ChartSpec,
+    data: _SeriesData,
+    x_axis: _CategoryAxis,
+    frm: _Frame,
+    legend_box: _LegendLayout,
+    plot: _PlotArea,
+    data_label_shapes: Sequence[Value],
+    annotation_label_shapes: Sequence[Value],
+) -> _LayoutMeasures:
+    """The measures a vertical chart and a horizontal Bar share; each adds its axes."""
+    hidden = 0
+    if legend_box.legend_pos == "Right":
+        hidden = sum(
+            plot.plot_y0 + _LEGEND_ROW_PITCH_Y * j + _LEGEND_SWATCH_SIZE > frm.canvas.height
+            for j in range(len(legend_box.legend_texts))
+        )
+    return _LayoutMeasures(
+        x_label_degrees=None,
+        x_label_stride=0,
+        truncated_category_labels=0,
+        truncated_tick_labels=0,
+        truncated_legend_labels=_truncated_count([t for _, t in legend_box.legend_entries], legend_box.legend_texts),
+        suppressed_data_labels=_declared_data_labels(spec, data) - len(data_label_shapes),
+        suppressed_annotation_labels=_declared_annotation_labels(data, x_axis) - len(annotation_label_shapes),
+        legend_placement=legend_box.legend_pos,
+        legend_band_overflow=legend_box.band_overflow,
+        hidden_legend_entries=hidden,
+        plot_units=_plot_units(plot.plot_w, plot.plot_h),
+    )
+
+
+def _vertical_measures(
+    spec: ChartSpec,
+    data: _SeriesData,
+    v_axis: _ValueAxis,
+    x_axis: _CategoryAxis,
+    frm: _Frame,
+    legend_box: _LegendLayout,
+    plot: _PlotArea,
+    series_shapes: Sequence[Value],
+    data_label_shapes: Sequence[Value],
+    annotation_label_shapes: Sequence[Value],
+) -> _LayoutMeasures:
+    """What a chart in the vertical frame measured."""
+    shared = _shared_measures(spec, data, x_axis, frm, legend_box, plot, data_label_shapes, annotation_label_shapes)
+    # Polar: no axis is drawn, and its categories are its legend's entries.
+    if spec.kind == "Pie":
+        return shared
+    value_ticks = _truncated_count(
+        [v_axis.y_tick_text(t) for t in v_axis.ticks], [frm.y_tick_label_text(t) for t in v_axis.ticks]
+    )
+    if not x_axis.is_continuous_x:
+        return dataclasses.replace(
+            shared,
+            x_label_degrees=None if data.n == 0 else plot.tilt_degrees,
+            x_label_stride=min(1, data.n),
+            truncated_category_labels=_truncated_count(data.categories, plot.x_label_texts),
+            truncated_tick_labels=value_ticks,
+        )
+    ticks = len(x_axis.x_ticks)
+    positions = len({x for x in x_axis.x_values if not math.isnan(x)})
+    if ticks == 0:
+        stride = 0
+    else:
+        stride = max(1, math.ceil(positions / ticks)) if x_axis.is_temporal else 1
+    marks, cells = _scatter_occupancy(series_shapes) if spec.kind == "Scatter" else (0, 0)
+    return dataclasses.replace(
+        shared,
+        x_label_degrees=None if ticks == 0 else plot.tilt_degrees,
+        x_label_stride=stride,
+        truncated_tick_labels=value_ticks
+        + _truncated_count([x_axis.x_tick_text(t) for t in x_axis.x_ticks], plot.x_label_texts),
+        scatter_marks=marks,
+        scatter_cells=cells,
+    )
+
+
+def _faceted_measures(legend: _LayoutMeasures, panels: Sequence[_LayoutMeasures]) -> _LayoutMeasures:
+    """A facet grid's measures: the whole chart's legend, and its panels' worst
+    label turn and stride with everything else added up."""
+    return dataclasses.replace(
+        legend,
+        x_label_degrees=max((p.x_label_degrees for p in panels if p.x_label_degrees is not None), default=None),
+        x_label_stride=max(p.x_label_stride for p in panels),
+        truncated_category_labels=sum(p.truncated_category_labels for p in panels),
+        truncated_tick_labels=sum(p.truncated_tick_labels for p in panels),
+        suppressed_data_labels=sum(p.suppressed_data_labels for p in panels),
+        suppressed_annotation_labels=sum(p.suppressed_annotation_labels for p in panels),
+        plot_units=sum(p.plot_units for p in panels),
+        scatter_marks=sum(p.scatter_marks for p in panels),
+        scatter_cells=sum(p.scatter_cells for p in panels),
+    )
+
+
+def _r4(x: float) -> float:
+    """Round to four decimals, half up: the rounding of the two ratios."""
+    return math.floor(x * 10000.0 + 0.5) / 10000.0
+
+
+def _diagnostics_of(m: _LayoutMeasures) -> ChartLayoutDiagnostics:
+    """The diagnostics of a chart measured on the shipped canvas."""
+    degrees = 0.0 if m.x_label_degrees is None else m.x_label_degrees
+    plot_area_fraction = _r4(m.plot_units / (_W * _H))
+    overplot_ratio = 0.0 if m.scatter_marks == 0 else _r4((m.scatter_marks - m.scatter_cells) / m.scatter_marks)
+
+    findings: list[ChartLayoutFinding] = []
+
+    def above(code: str, threshold: float, value: float) -> None:
+        if value > threshold:
+            findings.append(ChartLayoutFinding(code, threshold, value))
+
+    above("x-labels-vertical", _LABEL_TILT_DEGREES, degrees)
+    above("category-labels-truncated", 0, m.truncated_category_labels)
+    above("tick-labels-truncated", 0, m.truncated_tick_labels)
+    above("legend-labels-truncated", 0, m.truncated_legend_labels)
+    above("data-labels-suppressed", 0, m.suppressed_data_labels)
+    above("annotation-labels-suppressed", 0, m.suppressed_annotation_labels)
+    if m.legend_band_overflow is not None:
+        packed, available = m.legend_band_overflow
+        findings.append(ChartLayoutFinding("legend-band-overflowed", _r2(available), _r2(packed)))
+    above("legend-entries-hidden", 0, m.hidden_legend_entries)
+    if plot_area_fraction < _MINIMUM_PLOT_AREA_FRACTION:
+        findings.append(ChartLayoutFinding("plot-area-starved", _MINIMUM_PLOT_AREA_FRACTION, plot_area_fraction))
+    above("scatter-overplotted", _MAXIMUM_OVERPLOT_RATIO, overplot_ratio)
+
+    if m.x_label_degrees is None:
+        rung = "none"
+    elif degrees <= 0.0:
+        rung = "horizontal"
+    else:
+        rung = "tilted" if degrees < _VERTICAL_TILT_DEGREES else "vertical"
+    return ChartLayoutDiagnostics(
+        findings=tuple(findings),
+        hidden_legend_entries=m.hidden_legend_entries,
+        legend_band_overflowed=m.legend_band_overflow is not None,
+        legend_placement=m.legend_placement,
+        overplot_ratio=overplot_ratio,
+        plot_area_fraction=plot_area_fraction,
+        suppressed_annotation_labels=m.suppressed_annotation_labels,
+        suppressed_data_labels=m.suppressed_data_labels,
+        truncated_category_labels=m.truncated_category_labels,
+        truncated_legend_labels=m.truncated_legend_labels,
+        truncated_tick_labels=m.truncated_tick_labels,
+        x_label_degrees=degrees,
+        x_label_rung=rung,
+        x_label_stride=m.x_label_stride,
+    )
+
+
+def _refused(spec: ChartSpec, refusal: ChartRefusal) -> RefusedChart:
     """The drawing a refused lowering produces: the canvas, no shapes, and the
     refusal as the accessible description — the reference host's refusal drawing."""
+    match refusal.code:
+        case "too-many-series":
+            magnitude, limit = f"{refusal.observed} series", f"{refusal.limit}"
+        case "too-many-facets":
+            magnitude, limit = f"{refusal.observed} facets", f"{refusal.limit}"
+        case _:
+            magnitude, limit = f"at least {refusal.observed} data points", f"{refusal.limit} per series"
     kind_fields: dict[str, Value] = {
         "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": _W, "height": _H}),
         "shapes": Arr([]),
@@ -1739,28 +2086,21 @@ def _refusal(spec: ChartSpec, description: str) -> Obj:
     }
     if spec.title is not None:
         kind_fields["title"] = spec.title
-    kind_fields["description"] = _literal(description)
-    return Obj("Drawing", kind_fields)
+    kind_fields["description"] = _literal(f"Chart not rendered: {magnitude} exceeds the limit of {limit}.")
+    return RefusedChart(Obj("Drawing", kind_fields), refusal)
 
 
-def _heatmap_refusal(spec: ChartSpec, at_least: int) -> Obj:
-    return _refusal(
-        spec,
-        f"Chart not rendered: at least {at_least} data points exceeds the limit of {MAX_HEATMAP_CELLS} per series.",
-    )
-
-
-def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> Obj:  # noqa: C901, PLR0912, PLR0914, PLR0915
+def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowered | RefusedChart:  # noqa: C901, PLR0912, PLR0914, PLR0915
     """Lower a ``Heatmap`` chart: the reference host's cost caps, then the cell grid."""
     if len(rows) > MAX_HEATMAP_CELLS:
-        return _heatmap_refusal(spec, MAX_HEATMAP_CELLS + 1)
+        return _refused(spec, ChartRefusal("too-many-points", MAX_HEATMAP_CELLS, MAX_HEATMAP_CELLS + 1))
     row_field = spec.y_fields[0] if spec.y_fields else ""
     value_field = spec.y_fields[1] if len(spec.y_fields) >= 2 else ""
     keyed = [(_string_of(r, spec.x_field), _string_of(r, row_field), r) for r in rows]
     x_keys = list(dict.fromkeys(k[0] for k in keyed))
     row_keys = list(dict.fromkeys(k[1] for k in keyed))
     if len(x_keys) * len(row_keys) > MAX_HEATMAP_CELLS:
-        return _heatmap_refusal(spec, len(x_keys) * len(row_keys))
+        return _refused(spec, ChartRefusal("too-many-points", MAX_HEATMAP_CELLS, len(x_keys) * len(row_keys)))
     x_index = {k: i for i, k in enumerate(x_keys)}
     row_index = {k: j for j, k in enumerate(row_keys)}
     cells: dict[tuple[int, int], float] = {}
@@ -1878,6 +2218,7 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> Obj:  #
             else:
                 shapes.append(_rectangle(x, y, w, h, None, absent_style))
 
+    suppressed_data_labels = 0
     if spec.data_labels == "Ends":
         label_style = Obj(
             None,
@@ -1906,6 +2247,8 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> Obj:  #
                             label_style,
                         )
                     )
+                else:
+                    suppressed_data_labels += 1
 
     def chrome_label(anchor: str) -> Obj:
         return _text_style(_LABEL_OPACITY, anchor, tick_size, "Normal")
@@ -1919,12 +2262,13 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> Obj:  #
                 chrome_label("End"),
             )
         )
-    for i, key in enumerate(x_keys):
+    column_labels = [_truncate_to_width(tick_size, cell_w, k) for k in x_keys]
+    for i, text in enumerate(column_labels):
         shapes.append(
             _label(
                 _r2(centre_x(i)),
                 _r2(plot_y1 + _CATEGORY_LABEL_OFFSET_Y),
-                _literal(_truncate_to_width(tick_size, cell_w, key)),
+                _literal(text),
                 chrome_label("Middle"),
             )
         )
@@ -2031,7 +2375,23 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> Obj:  #
     kind_fields["description"] = _literal(
         _clamp_text(_SUMMARY_MAX_CHARS, _SUMMARY_CLAUSE_SEPARATOR.join(clauses) + ".")
     )
-    return Obj("Drawing", kind_fields)
+
+    def measure() -> _LayoutMeasures:
+        return _LayoutMeasures(
+            x_label_degrees=0.0 if n > 0 else None,
+            x_label_stride=min(1, n),
+            truncated_category_labels=_truncated_count(x_keys, column_labels) + _truncated_count(row_keys, row_labels),
+            truncated_tick_labels=0,
+            truncated_legend_labels=0,
+            suppressed_data_labels=suppressed_data_labels,
+            suppressed_annotation_labels=0,
+            legend_placement="Right" if show_legend and len(ramp) > 0 else "None",
+            legend_band_overflow=None,
+            hidden_legend_entries=0,
+            plot_units=_plot_units(plot_w, plot_h),
+        )
+
+    return _Lowered(Obj("Drawing", kind_fields), measure)
 
 
 def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:
@@ -2044,6 +2404,23 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:
     declared scale, :func:`_lower_heatmap`). ``stacked`` on a kind where
     stacking is meaningless is ignored.
     """
+    return _lowering(spec, rows).drawing
+
+
+def try_lower_with_diagnostics(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> DiagnosedChart | RefusedChart:
+    """:func:`lower`, and what that lowering measured of its own legibility.
+
+    Phase 3124 (WIRE_FORMAT §3.6.46) — the same drawing from the same one pass. A
+    chart the cost caps refuse has no layout, so it answers with its refusal
+    beside the refusal drawing.
+    """
+    lowered = _lowering(spec, rows)
+    if isinstance(lowered, RefusedChart):
+        return lowered
+    return DiagnosedChart(lowered.drawing, _diagnostics_of(lowered.measure()))
+
+
+def _lowering(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> _Lowered | RefusedChart:
     rows = list(rows)
     if spec.kind == "Heatmap":
         return _lower_heatmap(spec, rows)
@@ -2053,7 +2430,7 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:
     if not spec.y_fields:
         derived = derived_series_fields(spec.x_field, rows)
         if len(derived) > MAX_SERIES:
-            return _refusal(spec, f"Chart not rendered: {len(derived)} series exceeds the limit of {MAX_SERIES}.")
+            return _refused(spec, ChartRefusal("too-many-series", MAX_SERIES, len(derived)))
         spec = dataclasses.replace(spec, y_fields=tuple(derived))
     # Phase 2843 (D86) — past the facet cap a chart is the refusal drawing, never
     # truncated; faceted it is the grid; else one chart.
@@ -2062,7 +2439,7 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:
         return _lower_series(spec, rows, None, _layout_clauses_of(spec))
     count = len(_facet_keys_of(facet_field, rows))
     if count > MAX_FACETS:
-        return _refusal(spec, f"Chart not rendered: {count} facets exceeds the limit of {MAX_FACETS}.")
+        return _refused(spec, ChartRefusal("too-many-facets", MAX_FACETS, count))
     return _lower_faceted(spec, facet_field, rows)
 
 
@@ -2776,6 +3153,8 @@ class _LegendLayout:
     legend_entries: list[tuple[str, str]]
     legend_swatches: list[Obj]
     band_entry_width: Callable[[str], float]
+    #: The entries' packed width and the width there was, when a band overflowed.
+    band_overflow: tuple[float, float] | None
     legend_pos: str
     legend_texts: list[str]
     legend_column_w: float
@@ -2879,11 +3258,13 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
     # exactly as the emitter computes it — that gap is the clearance to the
     # right margin. Strict ``>``, so an exact fit stays a band. And the fallback
     # is UNIFORM: the whole legend moves, never a split across two edges.
-    band_overflows = requested_pos in ("Top", "Bottom") and (
-        sum(band_entry_width(t) for _, t in legend_entries) > band_available_w
-    )
+    band_overflow: tuple[float, float] | None = None
+    if requested_pos in ("Top", "Bottom"):
+        packed = sum(band_entry_width(t) for _, t in legend_entries)
+        if packed > band_available_w:
+            band_overflow = (packed, band_available_w)
     # The placement actually used.
-    legend_pos = "Right" if band_overflows else requested_pos
+    legend_pos = "Right" if band_overflow is not None else requested_pos
     # COLUMN arms: the widest label decides the column, bounded by
     # ``_LEGEND_COLUMN_MAX_SHARE`` of the canvas and truncated beyond it — the
     # margin autosizes' posture, adopted for the same reason. A name with no
@@ -2911,6 +3292,7 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
         legend_entries=legend_entries,
         legend_swatches=legend_swatches,
         band_entry_width=band_entry_width,
+        band_overflow=band_overflow,
         legend_pos=legend_pos,
         legend_texts=legend_texts,
         legend_column_w=legend_column_w,
@@ -3701,7 +4083,7 @@ def _series_marks(
 
         def radius_of(i: int) -> float | None:
             if not sizes:
-                return 4.0
+                return _SCATTER_POINT_RADIUS
             sv = sizes[i]
             if sv is None:
                 return None
@@ -4689,7 +5071,7 @@ def _lower_series(
     shared: _SharedScales | None,
     layout_clauses: Sequence[str],
     canvas: _Canvas = _DEFAULT_CANVAS,
-) -> Obj:
+) -> _Lowered:
     """Lower a series chart (every kind but Heatmap) through the stages, in order.
 
     Phase 2843 (D86) — under a facet grid's SHARED scales a panel takes the whole chart's value domain
@@ -4822,7 +5204,21 @@ def _lower_series(
         kind_fields["title"] = spec.title
     if accessible_summary is not None:
         kind_fields["description"] = _literal(accessible_summary)
-    return Obj("Drawing", kind_fields)
+    return _Lowered(
+        Obj("Drawing", kind_fields),
+        lambda: _vertical_measures(
+            spec,
+            data,
+            v_axis,
+            x_axis,
+            frm,
+            legend_box,
+            plot,
+            series_shapes,
+            data_label_shapes,
+            annotation_label_shapes,
+        ),
+    )
 
 
 # ─── The layout members (Phase 2843, D86) ────────────────────────────────────
@@ -4972,7 +5368,7 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
     x_axis: _CategoryAxis,
     frm_in: _Frame,
     layout_clauses: Sequence[str],
-) -> Obj:
+) -> _Lowered:
     """A horizontal Bar from the stages it shares with the vertical one."""
     n = data.n
     m = data.m
@@ -5105,12 +5501,11 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
 
     # A reference line addresses the value axis, which runs across: it is drawn
     # and labelled as an x reference line is, keeping its own mark identity.
-    annotations = _annotation_marks(
-        dataclasses.replace(data, reference_lines=[], reference_lines_x=data.reference_lines, value_bands=[]),
-        dataclasses.replace(x_axis, event_markers=[], x_bands=[]),
-        frm,
-        plot,
+    annotated_data = dataclasses.replace(
+        data, reference_lines=[], reference_lines_x=data.reference_lines, value_bands=[]
     )
+    annotated_axis = dataclasses.replace(x_axis, event_markers=[], x_bands=[])
+    annotations = _annotation_marks(annotated_data, annotated_axis, frm, plot)
 
     def as_value_reference(sh: Value) -> Value:
         if isinstance(sh, Obj) and sh.tag == "Line":
@@ -5198,12 +5593,30 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
         kind_fields["title"] = spec.title
     if accessible_summary is not None:
         kind_fields["description"] = _literal(accessible_summary)
-    return Obj("Drawing", kind_fields)
+
+    def measure() -> _LayoutMeasures:
+        return dataclasses.replace(
+            _shared_measures(
+                spec,
+                annotated_data,
+                annotated_axis,
+                frm,
+                legend_box,
+                plot,
+                data_label_shapes,
+                annotations.annotation_label_shapes,
+            ),
+            x_label_degrees=0.0 if n > 0 else None,
+            x_label_stride=min(1, n),
+            truncated_category_labels=_truncated_count(data.categories, category_texts),
+        )
+
+    return _Lowered(Obj("Drawing", kind_fields), measure)
 
 
 def _lower_faceted(  # noqa: PLR0914
     spec_in: ChartSpec, facet_field: str, source_rows: list[Mapping[str, object]]
-) -> Obj:
+) -> _Lowered:
     """The facet grid."""
     spec = _layout_spec(spec_in)
     rows = _sorted_rows(spec, source_rows)
@@ -5265,7 +5678,8 @@ def _lower_faceted(  # noqa: PLR0914
                 out.append({spec.x_field: first[spec.x_field]} if spec.x_field in first else {})
         return out
 
-    panels: list[Value] = []
+    panels: list[_Lowered] = []
+    panel_shapes: list[Value] = []
     for i, key in enumerate(keys):
         panel_spec = dataclasses.replace(
             spec, title=_literal(key), subtitle=None, legend_position="None", sort_by=None, facet_field=None
@@ -5273,21 +5687,28 @@ def _lower_faceted(  # noqa: PLR0914
         panel = _lower_series(panel_spec, panel_rows(key), shared, [], panel_canvas)
         dx = _r2((i % columns) * cell_w)
         dy = _r2(grid_y0 + (i // columns) * cell_h)
-        panel_shapes = panel.fields["shapes"]
-        assert isinstance(panel_shapes, Arr)
-        panels.extend(_place_in_panel(key, dx, dy, sh) for sh in panel_shapes.items)
+        drawn = panel.drawing.fields["shapes"]
+        assert isinstance(drawn, Arr)
+        panels.append(panel)
+        panel_shapes.extend(_place_in_panel(key, dx, dy, sh) for sh in drawn.items)
 
     accessible_summary = _accessible_summary_of(spec, data, v_axis, x_axis, frm, clauses)
     kind_fields: dict[str, Value] = {
         "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": _W, "height": _H}),
-        "shapes": Arr(panels + titles.legend + titles.title_shapes + titles.subtitle_shapes),
+        "shapes": Arr(panel_shapes + titles.legend + titles.title_shapes + titles.subtitle_shapes),
         "style": Obj(None, {}),
     }
     if spec.title is not None:
         kind_fields["title"] = spec.title
     if accessible_summary is not None:
         kind_fields["description"] = _literal(accessible_summary)
-    return Obj("Drawing", kind_fields)
+    return _Lowered(
+        Obj("Drawing", kind_fields),
+        lambda: _faceted_measures(
+            _shared_measures(spec, data, x_axis, frm, legend_box, plot, [], []),
+            [p.measure() for p in panels],
+        ),
+    )
 
 
 def _pie_shapes(  # noqa: PLR0914

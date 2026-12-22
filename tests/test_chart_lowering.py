@@ -30,6 +30,7 @@ from fuaran_ui.charts import (
     TABLE_ROW_LIMIT,
     ChartSpec,
     ChartTable,
+    RefusedChart,
     _choose_temporal_step,
     _civil_from_days,
     _day_of,
@@ -46,6 +47,7 @@ from fuaran_ui.charts import (
     lower,
     lower_node,
     table_model,
+    try_lower_with_diagnostics,
 )
 from fuaran_ui.model import Arr, Obj
 from fuaran_ui.renderer.chart_table import ChartTablePolicy
@@ -1563,3 +1565,67 @@ def test_a11y_contract_chart_table_rules_hold(name: str) -> None:
     html = _render_fixture(name)
     disclosure = _disclosure(html)
     assert [f"{rule}: {f}" for rule in rules for f in _CHART_TABLE_CHECKS[rule](html, disclosure)] == []
+
+
+# ─── What a chart's layout cost its reader (Phase 3124, WIRE_FORMAT §3.6.46) ─
+#
+# ``chart-lowering/diagnostics/``: each input is a chart in the shape of the family
+# it comes from, and its golden the diagnostics' canonical JSON, or the refusal's.
+# This host lowers every kind the family holds, so no case is listed as not lowered.
+
+_DIAGNOSTICS_DIR = _CHART_LOWERING_DIR / "diagnostics"
+
+
+def _diagnostics_cases() -> list[str]:
+    if not corpus_available() or not _DIAGNOSTICS_DIR.is_dir():
+        return []
+    return sorted(p.name[: -len(".input.json")] for p in _DIAGNOSTICS_DIR.glob("*.input.json"))
+
+
+def _diagnostics_input(name: str) -> tuple[ChartSpec, list[dict]]:
+    return _spec_and_rows(json.loads((_DIAGNOSTICS_DIR / f"{name}.input.json").read_text(encoding="utf-8")))
+
+
+def _finding_codes(name: str) -> list[str]:
+    result = try_lower_with_diagnostics(*_diagnostics_input(name))
+    return [] if isinstance(result, RefusedChart) else [f.code for f in result.diagnostics.findings]
+
+
+@pytest.mark.skipif(not corpus_available(), reason="wire-format-fixtures corpus not found")
+def test_the_diagnostics_subfamily_is_whole() -> None:
+    names = _diagnostics_cases()
+    goldens = sorted(p.name[: -len(".expected.json")] for p in _DIAGNOSTICS_DIR.glob("*.expected.json"))
+    assert goldens == names
+    assert len(names) >= 21
+
+
+@pytest.mark.skipif(not corpus_available(), reason="wire-format-fixtures corpus not found")
+@pytest.mark.parametrize("name", _diagnostics_cases())
+def test_diagnostics_are_byte_identical_to_golden(name: str) -> None:
+    result = try_lower_with_diagnostics(*_diagnostics_input(name))
+    answer = result.refusal if isinstance(result, RefusedChart) else result.diagnostics
+    assert answer.to_json() == (_DIAGNOSTICS_DIR / f"{name}.expected.json").read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(not corpus_available(), reason="wire-format-fixtures corpus not found")
+@pytest.mark.parametrize("name", _diagnostics_cases())
+def test_a_diagnosed_chart_draws_what_lower_draws(name: str) -> None:
+    spec, rows = _diagnostics_input(name)
+    assert try_lower_with_diagnostics(spec, rows).drawing == lower(spec, rows)
+
+
+@pytest.mark.skipif(not corpus_available(), reason="wire-format-fixtures corpus not found")
+def test_a_clean_chart_has_no_finding_and_every_finding_is_raised_by_some_case() -> None:
+    assert _finding_codes("clean") == []
+    assert sorted({code for name in _diagnostics_cases() for code in _finding_codes(name)}) == [
+        "annotation-labels-suppressed",
+        "category-labels-truncated",
+        "data-labels-suppressed",
+        "legend-band-overflowed",
+        "legend-entries-hidden",
+        "legend-labels-truncated",
+        "plot-area-starved",
+        "scatter-overplotted",
+        "tick-labels-truncated",
+        "x-labels-vertical",
+    ]

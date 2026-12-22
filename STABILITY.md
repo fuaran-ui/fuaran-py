@@ -35,6 +35,16 @@ corpus, not by this file.
 - `conformance/corpus` (the bundled snapshot, `idl.json` and `schema.json`) and `conformance/host-capability-manifest.json`
   are re-synced to the corpus commit that adds the vectors and the two members.
 
+### additive — a chart's lowering reports what its layout cost the reader (Phase 3124)
+
+- `fuaran_ui.charts`: `try_lower_with_diagnostics(spec, rows)` returns a `DiagnosedChart` — the drawing `lower` returns,
+  and a `ChartLayoutDiagnostics`: how the x labels are set and how many positions each stands for, the labels cut
+  short, the declared labels not drawn, where the legend went and what it hides, the plot's share of the canvas, a
+  scatter's overplotting, and a `ChartLayoutFinding` (`code`, `threshold`, `value`) for each breached threshold. A
+  chart the cost caps refuse returns a `RefusedChart`, the refusal drawing and its `ChartRefusal`. Each `to_json()` is
+  the canonical JSON every host gives (§3.6.46), byte-identical on every `chart-lowering/diagnostics/` vector.
+- Both come from one pass, `lower` computes none of it, and no earlier golden moves.
+
 ## 0.14.0
 
 ### breaking in appearance — the reference stylesheet's new look: a style is painted once, and no automatic frame (Phase 3205)

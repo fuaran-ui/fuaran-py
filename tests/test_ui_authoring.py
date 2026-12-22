@@ -1546,6 +1546,40 @@ def _authored() -> dict[str, t.UiNode]:
                 legend_position="Bottom",
             )
         ),
+        "chart-series": node.bare(
+            fuaran.chart(
+                "chart-series",
+                source=t.Query("trading"),
+                x_field="month",
+                kind="Bar",
+                series=[
+                    t.ChartSeriesSpec("home", label=t.LiteralText("Home"), stack_group="sales"),
+                    t.ChartSeriesSpec("away", stack_group="sales", fact_field="away_id"),
+                    t.ChartSeriesSpec("outlook", kind="Area", axis="Primary", role="Forecast"),
+                    t.ChartSeriesSpec(
+                        "margin",
+                        kind="Line",
+                        axis="Secondary",
+                        interval=t.ChartInterval("margin_low", "margin_high"),
+                        role="Comparison",
+                    ),
+                ],
+                y2_title="Margin",
+                y2_format=t.PercentFormat(1),
+                fact_field="id",
+            )
+        ),
+        "chart-normalized": node.bare(
+            fuaran.chart(
+                "chart-normalized",
+                source=t.Query("orders"),
+                x_field="month",
+                y_fields=["home", "away"],
+                kind="Area",
+                stacked=True,
+                normalized=True,
+            )
+        ),
         "chart-temporal-x": node.bare(
             fuaran.chart(
                 "chart-temporal-x",
@@ -1856,6 +1890,18 @@ def _authored() -> dict[str, t.UiNode]:
                 t.Label(150, 100, t.LiteralText("Explicit zero"), style=_label_style(rotation=0)),
                 t.Label(180, 100, t.LiteralText("Hairline"), style=_label_style(rotation=-0.5, anchor="End")),
                 t.Label(100, 20, t.LiteralText("Upright"), style=_label_style()),
+            ],
+        ),
+        "drawing-dash-and-fact": fuaran.drawing(
+            "drawing-dash-and-fact",
+            view_box=t.ViewBox(0, 0, 100, 50),
+            shapes=[
+                t.Rectangle(10, 10, 20, 30, style=t.DrawStyle(mark_id="sales|Q1", fact_id="fact-1")),
+                t.Rectangle(40, 20, 20, 20, style=t.DrawStyle(mark_id="sales|Q2", fact_id="\"<a&b>'")),
+                t.Polyline(
+                    (t.DrawPoint(20, 10), t.DrawPoint(50, 20)),
+                    style=t.DrawStyle(stroke=t.Static("#102040"), stroke_dash=(6, 2.5)),
+                ),
             ],
         ),
         "drawing-tipped-shapes": fuaran.drawing(

@@ -61,6 +61,9 @@ ChartDataLabels = _g.ChartDataLabels
 #: pre-emit validator grounds the declaration against the column type where the
 #: schema is statically known (FUARAN097).
 ChartXScale = _g.ChartXScale
+ChartSeriesKind = _g.ChartSeriesKind
+ChartSeriesAxis = _g.ChartSeriesAxis
+ChartSeriesRole = _g.ChartSeriesRole
 #: Sort direction on a :class:`DefaultSort`. Lower-case on the wire, unlike the
 #: capitalised display vocabularies above — the wire's own spelling, not a style.
 SortDirection = _g.SortDirection
@@ -2426,12 +2429,19 @@ class DrawStyle:
     mark_id: str | None = None
     rotation: float | None = None
     tip: TextSource | None = None
+    #: Phase 3126 — the fact the shape draws, as the data names it; emitted as
+    #: ``data-fuaran-fact`` straight after ``data-fuaran-mark``.
+    fact_id: str | None = None
+    #: Phase 3126 — the stroke's dash: one to eight lengths above zero, of ink and
+    #: of gap in turn. Any other list is painted as a solid stroke.
+    stroke_dash: tuple[float, ...] | None = None
 
     def to_wire(self) -> Value:
         return _obj(
             None,
             {
                 "emphasis": self.emphasis,
+                "factId": self.fact_id,
                 "fill": self.fill,
                 "fontFamily": self.font_family,
                 "fontSize": self.font_size,
@@ -2439,6 +2449,7 @@ class DrawStyle:
                 "opacity": self.opacity,
                 "rotation": self.rotation,
                 "stroke": self.stroke,
+                "strokeDash": list(self.stroke_dash) if self.stroke_dash is not None else None,
                 "strokeWidth": self.stroke_width,
                 "textAnchor": self.text_anchor,
                 "tip": self.tip,
@@ -3041,6 +3052,43 @@ class ChartInterval:
 
 
 @dataclass(frozen=True)
+class ChartSeriesSpec:
+    """Phase 3126 (D90) — one series of a ``Bar``, ``Line`` or ``Area`` chart, stated in
+    place of a ``y_fields`` column. ``field`` is its column; every other member is absent
+    by default, which is what a ``y_fields`` column draws."""
+
+    field: str
+    #: What the legend, the tips and the table call it: absent means the column's name.
+    label: TextSource | None = None
+    #: The mark; absent means the chart's own kind.
+    kind: ChartSeriesKind | None = None
+    #: The value axis it is read against; absent means ``"Primary"``, the left.
+    axis: ChartSeriesAxis | None = None
+    #: Series of one kind, on one axis, naming one group stack on each other.
+    stack_group: str | None = None
+    interval: ChartInterval | None = None
+    #: What its values are; absent means ``"Actual"``.
+    role: ChartSeriesRole | None = None
+    #: The column of the fact each of its marks draws; absent means the chart's own.
+    fact_field: str | None = None
+
+    def to_wire(self) -> Value:
+        return _obj(
+            None,
+            {
+                "axis": self.axis,
+                "factField": self.fact_field,
+                "field": self.field,
+                "interval": self.interval,
+                "kind": self.kind,
+                "label": self.label,
+                "role": self.role,
+                "stackGroup": self.stack_group,
+            },
+        )
+
+
+@dataclass(frozen=True)
 class ChartSort:
     """Phase 2654 (D39) — a chart's declared row ORDER: the column whose numeric
     value orders the rows before layout, and the direction."""
@@ -3229,6 +3277,14 @@ class Chart:
     #: Phase 2334 — whether the emitting host holds a point-click handler. A closure: it
     #: crosses the wire as the sentinel when true and is omitted when false.
     on_point_click: bool = False
+    #: Phase 3126 (D90) — the series stated one by one, with ``y_fields`` empty; the left
+    #: axis's stacks as shares of their total (omitted when false); the right axis's name
+    #: and number format; and the column of the fact each mark draws.
+    series: tuple[ChartSeriesSpec, ...] | None = None
+    normalized: bool = False
+    y2_title: TextSource | None = None
+    y2_format: Format | None = None
+    fact_field: str | None = None
 
     def to_wire(self) -> Obj:
         return _obj(
@@ -3238,13 +3294,16 @@ class Chart:
                 "dataLabels": self.data_labels,
                 "exportable": True if self.exportable else None,
                 "facetField": self.facet_field,
+                "factField": self.fact_field,
                 "interval": self.interval,
                 "kind": self.kind,
                 "legendPosition": self.legend_position,
+                "normalized": True if self.normalized else None,
                 "onPointClick": CLOSURE if self.on_point_click else None,
                 "orientation": None if self.orientation == "Vertical" else self.orientation,
                 "pathField": self.path_field,
                 "scale": self.scale,
+                "series": list(self.series) if self.series is not None else None,
                 "sizeField": self.size_field,
                 "sortBy": self.sort_by,
                 "source": _row_feed(self.source),
@@ -3258,6 +3317,8 @@ class Chart:
                 "xField": self.x_field,
                 "xScale": self.x_scale,
                 "xTitle": self.x_title,
+                "y2Format": self.y2_format,
+                "y2Title": self.y2_title,
                 "yFields": list(self.y_fields),
                 "yTitle": self.y_title,
             },

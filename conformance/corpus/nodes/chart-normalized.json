@@ -1,0 +1,1 @@
+{"id":"chart-normalized","kind":{"$type":"Chart","kind":"Area","normalized":true,"source":{"$type":"Query","name":"orders"},"stacked":true,"xField":"month","yFields":["home","away"]}}

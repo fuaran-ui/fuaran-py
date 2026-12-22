@@ -227,6 +227,9 @@ AWAITING_REFERENCE: dict[str, str] = {
     "filters-slider": "FormFieldKind.Slider filter control, which the pinned reference predates (Phase 3180)",
     "form-slider": "FormFieldKind.Slider form field, which the pinned reference predates (Phase 3180)",
     "scroll-follow-end-1": "ScrollArea.followEnd tail pinning, which the pinned reference predates (Phase 3180)",
+    "chart-series": "Chart.series, which the pinned reference predates (Phase 3126)",
+    "chart-normalized": "Chart.normalized, which the pinned reference predates (Phase 3126)",
+    "drawing-dash-and-fact": "DrawStyle.strokeDash and factId, which the pinned reference predates (Phase 3126)",
 }
 
 # Pre-D78 reference builds (0.98.0) gated Box.heading speech on role == 'Card' and

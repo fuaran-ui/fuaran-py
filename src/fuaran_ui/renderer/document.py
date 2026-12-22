@@ -757,7 +757,12 @@ class _MarkdownRenderer:
             return None
         objects = [row for row in resolved.items if isinstance(row, Obj)]
         y_fields = [y for y in y_fields_raw.items if isinstance(y, str)]
-        if not y_fields:
+        stated = fields.get("series")
+        if isinstance(stated, Arr):
+            # Phase 3126 — the series stated one by one, a column once.
+            named = [s.fields.get("field") for s in stated.items if isinstance(s, Obj)]
+            y_fields = list(dict.fromkeys(f for f in named if isinstance(f, str)))
+        elif not y_fields:
             y_fields = derived_series_fields(x_field, [row.fields for row in objects])
             if len(y_fields) > MAX_SERIES:
                 return None

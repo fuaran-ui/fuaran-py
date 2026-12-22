@@ -28,6 +28,7 @@ from _corpus import CORPUS_ROOT, corpus_available
 from fuaran_ui.charts import (
     MAX_SERIES,
     TABLE_ROW_LIMIT,
+    ChartSeries,
     ChartSpec,
     ChartTable,
     RefusedChart,
@@ -51,7 +52,8 @@ from fuaran_ui.charts import (
 )
 from fuaran_ui.model import Arr, Obj
 from fuaran_ui.renderer.chart_table import ChartTablePolicy
-from fuaran_ui.renderer.render import render_html
+from fuaran_ui.renderer.document import render_markdown
+from fuaran_ui.renderer.render import Renderer, render_html
 from fuaran_ui.schema.decode import decode_node
 from fuaran_ui.schema.encode import encode_node
 
@@ -1629,3 +1631,90 @@ def test_a_clean_chart_has_no_finding_and_every_finding_is_raised_by_some_case()
         "tick-labels-truncated",
         "x-labels-vertical",
     ]
+
+
+# ── Phase 3126 — the series stated one by one (`chart-lowering/series/`, WIRE_FORMAT §3.6.47, D90) ──
+#
+# Each case is a chart NODE and its rows, so the decoder and the bridge a page's chart
+# goes through are certified with the lowering. Its three goldens are the drawing, what
+# the layout cost, and the data table.
+
+_SERIES_DIR = _CHART_LOWERING_DIR / "series"
+
+
+def _series_cases() -> list[str]:
+    if not corpus_available() or not _SERIES_DIR.is_dir():
+        return []
+    return sorted(p.name[: -len(".input.json")] for p in _SERIES_DIR.glob("*.input.json"))
+
+
+_series_available = pytest.mark.skipif(
+    not _series_cases(), reason=f"chart-lowering/series fixtures not found at {_SERIES_DIR}"
+)
+
+
+def _series_input(name: str) -> tuple[ChartSpec, list[dict]]:
+    inp = json.loads((_SERIES_DIR / f"{name}.input.json").read_text(encoding="utf-8"))
+    decoded = decode_node(json.dumps(inp["node"]))
+    assert decoded.value is not None, f"{name}: decode failed"
+    bridged = Renderer(None, {})._chart_spec_and_rows(
+        decoded.value.kind.fields, Arr([Obj(None, row) for row in inp["data"]])
+    )
+    assert bridged is not None, f"{name}: not bridged"
+    return bridged
+
+
+def _series_golden(name: str, kind: str) -> str:
+    return (_SERIES_DIR / f"{name}.{kind}.json").read_text(encoding="utf-8")
+
+
+@_series_available
+def test_series_subfamily_is_whole() -> None:
+    names = _series_cases()
+    for kind in ("expected", "diagnostics", "table"):
+        assert sorted(p.name[: -len(f".{kind}.json")] for p in _SERIES_DIR.glob(f"*.{kind}.json")) == names
+    assert {"bar-line-right-axis", "bar-normalized", "bar-forecast", "fact-bar", "facets"} <= set(names)
+
+
+@_series_available
+@pytest.mark.parametrize("name", _series_cases())
+def test_series_lower_byte_identical_to_golden(name: str) -> None:
+    spec, rows = _series_input(name)
+    assert encode_node(lower_node(f"chart-{name}", spec, rows)) == _series_golden(name, "expected")
+    result = try_lower_with_diagnostics(spec, rows)
+    answer = result.refusal if isinstance(result, RefusedChart) else result.diagnostics
+    assert answer.to_json() == _series_golden(name, "diagnostics")
+    assert result.drawing == lower(spec, rows)
+    assert _table_json(table_model(spec, rows)) == _series_golden(name, "table")
+
+
+@_series_available
+def test_a_series_fact_column_wins_over_the_charts() -> None:
+    rows = [{"q": "Q1", "a": 1, "b": 2, "own": "own-0", "other": "other-0"}]
+    stated = [ChartSeries("a", fact_field="own"), ChartSeries("b")]
+    drawn = encode_node(lower_node("c", ChartSpec("Bar", "q", (), series=stated, fact_field="other"), rows))
+    assert drawn.count('"factId":"own-0"') == 1
+    assert drawn.count('"factId":"other-0"') == 1
+
+
+def test_a_stated_series_reaches_the_page_as_a_dash_and_a_fact_id() -> None:
+    fact = "f\"<&'"
+    chart = {
+        "$type": "Chart",
+        "kind": "Bar",
+        "source": {
+            "$type": "Static",
+            "value": [{"q": "Q1", "a": 3, "b": 4, "id": fact}, {"q": "Q2", "a": 5, "b": 6, "id": "f2"}],
+        },
+        "xField": "q",
+        "yFields": [],
+        "series": [{"field": "a", "factField": "id"}, {"field": "b", "kind": "Line", "role": "Forecast"}],
+    }
+    html = _render_doc(json.dumps({"id": "c", "kind": chart}))
+    assert 'data-fuaran-mark="a|Q1" data-fuaran-fact="f&quot;&lt;&amp;&' in html
+    assert fact not in html
+    assert html.count("data-fuaran-fact=") == 2
+    assert 'stroke-width="2" stroke-dasharray="6 6"' in html
+    decoded = decode_node(json.dumps({"id": "c", "kind": chart}))
+    assert decoded.value is not None
+    assert "Q2" in render_markdown(decoded.value)

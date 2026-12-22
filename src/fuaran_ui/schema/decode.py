@@ -2689,6 +2689,13 @@ def _decode_draw_style(value: object, path: str) -> Value:
     # Phase 642 — keyed mark identity (`data-fuaran-mark` at render time); optional.
     if "markId" in obj:
         fields["markId"] = _expect_string(obj["markId"], f"{path}.markId")
+    # Phase 3126 — the fact the shape draws, and the stroke's dash: a list of
+    # lengths whose FORM is checked here and whose values the painter reads.
+    if "factId" in obj:
+        fields["factId"] = _expect_string(obj["factId"], f"{path}.factId")
+    if "strokeDash" in obj:
+        lengths = _expect_array(obj["strokeDash"], f"{path}.strokeDash")
+        fields["strokeDash"] = Arr([_decode_number(v, f"{path}.strokeDash[{i}]") for i, v in enumerate(lengths)])
     # Phase 877 — Label text rotation in degrees, clockwise; optional with no
     # default (absent = upright). Keys off PRESENCE in the object: an explicit
     # 0 is a distinct present value, so a truthiness test here would drop it and
@@ -4336,6 +4343,11 @@ _CHART_ANNOTATION_CASES = frozenset(_g.UNION_CASES["ChartAnnotation"])
 _CHART_ANNOTATION_X_CASES = frozenset(_g.UNION_CASES["ChartAnnotationX"])
 _CHART_ANNOTATION_RANGE_CASES = frozenset(_g.UNION_CASES["ChartAnnotationRange"])
 _CHART_SCALE_CASES = frozenset(_g.UNION_CASES["ChartScale"])
+#: Phase 3126 — a ``ChartSeriesSpec``'s enum members: the wire name, its tokens and its enum.
+_CHART_SERIES_ENUMS = tuple(
+    (key, _g.ENUM_SETS[name], name)
+    for key, name in (("kind", "ChartSeriesKind"), ("axis", "ChartSeriesAxis"), ("role", "ChartSeriesRole"))
+)
 
 
 def _is_canonical_iso_day(text: str) -> bool:
@@ -4538,6 +4550,26 @@ def _decode_chart_sort(value: object, path: str) -> Value:
     return _structural(value, _g.T("record", "ChartSort"))
 
 
+def _decode_chart_series(value: object, path: str) -> Value:
+    """Phase 3126 — ``Chart.series``: the series stated one by one, each member read by its declared
+    type. Which members a chart reads, and whether the columns exist, is the validator's."""
+    for i, item in enumerate(_expect_array(value, path)):
+        at = f"{path}[{i}]"
+        o = _expect_object(item, at)
+        _expect_string(_require(o, "field", at), f"{at}.field")
+        for key in ("stackGroup", "factField"):
+            if key in o:
+                _expect_string(o[key], f"{at}.{key}")
+        for key, tokens, name in _CHART_SERIES_ENUMS:
+            if key in o:
+                _enum(o[key], f"{at}.{key}", tokens, name)
+        if "label" in o:
+            _decode_text_source(o["label"], f"{at}.label")
+        if "interval" in o:
+            _decode_chart_interval(o["interval"], f"{at}.interval")
+    return _structural(value, _g.T("list", of=_g.T("record", "ChartSeriesSpec")))
+
+
 def _decode_format_structural(value: object, path: str) -> Value:
     """A ``Format`` member (``Chart.valueFormat``): discriminator checked, payload preserved."""
     obj = _expect_object(value, path)
@@ -4577,6 +4609,8 @@ KIND_SCHEMAS["Chart"] = _kind_schema(
         "scale": _decode_chart_scale,
         "interval": _decode_chart_interval,
         "sortBy": _decode_chart_sort,
+        "series": _decode_chart_series,
+        "y2Format": _decode_format_structural,
     },
 )
 

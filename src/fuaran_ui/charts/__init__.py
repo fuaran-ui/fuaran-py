@@ -149,6 +149,9 @@ _LEGEND_SWATCH_CORNER_RADIUS = 2.0
 _LEGEND_LABEL_BASELINE_Y = 43.0
 # COLUMN arms only. Vertical pitch between legend rows.
 _LEGEND_ROW_PITCH_Y = 20.0
+# BAND arms, Phase 3126. How many rows a legend that says a role or an axis may
+# wrap to before it falls back to the column.
+_LEGEND_BAND_MAX_ROWS = 3
 # COLUMN arms (and the ``Bottom`` band). Baseline nudge from a legend row's TOP
 # to its label's baseline — the relation that lets a row be placed by its top
 # edge and still read as one line.
@@ -1105,6 +1108,13 @@ def _with_mark(style: Obj, mark_id: str) -> Obj:
     return Obj(style.tag, {**style.fields, "markId": mark_id})
 
 
+def _with_fact(style: Obj, fact_id: str | None) -> Obj:
+    """Phase 3126 (D90) — the fact a mark was drawn from, on the marks that are one
+    datum each: a bar or a stack's segment, a scatter point, a pie slice, a heatmap
+    cell. A line or an area is one mark over many facts and carries none."""
+    return style if fact_id is None else Obj(style.tag, {**style.fields, "factId": fact_id})
+
+
 # Phase 883 — the separator between the three parts of a hover readout. A middle
 # dot with spaces of its own: not a character a series or category name is likely
 # to contain (a hyphen, a slash and a comma all are), and it reads as a separator
@@ -1212,6 +1222,23 @@ def _pt(x: float, y: float) -> Obj:
 
 
 @dataclass(frozen=True)
+class ChartSeries:
+    """Phase 3126 (D90, WIRE_FORMAT §3.6.47) — one series stated in
+    :attr:`ChartSpec.series`: its column, and what else is said about it. Absent
+    members read as a ``y_fields`` column's: the chart's own kind, the left axis,
+    ``"Actual"`` values, the column's name."""
+
+    field: str
+    label: Value | None = None
+    kind: str | None = None
+    axis: str | None = None
+    stack_group: str | None = None
+    interval: tuple[str, str] | None = None
+    role: str | None = None
+    fact_field: str | None = None
+
+
+@dataclass(frozen=True)
 class ChartSpec:
     """The resolved chart layout inputs — the neutral lowering contract.
 
@@ -1309,6 +1336,16 @@ class ChartSpec:
     #: does not read is NEUTRALISED.
     orientation: str | None = None
     facet_field: str | None = None
+    #: Phase 3126 (D90) — the series stated one by one, in place of ``y_fields``:
+    #: each with its own mark, axis, stack, interval, role, label and fact column.
+    #: ``y2_title`` and ``y2_format`` describe the right axis; ``normalized`` draws
+    #: the left axis's stacks as shares; ``fact_field`` is the column of the
+    #: identifier a mark carries. What a chart cannot draw is NEUTRALISED.
+    series: Sequence[ChartSeries] | None = None
+    normalized: bool = False
+    y2_title: Value | None = None
+    y2_format: Mapping[str, object] | None = None
+    fact_field: str | None = None
     # Phase 876 — the VALUE axis's number format, reusing the existing
     # ``Format`` vocabulary, carried as its canonical wire mapping
     # (``{"$type": "Currency", "isoCode": "GBP"}``). A WIRE field: a semantic
@@ -1416,7 +1453,7 @@ def _present_runs(n: int, present: Callable[[int], bool]) -> list[tuple[int, int
     return runs
 
 
-def _present_in(values: Sequence[float | None]) -> Callable[[int], bool]:
+def _present_in(values: Sequence[object | None]) -> Callable[[int], bool]:
     """Phase 2809 — whether a series has a PRESENT value at an index."""
     return lambda i: values[i] is not None
 
@@ -1441,7 +1478,12 @@ _INTERVAL_WORD = "interval"  # the readout of an interval band
 
 def _interval_applies(spec: ChartSpec) -> bool:
     """Whether the chart's ``interval`` is read: one series on a Bar, Line, Area or Scatter."""
-    return spec.interval is not None and len(spec.y_fields) == 1 and spec.kind in ("Bar", "Line", "Area", "Scatter")
+    return (
+        spec.interval is not None
+        and spec.series is None
+        and len(spec.y_fields) == 1
+        and spec.kind in ("Bar", "Line", "Area", "Scatter")
+    )
 
 
 def _scatter_channel(spec: ChartSpec, field_name: str | None) -> str | None:
@@ -1459,8 +1501,14 @@ def _sort_applies(spec: ChartSpec) -> tuple[str, str] | None:
 
 def _horizontal_applies(spec: ChartSpec) -> bool:
     """Phase 2843 (D86) — whether a HORIZONTAL frame is drawn: a ``Bar`` declaring
-    ``"Horizontal"`` over a category axis. A temporal Bar is drawn vertical."""
-    return spec.kind == "Bar" and spec.orientation == "Horizontal" and spec.x_scale != "Temporal"
+    ``"Horizontal"`` over a category axis. A temporal Bar is drawn vertical, as is a
+    stated list that is not all bars on one axis (Phase 3126)."""
+    return (
+        spec.kind == "Bar"
+        and spec.orientation == "Horizontal"
+        and spec.x_scale != "Temporal"
+        and all(s.kind in (None, "Bar") and s.axis != "Secondary" for s in spec.series or ())
+    )
 
 
 def _facet_applies(spec: ChartSpec) -> str | None:
@@ -1578,6 +1626,148 @@ def _capitalise(s: str) -> str:
     return s[0].upper() + s[1:]
 
 
+# ─── A chart's series, stated one by one (Phase 3126, D90, WIRE_FORMAT §3.6.47) ─
+#
+# A chart names its series in ``y_fields`` or states them in ``series``. The
+# lowering reads one form: ``_settled_spec`` settles a stated list once, on the way
+# in, and ``_plotted_series`` gives every chart's series as the same records, a
+# ``y_fields`` column being a series with nothing else said about it. No stage after
+# them asks which of the two the author wrote.
+
+_FORECAST_DASH = (6.0, 6.0)  # a forecast line: lengths of ink and of gap (``ChartStyle.ForecastDash``)
+#: The opacity of a forecast bar, and the share of an area's own fill opacity a
+#: forecast area takes (``ChartStyle.ForecastOpacity``). No stroke is added.
+_FORECAST_OPACITY = 0.5
+#: The opacity of a comparison mark, on the same terms, its line included
+#: (``ChartStyle.ComparisonOpacity``).
+_COMPARISON_OPACITY = 0.5
+
+
+@dataclass(frozen=True, slots=True)
+class _PlottedSeries:
+    """One series as every stage reads it."""
+
+    field: str
+    #: The author's label, where there is one.
+    label: Value | None
+    #: The series in words: its label where that is literal text, else its column,
+    #: then its role and its axis where either needs saying. What the tip, the
+    #: summary, the data table and the legend call it.
+    words: str
+    #: What ``words`` says after the name: `` (forecast, right axis)``, or nothing.
+    qualifier: str
+    kind: str
+    secondary: bool
+    role: str
+    stacked: bool
+    stack_group: str | None
+    interval: tuple[str, str] | None
+    fact_field: str | None
+
+    @property
+    def role_opacity(self) -> float | None:
+        return {"Forecast": _FORECAST_OPACITY, "Comparison": _COMPARISON_OPACITY}.get(self.role)
+
+    def fill_style(self, colour: str) -> Obj:
+        """A bar's paint, and a legend square's."""
+        opacity = self.role_opacity
+        return _style_fill(colour) if opacity is None else _style_fill_opacity(colour, opacity)
+
+    def wash_style(self, colour: str) -> Obj:
+        """An area's paint: its role takes its share of the opacity every area has."""
+        opacity = self.role_opacity
+        return _style_fill_opacity(colour, _AREA_FILL_OPACITY * (1.0 if opacity is None else opacity))
+
+    def line_style(self, colour: str) -> Obj:
+        """A line's stroke, and an area's edge: a forecast is dashed at full strength,
+        a comparison is faint and whole."""
+        stroke = _style_stroke(colour, 2.0)
+        if self.role == "Forecast":
+            return Obj(stroke.tag, {**stroke.fields, "strokeDash": Arr(list(_FORECAST_DASH))})
+        if self.role == "Comparison":
+            return Obj(stroke.tag, {**stroke.fields, "opacity": _static(_COMPARISON_OPACITY)})
+        return stroke
+
+
+def _draws_series(spec: ChartSpec) -> bool:
+    """Whether a kind draws bars, lines or areas, the marks a series may choose from."""
+    return spec.kind in ("Bar", "Line", "Area")
+
+
+def _settled_spec(spec: ChartSpec) -> ChartSpec:
+    """The chart with its stated series settled, and ``y_fields`` their columns: one
+    series a column, and what the reference validator refuses by name neutralised
+    rather than drawn in part. ``series`` is read on a Bar, Line or Area alone; the
+    chart's own ``interval`` belongs to ``y_fields``; the right axis is drawn beside a
+    left one and never in a facet grid."""
+    if spec.kind == "Column":
+        spec = dataclasses.replace(spec, kind="Bar")
+    if spec.series is None:
+        return spec
+    if not _draws_series(spec):
+        return dataclasses.replace(spec, series=None)
+    firsts: dict[str, ChartSeries] = {}
+    for s in spec.series:
+        firsts.setdefault(s.field, s)
+    series = tuple(firsts.values())
+    if spec.facet_field is not None or all(s.axis == "Secondary" for s in series):
+        series = tuple(dataclasses.replace(s, axis=None) for s in series)
+    return dataclasses.replace(spec, y_fields=tuple(firsts), series=series, interval=None)
+
+
+def _plotted_series(spec: ChartSpec) -> list[_PlottedSeries]:
+    """The chart's series in the order it states them. On a Pie, a Scatter or a Heatmap
+    the ``kind`` is not read."""
+    own_interval = spec.interval if _interval_applies(spec) else None
+    stated = spec.series if spec.series is not None else [ChartSeries(f, interval=own_interval) for f in spec.y_fields]
+    out: list[_PlottedSeries] = []
+    for s in stated:
+        kind = s.kind or (spec.kind if spec.kind in ("Bar", "Area") else "Line")
+        role = s.role or "Actual"
+        secondary = s.axis == "Secondary"
+        stacked = kind != "Line" and _draws_series(spec) and (spec.stacked or s.stack_group is not None)
+        said = ([] if role == "Actual" else [role.lower()]) + (["right axis"] if secondary else [])
+        qualifier = f" ({', '.join(said)})" if said else ""
+        out.append(
+            _PlottedSeries(
+                field=s.field,
+                label=s.label,
+                words=((_literal_text_of(s.label) if s.label is not None else None) or s.field) + qualifier,
+                qualifier=qualifier,
+                kind=kind,
+                secondary=secondary,
+                role=role,
+                stacked=stacked,
+                stack_group=s.stack_group,
+                # A stacked mark ends at a running sum, so an interval of the series' own
+                # value would be drawn away from it.
+                interval=None if spec.series is not None and stacked else s.interval,
+                fact_field=s.fact_field or spec.fact_field,
+            )
+        )
+    return out
+
+
+def _normalized_applies(spec: ChartSpec, plotted: Sequence[_PlottedSeries]) -> bool:
+    """Whether the left axis measures SHARES: ``normalized`` on a chart whose every
+    left-axis series is stacked, with nothing stacked on the right. Anywhere else the
+    chart is drawn as if the member were absent."""
+    return (
+        spec.normalized and _draws_series(spec) and len(plotted) > 0 and all(s.stacked != s.secondary for s in plotted)
+    )
+
+
+def _negative_shares(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> int:
+    """How many released, stacked values of a chart of shares are below zero: a share of
+    a total is read off values that add up to it, so a chart holding one is refused,
+    never drawn."""
+    plotted = _plotted_series(spec)
+    if not _normalized_applies(spec, plotted):
+        return 0
+    released = [r for r in rows if not _is_withheld_row(spec.withheld_field, r)]
+    return sum((_present_value_of(r, s.field) or 0.0) < 0.0 for s in plotted if s.stacked for r in released)
+
+
 # ── The accessible summary (Phase 921) ───────────────────────────────────────
 #
 # NORMATIVE CROSS-HOST SPEC, ported verbatim from the F# reference and pinned by
@@ -1634,20 +1824,24 @@ def _clamp_text(max_chars: int, s: str) -> str:
     return units[: cut * 2].decode("utf-16-le") + _ELLIPSIS
 
 
-def _summary_kind_words(kind: str, stacked: bool) -> str:
-    """The chart's kind in words. ``stacked`` earns a word only on the two arms
-    where it changes the geometry — the same rule the lowering itself applies."""
-    if kind == "Bar":
-        return "Stacked bar chart" if stacked else "Bar chart"
-    if kind == "Line":
-        return "Line chart"
-    if kind == "Area":
-        return "Stacked area chart" if stacked else "Area chart"
-    if kind == "Scatter":
-        return "Scatter chart"
-    if kind == "Pie":
-        return "Pie chart"
-    return "Heatmap chart"
+def _summary_kind_words(kind: str, normalized: bool, plotted: Sequence[_PlottedSeries]) -> str:
+    """The chart's kind in words. Stacking earns a word only on the marks whose geometry
+    it changes — the same rule the lowering itself applies.
+
+    Phase 3126 — a chart whose series are of more than one kind names each, in the order
+    they are painted, and a stack of shares says so."""
+    marks: list[str] = []
+    if kind in ("Bar", "Line", "Area"):
+        for mark in ("Area", "Bar", "Line"):
+            drawn = [s for s in plotted if s.kind == mark]
+            if drawn:
+                stack = ("100% stacked " if normalized else "stacked ") if any(s.stacked for s in drawn) else ""
+                marks.append(stack + mark.lower())
+    if not marks:
+        return f"{kind} chart"
+    if len(marks) == 1:
+        return f"{_capitalise(marks[0])} chart"
+    return f"Combined {', '.join(marks[:-1])} and {marks[-1]} chart"
 
 
 # ── The lowering ─────────────────────────────────────────────────────────────
@@ -1798,8 +1992,8 @@ class ChartLayoutDiagnostics:
 
 @dataclass(frozen=True, slots=True)
 class ChartRefusal:
-    """Why a lowering refused: the cap's stable code, the limit it breached and
-    the magnitude observed."""
+    """Why a lowering refused: the stable code, the limit breached and the magnitude
+    observed."""
 
     code: str
     limit: int
@@ -1820,7 +2014,7 @@ class DiagnosedChart:
 
 @dataclass(frozen=True, slots=True)
 class RefusedChart:
-    """A chart a cost cap refuses: the refusal drawing :func:`lower` gives, and
+    """A chart the lowering refuses: the refusal drawing :func:`lower` gives, and
     the refusal. It has no layout to measure."""
 
     drawing: Obj
@@ -1880,17 +2074,20 @@ def _plot_units(width: float, height: float) -> float:
 
 
 def _declared_data_labels(spec: ChartSpec, data: _SeriesData) -> int:
-    """The data labels ``"Ends"`` declares for a series chart: a value per bar, a
-    total per stack, the last value of each line or area."""
-    if spec.data_labels != "Ends":
+    """The data labels ``"Ends"`` declares for a series chart: a value per bar, a total per
+    stack (none for a stack of shares, which ends at 100%), the last value of each line or
+    area."""
+    if spec.data_labels != "Ends" or not _draws_series(spec):
         return 0
-
-    def present(i: int) -> int:
-        return sum(s[i] is not None for s in data.series)
-
-    if spec.kind == "Bar":
-        return sum(min(1, present(i)) if data.stacked else present(i) for i in range(data.n))
-    return present(data.n - 1) if spec.kind in ("Line", "Area") and data.n > 0 else 0
+    caps = sum(
+        any(data.spans[j][i] is not None for j in members)
+        for members in data.slots
+        if not (data.normalized and data.plotted[members[0]].stacked)
+        for i in range(data.n)
+    )
+    if data.n == 0:
+        return caps
+    return caps + sum(s.kind != "Bar" and data.spans[j][-1] is not None for j, s in enumerate(data.plotted))
 
 
 def _declared_annotation_labels(data: _SeriesData, x_axis: _CategoryAxis) -> int:
@@ -1971,6 +2168,11 @@ def _vertical_measures(
     value_ticks = _truncated_count(
         [v_axis.y_tick_text(t) for t in v_axis.ticks], [frm.y_tick_label_text(t) for t in v_axis.ticks]
     )
+    right = v_axis.right
+    if right is not None:
+        value_ticks += _truncated_count(
+            [right.y_tick_text(t) for t in right.ticks], [frm.y2_tick_label_text(t) for t in right.ticks]
+        )
     if not x_axis.is_continuous_x:
         return dataclasses.replace(
             shared,
@@ -2074,11 +2276,14 @@ def _refused(spec: ChartSpec, refusal: ChartRefusal) -> RefusedChart:
     refusal as the accessible description — the reference host's refusal drawing."""
     match refusal.code:
         case "too-many-series":
-            magnitude, limit = f"{refusal.observed} series", f"{refusal.limit}"
+            reason = f"{refusal.observed} series exceeds the limit of {refusal.limit}"
         case "too-many-facets":
-            magnitude, limit = f"{refusal.observed} facets", f"{refusal.limit}"
+            reason = f"{refusal.observed} facets exceeds the limit of {refusal.limit}"
+        case "negative-shares":
+            values = "1 negative value" if refusal.observed == 1 else f"{refusal.observed} negative values"
+            reason = f"{values}; a share of a total has no meaning below zero"
         case _:
-            magnitude, limit = f"at least {refusal.observed} data points", f"{refusal.limit} per series"
+            reason = f"at least {refusal.observed} data points exceeds the limit of {refusal.limit} per series"
     kind_fields: dict[str, Value] = {
         "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": _W, "height": _H}),
         "shapes": Arr([]),
@@ -2086,7 +2291,7 @@ def _refused(spec: ChartSpec, refusal: ChartRefusal) -> RefusedChart:
     }
     if spec.title is not None:
         kind_fields["title"] = spec.title
-    kind_fields["description"] = _literal(f"Chart not rendered: {magnitude} exceeds the limit of {limit}.")
+    kind_fields["description"] = _literal(f"Chart not rendered: {reason}.")
     return RefusedChart(Obj("Drawing", kind_fields), refusal)
 
 
@@ -2105,6 +2310,8 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
     row_index = {k: j for j, k in enumerate(row_keys)}
     cells: dict[tuple[int, int], float] = {}
     withheld: set[tuple[int, int]] = set()
+    # Phase 3126 — the fact id of the row a present cell was read from, if it has one.
+    facts: dict[tuple[int, int], str] = {}
     seen: set[tuple[int, int]] = set()
     for x_key_of, row_key_of, r in keyed:
         at = (x_index[x_key_of], row_index[row_key_of])
@@ -2117,6 +2324,9 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
         v = _present_value_of(r, value_field)
         if v is not None:
             cells[at] = v
+            fact = _string_of(r, spec.fact_field) if spec.fact_field is not None else ""
+            if fact != "":
+                facts[at] = fact
 
     tick_size = _TICK_FONT_SIZE
     line_height = _text_line_height(tick_size, _TEXT_LINE_HEIGHT_FACTOR)
@@ -2207,7 +2417,9 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
             elif (i, j) in cells:
                 v = cells[(i, j)]
                 style = _with_tip(
-                    _with_mark(_style_fill(fill_of(v)), f"{value_field}|{x_key}|{row_key}"),
+                    _with_fact(
+                        _with_mark(_style_fill(fill_of(v)), f"{value_field}|{x_key}|{row_key}"), facts.get((i, j))
+                    ),
                     row_key
                     + _TIP_SEPARATOR
                     + x_key
@@ -2357,7 +2569,8 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
 
     absent = n * m - len(cells) - len(withheld)
     clauses = [
-        f"{_summary_kind_words('Heatmap', False)} of {name(value_field)} by {name(spec.x_field)} and {name(row_field)}",
+        f"{_summary_kind_words(spec.kind, False, [])} of {name(value_field)} "
+        f"by {name(spec.x_field)} and {name(row_field)}",
         f"{n} columns by {m} rows",
         "no values" if not values else f"values from {value_text(min(values))} to {value_text(max(values))}",
     ]
@@ -2424,22 +2637,27 @@ def _lowering(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> _Lowered
     rows = list(rows)
     if spec.kind == "Heatmap":
         return _lower_heatmap(spec, rows)
+    spec = _settled_spec(spec)
     # Phase 2568 — an empty ``y_fields`` reads the series off the rows, and then
     # lowers exactly as the chart naming those columns would; more derived series
     # than ``MAX_SERIES`` is the refusal drawing, never a truncation.
-    if not spec.y_fields:
+    if spec.series is None and not spec.y_fields:
         derived = derived_series_fields(spec.x_field, rows)
         if len(derived) > MAX_SERIES:
             return _refused(spec, ChartRefusal("too-many-series", MAX_SERIES, len(derived)))
         spec = dataclasses.replace(spec, y_fields=tuple(derived))
     # Phase 2843 (D86) — past the facet cap a chart is the refusal drawing, never
-    # truncated; faceted it is the grid; else one chart.
+    # truncated, as is a chart of shares holding a negative value (Phase 3126);
+    # faceted it is the grid; else one chart.
     facet_field = _facet_applies(spec)
-    if facet_field is None:
-        return _lower_series(spec, rows, None, _layout_clauses_of(spec))
-    count = len(_facet_keys_of(facet_field, rows))
+    count = 0 if facet_field is None else len(_facet_keys_of(facet_field, rows))
     if count > MAX_FACETS:
         return _refused(spec, ChartRefusal("too-many-facets", MAX_FACETS, count))
+    negatives = _negative_shares(spec, rows)
+    if negatives > 0:
+        return _refused(spec, ChartRefusal("negative-shares", 0, negatives))
+    if facet_field is None:
+        return _lower_series(spec, rows, None, _layout_clauses_of(spec))
     return _lower_faceted(spec, facet_field, rows)
 
 
@@ -2453,14 +2671,25 @@ class _SeriesData:
     withheld: list[bool]
     series: list[list[float | None]]
     m: int
-    stacked: bool
-    cums_for: Callable[[int], list[float]]
+    plotted: list[_PlottedSeries]
+    normalized: bool
+    #: The bar slots of a category, in first-appearance order: the series of one stack
+    #: share one, and any other bar series has its own.
+    slots: list[list[int]]
+    #: Per series and row, where the value is drawn from and to: zero to the value, or its
+    #: stack's running sums either side of it, a share of the stack's total under
+    #: ``normalized``. ``None`` draws nothing.
+    spans: list[list[tuple[float, float] | None]]
+    #: Per series and row, the number the value is read out as: itself, or its share.
+    shown: list[list[float | None]]
+    #: Per series and row, the drawn value's fact id.
+    facts: list[list[str | None]]
     is_pie: bool
     declared: list[Obj]
     reference_lines: list[tuple[float, Value]]
     range_bands_declared: list[tuple[int, Obj, Value]]
     value_bands: list[tuple[int, float, float, Value]]
-    intervals: list[tuple[float, float] | None]
+    intervals: list[list[tuple[float, float] | None]]
     size_field: str | None
     sizes: list[float | None]
     path_field: str | None
@@ -2468,6 +2697,8 @@ class _SeriesData:
     reference_lines_x: list[tuple[float, Value]]
     data_min: float
     data_max: float
+    #: The extent of the series read against the right axis, or ``None`` with no such series.
+    right_extent: tuple[float, float] | None
 
 
 def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesData:
@@ -2482,31 +2713,59 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
     # missing ones as ``None`` here and every reader below treats them alike; only
     # the placeholder marks and the summary ask which of the two it was.
     withheld = [_is_withheld_row(spec.withheld_field, r) for r in rows]
+    plotted = _plotted_series(spec)
+    normalized = _normalized_applies(spec, plotted)
     series: list[list[float | None]] = [
-        [None if withheld[i] else _present_value_of(r, yf) for i, r in enumerate(rows)] for yf in spec.y_fields
+        [None if withheld[i] else _present_value_of(r, s.field) for i, r in enumerate(rows)] for s in plotted
     ]
     m = len(series)
-    # Stacking applies to Bar + Area only (Phase 637). Values stack as-is by
-    # plain cumulative sum per category — deterministic and total; a negative
-    # value simply lowers the running sum.
-    stacked = spec.stacked and spec.kind in ("Bar", "Area")
-
-    def cums_for(i: int) -> list[float]:
-        """Per-category running sums across the series, INCLUDING the leading 0
-        baseline: length m+1 (the F# ``List.scan (+) 0.0``)."""
-        out = [0.0]
-        acc = 0.0
-        for j in range(m):
-            # A missing or withheld value adds nothing (Phase 2809).
-            v = series[j][i]
-            acc = acc + (0.0 if v is None else v)
-            out.append(acc)
-        return out
+    # Stacking applies to bars and areas only (Phase 637), and a stack is one mark's, on
+    # one axis, in one group (Phase 3126): series that name no group share the unnamed one.
+    # Values stack as-is by plain cumulative sum per category — deterministic and total; a
+    # negative value simply lowers the running sum.
+    stacks: dict[tuple[str, bool, str | None], list[int]] = {}
+    slots: list[list[int]] = []
+    for j, s in enumerate(plotted):
+        key = (s.kind, s.secondary, s.stack_group)
+        if s.stacked and key in stacks:
+            stacks[key].append(j)
+            continue
+        members = [j]
+        if s.stacked:
+            stacks[key] = members
+        if s.kind == "Bar":
+            slots.append(members)
+    spans: list[list[tuple[float, float] | None]] = [
+        [None if v is None else (0.0, v) for v in values] for values in series
+    ]
+    shown = [list(values) for values in series]
+    # Per stack and category, the running sums across its series, from 0. A missing or
+    # withheld value adds nothing (Phase 2809): the stack is a sum of what is drawn. Under
+    # ``normalized`` every sum is taken over the stack's total, so the last is 1 exactly,
+    # and a total of zero has no shares to draw.
+    for members in stacks.values():
+        for i in range(n):
+            sums = [0.0]
+            for j in members:
+                sums.append(sums[-1] + (series[j][i] or 0.0))
+            total = sums[-1]
+            for k, j in enumerate(members):
+                v = series[j][i]
+                if v is None:
+                    continue
+                if not normalized:
+                    spans[j][i] = (sums[k], sums[k + 1])
+                elif total > 0.0:
+                    spans[j][i] = (sums[k] / total, sums[k + 1] / total)
+                    shown[j][i] = v / total
+                else:
+                    spans[j][i] = shown[j][i] = None
 
     # Hoisted here (Phase 1490): the annotation slots below are neutralised on
     # the polar arm, so the answer is needed before the value domain rather than
     # after it.
     is_pie = spec.kind == "Pie"
+
     # ── Data-addressed annotations (Phase 1490 — §4l) ────────────────────────
     #
     # The reference lines, in DOCUMENT ORDER, which is what ``<n>`` in the mark id
@@ -2520,17 +2779,23 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
     # arrive from the wire (the decoder refuses it) and it is refused pre-emit on
     # the authoring path, so this filter is the third gate and not the first: what
     # it buys is that a lowering handed one anyway draws the chart it can rather
-    # than taking the nice-domain, every gridline and every mark to NaN.
+    # than taking the nice-domain, every gridline and every mark to NaN. Phase 3126 —
+    # an axis of shares runs from 0 to 1, so an address outside it names no place on the
+    # chart and is dropped with the non-finite ones.
+    def address_of(raw: Value) -> float | None:
+        if not isinstance(raw, (int, float)) or isinstance(raw, bool) or not math.isfinite(float(raw)):
+            return None
+        return None if normalized and not 0.0 <= raw <= 1.0 else float(raw)
+
     declared = list(spec.annotations or ())
     reference_lines: list[tuple[float, Value]] = []
     if not is_pie:
         for ann in declared:
             if ann.tag != "ReferenceLine":
                 continue
-            raw = ann.fields.get("value")
-            if not isinstance(raw, (int, float)) or isinstance(raw, bool) or not math.isfinite(float(raw)):
-                continue
-            reference_lines.append((float(raw), ann.fields.get("label")))
+            address = address_of(ann.fields.get("value"))
+            if address is not None:
+                reference_lines.append((address, ann.fields.get("label")))
     # ── Range bands (Phase 1492 — §4l) ───────────────────────────────────────
     #
     # The band subsequence in DOCUMENT ORDER, carrying its per-case index —
@@ -2557,12 +2822,9 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
     for i, rng, lbl in range_bands_declared:
         if rng.tag != "ValueRange":
             continue
-        a_raw, b_raw = rng.fields.get("from"), rng.fields.get("to")
-        if not isinstance(a_raw, (int, float)) or isinstance(a_raw, bool) or not math.isfinite(float(a_raw)):
-            continue
-        if not isinstance(b_raw, (int, float)) or isinstance(b_raw, bool) or not math.isfinite(float(b_raw)):
-            continue
-        value_bands.append((i, min(float(a_raw), float(b_raw)), max(float(a_raw), float(b_raw)), lbl))
+        a, b = address_of(rng.fields.get("from")), address_of(rng.fields.get("to"))
+        if a is not None and b is not None:
+            value_bands.append((i, min(a, b), max(a, b), lbl))
 
     # ── The mark channels (Phase 2654, D39) ──
     #
@@ -2571,13 +2833,25 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
     def read_channel(field_name: str) -> list[float | None]:
         return [None if withheld[i] else _present_value_of(r, field_name) for i, r in enumerate(rows)]
 
-    intervals: list[tuple[float, float] | None] = [None] * n
-    if spec.interval is not None and _interval_applies(spec):
-        los, his = read_channel(spec.interval[0]), read_channel(spec.interval[1])
-        intervals = [
+    def read_interval(columns: tuple[str, str] | None) -> list[tuple[float, float] | None]:
+        if columns is None:
+            return [None] * n
+        return [
             (min(lo, hi), max(lo, hi)) if lo is not None and hi is not None else None
-            for lo, hi in zip(los, his, strict=True)
+            for lo, hi in zip(read_channel(columns[0]), read_channel(columns[1]), strict=True)
         ]
+
+    intervals = [read_interval(s.interval) for s in plotted]
+    # Phase 3126 — a drawn value's fact id: its fact cell as the text a category is read
+    # as. An empty cell names no fact, and a value with no mark of its own (missing,
+    # withheld, a share of nothing) carries none.
+    facts: list[list[str | None]] = [
+        [
+            None if s.fact_field is None or spans[j][i] is None else (_string_of(r, s.fact_field) or None)
+            for i, r in enumerate(rows)
+        ]
+        for j, s in enumerate(plotted)
+    ]
     size_field = _scatter_channel(spec, spec.size_field)
     sizes: list[float | None] = (
         [] if size_field is None else [v if v is not None and v >= 0.0 else None for v in read_channel(size_field)]
@@ -2596,24 +2870,32 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
             if not isinstance(raw_x, (int, float)) or isinstance(raw_x, bool) or not math.isfinite(float(raw_x)):
                 continue
             reference_lines_x.append((float(raw_x), ann.fields.get("label")))
-    if stacked:
-        series_values = [v for i in range(n) for v in cums_for(i)]
-    else:
-        series_values = [v for s in series for v in s if v is not None]
+
+    def drawn_on(secondary: bool) -> list[float]:
+        """What the series of one axis are drawn across: both ends of every value, and —
+        Phase 2654 — of every interval, on the rule the annotations below state."""
+        return [
+            v
+            for j, s in enumerate(plotted)
+            if s.secondary == secondary
+            for ends in (*spans[j], *intervals[j])
+            if ends is not None
+            for v in ends
+        ]
+
     # §4l rule 3 — AN ADDRESS PARTICIPATES IN THE DOMAIN IT ADDRESSES, on the same
     # terms the series data does, and BEFORE the axis is nice-d. A threshold above
     # every bar is still drawn, and the axis says so; clamping the line to the
     # data's own domain would draw a line at a value that is not the value
     # declared. A value band's BOTH ends join on exactly the same rule.
     all_values = (
-        series_values
-        + [v for v, _ in reference_lines]
-        + [v for _, lo, hi, _ in value_bands for v in (lo, hi)]
-        # Phase 2654 — an interval's ends join the domain on the same rule.
-        + [v for iv in intervals if iv is not None for v in iv]
+        drawn_on(False) + [v for v, _ in reference_lines] + [v for _, lo, hi, _ in value_bands for v in (lo, hi)]
     ) or [0.0]
     data_min = min(all_values)
     data_max = max(all_values)
+    # The right axis spans its own series alone: an annotation addresses the left.
+    right_values = [0.0, *drawn_on(True)]
+    right_extent = (min(right_values), max(right_values)) if any(s.secondary for s in plotted) else None
     return _SeriesData(
         rows=rows,
         categories=categories,
@@ -2621,8 +2903,12 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
         withheld=withheld,
         series=series,
         m=m,
-        stacked=stacked,
-        cums_for=cums_for,
+        plotted=plotted,
+        normalized=normalized,
+        slots=slots,
+        spans=spans,
+        shown=shown,
+        facts=facts,
         is_pie=is_pie,
         declared=declared,
         reference_lines=reference_lines,
@@ -2636,6 +2922,7 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
         reference_lines_x=reference_lines_x,
         data_min=data_min,
         data_max=data_max,
+        right_extent=right_extent,
     )
 
 
@@ -2652,24 +2939,68 @@ class _ValueAxis:
     datum_tip_with: Callable[[Obj, str, str, float, str], Obj]
     interval_tip: Callable[[Obj, str, str, float, float], Obj]
     series_tip: Callable[[Obj, str], Obj]
+    #: The same again for the right axis, where a series is read against one.
+    right: _ValueAxis | None = None
+
+
+_Domain = tuple[float, float, float, list[float]]
+
+
+def _levelled_domains(left: _Domain, right: _Domain) -> tuple[_Domain, _Domain]:
+    """Phase 3126 (D90) — two axes on one set of gridlines. Each keeps its own nice step,
+    and both take the larger count of steps above zero and the larger count below it, so
+    zero is at one height and every tick of either is level with a tick of the other. The
+    ticks are whole steps, unrounded: a rate's step is often finer than the two decimals
+    ``_nice_domain`` rounds its own to."""
+
+    def steps(end: float, step: float) -> int:
+        return math.floor(end / step + 0.5)
+
+    below = max(steps(-lo, step) for lo, _, step, _ in (left, right))
+    above = max(steps(hi, step) for _, hi, step, _ in (left, right))
+
+    def levelled(domain: _Domain) -> _Domain:
+        step = domain[2]
+        return -below * step, above * step, step, [k * step for k in range(-below, above + 1)]
+
+    return levelled(left), levelled(right)
 
 
 def _value_axis(spec: ChartSpec, data: _SeriesData) -> _ValueAxis:
     """Stage 2 (``valueAxis``): the nice value domain, its ticks, the display unit and the text and tips
-    that format a value.
+    that format a value; and the same again for the right axis, where a series is read against one.
     """
-    data_min = data.data_min
-    data_max = data.data_max
+
     # Bars + lines share a zero-anchored domain — deterministic + honest for
     # bars. Stacked domains come from the cumulative partial sums, so the axis
-    # covers the stack totals, never a single series' range.
-    nice_lo, nice_hi, y_step, ticks = _nice_domain(min(0.0, data_min), max(0.0, data_max))
+    # covers the stack totals, never a single series' range. An axis of shares is 0
+    # to 1 whatever was drawn on it.
+    def nice(lo: float, hi: float) -> _Domain:
+        return _nice_domain(min(0.0, lo), max(0.0, hi))
+
+    shares = data.normalized
+    domain = nice(0.0, 1.0) if shares else nice(data.data_min, data.data_max)
+    value_format: Mapping[str, object] | None = {"$type": "Percent"} if shares else spec.value_format
+    if data.right_extent is None:
+        return _axis_over(spec, value_format, shares, domain)
+    left, right = _levelled_domains(domain, nice(*data.right_extent))
+    if shares:
+        # No tick, and so no gridline, stands for a share that cannot be.
+        left = (*left[:3], [t for t in left[3] if 0.0 <= t <= 1.0])
+    return dataclasses.replace(
+        _axis_over(spec, value_format, shares, left), right=_axis_over(spec, spec.y2_format, False, right)
+    )
+
+
+def _axis_over(spec: ChartSpec, value_format: Mapping[str, object] | None, shares: bool, domain: _Domain) -> _ValueAxis:
+    """One value axis over a settled domain, writing through ``value_format``. With
+    ``shares`` it measures them, and a readout gives one to a tenth of a percent."""
+    nice_lo, nice_hi, y_step, ticks = domain
     # ── Value-axis number formatting (Phase 876) ──
-    # The declared meaning (``spec.value_format``) chooses the arms; the style
+    # The declared meaning (``value_format``) chooses the arms; the style
     # chooses whether a large magnitude is stated once as a display unit; the
     # tick STEP chooses the precision. The unit is resolved from the PRINTED
     # magnitude, so a Percent axis is measured after its x100.
-    value_format = spec.value_format
     y_divisor, y_tick_suffix, y_drop_symbol, y_unit_label = _resolve_display_unit(
         spec.axis_unit_mode,
         spec.display_unit_min_exponent,
@@ -2696,15 +3027,20 @@ def _value_axis(spec: ChartSpec, data: _SeriesData) -> _ValueAxis:
     # ``_format_value`` derives its decimals from the step when no explicit
     # precision is declared, so step = value gives the fewest decimals that
     # reproduce the value exactly.
+    #
+    # Phase 3126 — a SHARE is a quotient, with no precision of its own to give, so
+    # its readout states one: a tenth of a percent.
+    tip_format: Mapping[str, object] | None = {"$type": "Percent", "decimals": 1} if shares else value_format
+
     def tip_value_text(v: float) -> str:
-        return _format_value(value_format, 1.0, False, v, v)
+        return _format_value(tip_format, 1.0, False, v, v)
 
     def datum_tip(style: Obj, series_field: str, category_key: str, v: float) -> Obj:
         """The readout for a PER-DATUM mark (bar, stack segment, wedge, scatter
         point): "Series · Category · value". Both leading parts are untrusted
         strings straight off the data feed — the renderer's XML escape is what
-        makes that safe. The series name is the FIELD name, matching the legend
-        and the mark id rather than the capitalised axis title."""
+        makes that safe. The series name is the one the LEGEND gives it
+        (``_PlottedSeries.words``), not the capitalised axis title."""
         return _with_tip(style, f"{series_field}{_TIP_SEPARATOR}{category_key}{_TIP_SEPARATOR}{tip_value_text(v)}")
 
     def datum_tip_with(style: Obj, series_field: str, category_key: str, v: float, suffix: str) -> Obj:
@@ -2980,6 +3316,11 @@ class _Frame:
     bound_text: Callable[[float, float, Value], Value]
     y_tick_label_text: Callable[[float], str]
     plot_x0: float
+    #: The right axis's title, its margin-bounded tick text and its band's width: absent
+    #: and nothing where no series is read against a right axis.
+    y2_title: Value
+    y2_tick_label_text: Callable[[float], str]
+    y2_band: float
     pie_values: list[float | None]
     pie_refused: bool
     pie_fractions: list[float]
@@ -3053,14 +3394,25 @@ def _frame(
     # nothing before 882 could tell a date column from a string one, which is why
     # 878 recorded the rule instead of shipping it.
     x_title = None if (is_temporal and spec.x_title is None) else axis_title_of(spec.x_title, spec.x_field)
+
     # The y fallback is the capitalised FIRST y-field. It is the honest answer
     # to "what is on this axis", where the retired "Value" literal named neither
     # the measure nor its unit — and it makes ONE rule cover both axes rather
     # than a rule for x and a constant for y. The multi-series chart is the case
     # it serves least well; there the legend already names every series, and an
     # author plotting genuinely different measures should declare ``y_title``,
-    # which is precisely why the field exists.
-    y_title = axis_title_of(spec.y_title, spec.y_fields[0] if spec.y_fields else "")
+    # which is precisely why the field exists. Phase 3126: the first series read against
+    # that axis, by its label where it has one; and on an axis of shares, which measures
+    # no series, what it does measure.
+    def title_on(secondary: bool, declared: Value | None) -> Value | None:
+        first = next((s for s in data.plotted if s.secondary == secondary), None)
+        if first is None:
+            return declared
+        return axis_title_of(declared if declared is not None else first.label, first.field)
+
+    y_title = axis_title_of(spec.y_title, "Share of total") if data.normalized else title_on(False, spec.y_title)
+    right = v_axis.right
+    y2_title = None if right is None else title_on(True, spec.y2_title)
     # ── Top margin ──
     # A subtitle takes one line under the visible title, and EVERYTHING below it
     # in the top band moves down by exactly that line: the legend row, the
@@ -3085,23 +3437,38 @@ def _frame(
     # The truncation budget is derived from the CEILING — a constant — so the
     # truncation that feeds the margin never depends on the margin it decides.
     left_ceiling = _MARGIN_LEFT_MAX_SHARE * canvas.width
+
     # Phase 878 — the rotated y-axis title occupies one LINE of the left margin,
     # outboard of the tick column. Only its line height (plus the padding beside
     # it) is reserved here: the title is rotated, so its LENGTH runs vertically
     # and is bounded against the plot height further down. That is what keeps
     # this acyclic — exactly the shape Phase 879 gave the x-axis title's line in
     # the bottom margin.
-    y_title_band = line_height + _AXIS_LABEL_PADDING if y_title is not None else 0.0
-    tick_text_budget = max(0.0, left_ceiling - _TICK_LABEL_GAP - _AXIS_LABEL_PADDING - y_title_band)
+    def title_band_of(title: Value | None) -> float:
+        return line_height + _AXIS_LABEL_PADDING if title is not None else 0.0
 
-    def y_tick_label_text(v: float) -> str:
-        return _truncate_to_width(tick_size, tick_text_budget, y_tick_text(v))
+    def bounded_tick_text(title_band: float, tick_text: Callable[[float], str]) -> Callable[[float], str]:
+        budget = max(0.0, left_ceiling - _TICK_LABEL_GAP - _AXIS_LABEL_PADDING - title_band)
+        return lambda v: _truncate_to_width(tick_size, budget, tick_text(v))
+
+    y_title_band = title_band_of(y_title)
+    y_tick_label_text = bounded_tick_text(y_title_band, y_tick_text)
 
     required_left = (
         _TICK_LABEL_GAP + widest_of([y_tick_label_text(t) for t in ticks]) + _AXIS_LABEL_PADDING + y_title_band
     )
     margin_left = _r2(max(_MARGIN_LEFT, min(left_ceiling, required_left)))
     plot_x0 = margin_left
+    # ── The right axis's band (Phase 3126, D90) ──
+    # The left margin's own rule turned: the ticks clear the spine and the outer edge by
+    # the same constants, the title takes one line outboard of them, and the same ceiling
+    # truncates a column that would eat the plot.
+    y2_title_band = title_band_of(y2_title)
+    y2_tick_label_text = bounded_tick_text(y2_title_band, y_tick_text if right is None else right.y_tick_text)
+    y2_band = 0.0
+    if right is not None:
+        widest_right = widest_of([y2_tick_label_text(t) for t in right.ticks])
+        y2_band = _r2(min(left_ceiling, _TICK_LABEL_GAP + widest_right + _AXIS_LABEL_PADDING + y2_title_band))
     # ── Legend placement (Phase 880; BAND overflow fallback 2026-08-18) ──────
     #
     # ONE legend with four placements, resolved HERE — AFTER the left margin,
@@ -3140,6 +3507,9 @@ def _frame(
         bound_text=bound_text,
         y_tick_label_text=y_tick_label_text,
         plot_x0=plot_x0,
+        y2_title=y2_title,
+        y2_tick_label_text=y2_tick_label_text,
+        y2_band=y2_band,
         pie_values=pie_values,
         pie_refused=pie_refused,
         pie_fractions=pie_fractions,
@@ -3152,7 +3522,15 @@ class _LegendLayout:
 
     legend_entries: list[tuple[str, str]]
     legend_swatches: list[Obj]
-    band_entry_width: Callable[[str], float]
+    #: Whether an entry's swatch is a line.
+    line_swatches: list[bool]
+    #: What each entry's label draws: ``legend_texts``, or a label whose text is not
+    #: known here (a bound or a translated one), as authored.
+    legend_labels: list[Value]
+    #: Each entry's row and x in a band.
+    band_places: list[tuple[int, float]]
+    #: The height a ``Top`` band's rows past the first take.
+    legend_top_rows_h: float
     #: The entries' packed width and the width there was, when a band overflowed.
     band_overflow: tuple[float, float] | None
     legend_pos: str
@@ -3165,7 +3543,7 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
     """Stage 5 (``legendLayout``): the legend's entries, placement and measured band."""
     categories = data.categories
     withheld = data.withheld
-    m = data.m
+    plotted = data.plotted
     is_pie = data.is_pie
     tick_size = frm.tick_size
     line_height = frm.line_height
@@ -3194,8 +3572,8 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
                 legend_entries.append((_colour_for(i), f"{categories[i]} ({_WITHHELD_WORD})"))
                 legend_swatches.append(
                     _withheld_tip(
-                        _with_mark(_withheld_style(), f"{spec.y_fields[0]}|{categories[i]}"),
-                        spec.y_fields[0],
+                        _with_mark(_withheld_style(), f"{plotted[0].field}|{categories[i]}"),
+                        plotted[0].words,
                         categories[i],
                     )
                 )
@@ -3207,9 +3585,18 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
                     (_colour_for(i), f"{categories[i]} ({_format_value(None, 1.0, False, 1.0, f * 100.0)}%)")
                 )
                 legend_swatches.append(_style_fill(_colour_for(i)))
-    elif m > 1:
-        legend_entries = [(_colour_for(j), spec.y_fields[j]) for j in range(m)]
-        legend_swatches = [_style_fill(_colour_for(j)) for j in range(m)]
+    line_swatches = [False] * len(legend_entries)
+    # Phase 3126 — a series is legended when there is another beside it, or when its name
+    # must say a role or an axis. Where the chart draws more than one kind of mark, or a
+    # role a line shows by its stroke, a line's swatch is a line.
+    if not is_pie and (len(plotted) > 1 or any(s.qualifier != "" for s in plotted)):
+        lines_told = len({s.kind for s in plotted}) > 1 or any(s.role != "Actual" for s in plotted)
+        line_swatches = [lines_told and s.kind == "Line" for s in plotted]
+        legend_entries = [(_colour_for(j), s.words) for j, s in enumerate(plotted)]
+        legend_swatches = [
+            s.line_style(_colour_for(j)) if line_swatches[j] else s.fill_style(_colour_for(j))
+            for j, s in enumerate(plotted)
+        ]
     # The placement the author ASKED FOR: their explicit spec value where there
     # is one, else the host default. With no entries at all the answer is
     # ``None`` whatever either of them said — so an explicit position on a
@@ -3224,10 +3611,7 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
 
     def band_entry_width(t: str) -> float:
         """A BAND entry's PITCH: the swatch's label offset, the label's own
-        natural width, and the gap before the next entry. Read by the overflow
-        predicate AND by the band emitter far below — one expression, so the
-        rule can never decide against geometry the drawing does not use. The
-        name is the untruncated one, because a band never truncates."""
+        natural width, and the gap before the next entry."""
         return _LEGEND_LABEL_OFFSET_X + _text_width(tick_size, t) + _LEGEND_ENTRY_GAP
 
     # The width a BAND has to pack into: from the plot's left edge, where the
@@ -3237,7 +3621,18 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
     # circular, and it is the PLOT's width rather than
     # canvas-minus-declared-margins: the band packs from ``plot_x0``, the
     # AUTOSIZED left margin, not from ``_MARGIN_LEFT``.
-    band_available_w = frm.canvas.width - _MARGIN_RIGHT - plot_x0
+    band_available_w = frm.canvas.width - max(_MARGIN_RIGHT, frm.y2_band) - plot_x0
+
+    def bounded_name(budget: float, j: int, t: str) -> str:
+        """A name cut to ``budget``. Phase 3126 — it is the NAME that is cut: what follows
+        it says which axis or role the colour stands for, and nothing else in the legend
+        does."""
+        qualifier = "" if is_pie else plotted[j].qualifier
+        if qualifier == "" or _text_width(tick_size, t) <= budget:
+            return _truncate_to_width(tick_size, budget, t)
+        name_budget = max(0.0, budget - _text_width(tick_size, qualifier))
+        return _truncate_to_width(tick_size, name_budget, t.removesuffix(qualifier)) + qualifier
+
     # **The BAND overflow rule (operator decision, 2026-08-18).** An explicit
     # ``Top`` or ``Bottom`` legend whose entries do not pack into one band row
     # FALLS BACK TO THE RIGHT-HAND COLUMN. A band's width is the SUM of its
@@ -3258,8 +3653,26 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
     # exactly as the emitter computes it — that gap is the clearance to the
     # right margin. Strict ``>``, so an exact fit stays a band. And the fallback
     # is UNIFORM: the whole legend moves, never a split across two edges.
+    #
+    # Phase 3126 — a legend whose names say a role or an axis wraps before it falls back:
+    # such names are long, and the column they would need takes the room a right axis has
+    # already taken from the plot. The entries fill each row in turn, up to
+    # ``_LEGEND_BAND_MAX_ROWS``; a name longer than a row is cut to it.
+    wraps = not is_pie and any(s.qualifier != "" for s in plotted)
+    band_names = [
+        bounded_name(band_available_w - _LEGEND_LABEL_OFFSET_X, j, t) if wraps else t
+        for j, (_, t) in enumerate(legend_entries)
+    ]
+    band_places: list[tuple[int, float]] = []
+    band_row, band_x = 0, 0.0
+    for t in band_names:
+        entry_w = band_entry_width(t)
+        if wraps and band_x > 0.0 and band_x + entry_w > band_available_w:
+            band_row, band_x = band_row + 1, 0.0
+        band_places.append((band_row, plot_x0 + band_x))
+        band_x += entry_w
     band_overflow: tuple[float, float] | None = None
-    if requested_pos in ("Top", "Bottom"):
+    if requested_pos in ("Top", "Bottom") and not (wraps and band_row < _LEGEND_BAND_MAX_ROWS):
         packed = sum(band_entry_width(t) for _, t in legend_entries)
         if packed > band_available_w:
             band_overflow = (packed, band_available_w)
@@ -3276,9 +3689,13 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
     # A BAND arm packs at NATURAL width and never truncates: its overflow is in
     # the SUM, not in one name, so truncating would cost information without
     # fixing anything — a band that cannot pack falls back to the column above.
-    legend_texts = [
-        _truncate_to_width(tick_size, legend_name_budget, t) if legend_pos == "Right" else t for _, t in legend_entries
-    ]
+    legend_texts = (
+        [bounded_name(legend_name_budget, j, t) for j, (_, t) in enumerate(legend_entries)]
+        if legend_pos == "Right"
+        else band_names
+    )
+    # The height of a band's rows past the first.
+    band_rows_h = _LEGEND_ROW_PITCH_Y * float(band_row)
     legend_column_w = (
         _r2(_LEGEND_COLUMN_GAP + _LEGEND_LABEL_OFFSET_X + widest_of(legend_texts)) if legend_pos == "Right" else 0.0
     )
@@ -3287,11 +3704,19 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
     # title's line included), so the two computations never contend for the same
     # pixels. The exact mirror of ``subtitle_band`` at the top: one term that
     # shifts the whole band, present only when the arm is.
-    legend_band_h = _r2(line_height + _AXIS_LABEL_PADDING) if legend_pos == "Bottom" else 0.0
+    legend_band_h = _r2(line_height + _AXIS_LABEL_PADDING + band_rows_h) if legend_pos == "Bottom" else 0.0
+
+    def label_of(j: int, text: str) -> Value:
+        authored = None if is_pie or plotted[j].qualifier != "" else plotted[j].label
+        return _literal(text) if authored is None or _literal_text_of(authored) is not None else authored
+
     return _LegendLayout(
         legend_entries=legend_entries,
         legend_swatches=legend_swatches,
-        band_entry_width=band_entry_width,
+        line_swatches=line_swatches,
+        legend_labels=[label_of(j, t) for j, t in enumerate(legend_texts)],
+        band_places=band_places,
+        legend_top_rows_h=band_rows_h if legend_pos == "Top" else 0.0,
         band_overflow=band_overflow,
         legend_pos=legend_pos,
         legend_texts=legend_texts,
@@ -3315,6 +3740,8 @@ class _PlotArea:
     plot_y1: float
     plot_h: float
     y_scale: Callable[[float], float]
+    #: The right axis's scale; the left's own with no right axis.
+    y2_scale: Callable[[float], float]
     x_scale_raw: Callable[[float], float]
     x_scale: Callable[[float], float]
 
@@ -3330,8 +3757,6 @@ def _plot_area(
     """Stage 6 (``plotArea``): the plot rectangle, the category label tilt and the scales."""
     categories = data.categories
     n = data.n
-    nice_lo = v_axis.nice_lo
-    nice_hi = v_axis.nice_hi
     is_scatter = x_axis.is_scatter
     is_temporal = x_axis.is_temporal
     x_nice_lo = x_axis.x_nice_lo
@@ -3350,7 +3775,13 @@ def _plot_area(
     # label and the canvas edge, exactly as it was the clearance to the plot
     # before. Every other placement leaves ``legend_column_w = 0``, so the
     # pre-880 rectangle is recovered term-for-term.
-    plot_x1 = frm.canvas.width - _MARGIN_RIGHT - legend_column_w
+    #
+    # Phase 3126 — a right axis's band sits between the plot and that column, or, with
+    # no column, takes the place of the margin it is wider than.
+    if legend_box.legend_pos == "Right":
+        plot_x1 = frm.canvas.width - _MARGIN_RIGHT - frm.y2_band - legend_column_w
+    else:
+        plot_x1 = frm.canvas.width - max(_MARGIN_RIGHT, frm.y2_band)
     plot_w = plot_x1 - plot_x0
     band_w = plot_w / float(n) if n > 0 else plot_w
 
@@ -3469,12 +3900,15 @@ def _plot_area(
     # LABELS eating the plot, and the legend is not a label. So the picture
     # shrinks by the band, and the tilt escalation still sees the budget it had.
     margin_bottom = _r2(legend_band_h + max(_MARGIN_BOTTOM, min(bottom_ceiling, required_bottom)))
-    plot_y0 = margin_top
+    plot_y0 = _r2(margin_top + legend_box.legend_top_rows_h)
     plot_y1 = frm.canvas.height - margin_bottom
     plot_h = plot_y1 - plot_y0
 
-    def y_scale(v: float) -> float:
-        return _r2(plot_y1 - (v - nice_lo) / (nice_hi - nice_lo) * plot_h)
+    def scale_over(axis: _ValueAxis) -> Callable[[float], float]:
+        lo, hi = axis.nice_lo, axis.nice_hi
+        return lambda v: _r2(plot_y1 - (v - lo) / (hi - lo) * plot_h)
+
+    y_scale = scale_over(v_axis)
 
     def x_scale_raw(v: float) -> float:
         """The x-scale before rounding. Split out by Phase 882 so the bar arms can
@@ -3498,6 +3932,7 @@ def _plot_area(
         plot_y1=plot_y1,
         plot_h=plot_h,
         y_scale=y_scale,
+        y2_scale=y_scale if v_axis.right is None else scale_over(v_axis.right),
         x_scale_raw=x_scale_raw,
         x_scale=x_scale,
     )
@@ -3590,6 +4025,14 @@ def _axis_chrome(
         _line(_r2(plot_x0), _r2(plot_y0), _r2(plot_x0), _r2(plot_y1), axis_stroke_style),
         _line(_r2(plot_x0), _r2(plot_y1), _r2(plot_x1), _r2(plot_y1), axis_stroke_style),
     ]
+    # Phase 3126 (D90) — the right axis has a spine, ticks, labels and a title of its own,
+    # and no gridline: a reader traces every mark on the left axis's, and the two sets of
+    # ticks are level (``_levelled_domains``).
+    right = v_axis.right
+    right_ticks = [] if right is None else right.ticks
+    y2_scale = plot.y2_scale
+    if right is not None:
+        axes.append(_line(_r2(plot_x1), _r2(plot_y0), _r2(plot_x1), _r2(plot_y1), axis_stroke_style))
     # Outside tick marks — outside the plot on both axes, so the plot area
     # stays ink-free and the marks tie each label to its position. y marks
     # come first, then x marks. Suppressed entirely when `_TICK_MARK_LENGTH`
@@ -3619,7 +4062,11 @@ def _axis_chrome(
             x_marks = []
         else:
             x_marks = [_x_mark(boundary_x(i)) for i in range(n + 1)]
-        tick_marks = y_marks + x_marks
+        y2_marks: list[Value] = [
+            _line(_r2(plot_x1), y2_scale(t), _r2(plot_x1 + _TICK_MARK_LENGTH), y2_scale(t), axis_stroke_style)
+            for t in right_ticks
+        ]
+        tick_marks = y_marks + x_marks + y2_marks
     # y-axis tick labels — right-anchored (End) in the left margin. The text is
     # the margin-bounded one (Phase 879): whatever the margin was sized for is
     # exactly what gets drawn.
@@ -3631,6 +4078,15 @@ def _axis_chrome(
             _text_style(_LABEL_OPACITY, "End", tick_size, "Normal"),
         )
         for t in ticks
+    ]
+    y_tick_labels += [
+        _label(
+            _r2(plot_x1 + _TICK_LABEL_GAP),
+            _r2(y2_scale(t) + 4.0),
+            _literal(frm.y2_tick_label_text(t)),
+            _text_style(_LABEL_OPACITY, "Start", tick_size, "Normal"),
+        )
+        for t in right_ticks
     ]
     # x-axis labels — band arms label each category under its band centre;
     # Scatter labels its numeric x-ticks along the linear axis (Phase 636).
@@ -3757,6 +4213,29 @@ def _axis_chrome(
                 _text_style(None, "Start", tick_size, "Normal"),
             )
         )
+    # Phase 3126 — the right axis's title and unit mirror the left's about the plot: the
+    # title turned the other way, so its glyphs stand towards the canvas edge as the
+    # left's do, and the unit ending where the left's begins. A subtitle does not suppress
+    # THIS unit: it states the chart's one unit, and a chart with a right axis has two.
+    outer_x = plot_x1 + frm.y2_band if legend_box.legend_pos == "Right" else frm.canvas.width
+    if frm.y2_title is not None:
+        axis_titles.append(
+            _label(
+                _r2(outer_x - _Y_AXIS_TITLE_OFFSET_X),
+                _r2((plot_y0 + plot_y1) / 2.0),
+                bound_text(tick_size, plot_h, frm.y2_title),
+                _text_style(None, "Middle", tick_size, "Normal", _r2(_Y_AXIS_TITLE_DEGREES)),
+            )
+        )
+    if right is not None and right.y_unit_label != "":
+        axis_titles.append(
+            _label(
+                _r2(outer_x - 8.0),
+                _r2(plot_y0 - 12.0),
+                _literal(right.y_unit_label),
+                _text_style(None, "End", tick_size, "Normal"),
+            )
+        )
     return _AxisChrome(
         gridlines=gridlines,
         x_gridlines=x_gridlines,
@@ -3774,12 +4253,30 @@ class _SeriesMarks:
     """What the series-marks stage hands to the stages after it."""
 
     x_centre: Callable[[int], float]
-    stacked_bar_w: float
-    grouped_sub_w: float
-    grouped_bar_w: float
-    stacked_bar_x: Callable[[int], float]
-    grouped_bar_x: Callable[[int, int], float]
+    #: Whether the chart's bars are one stack to a category, which takes the band's middle
+    #: rather than a slot of a group.
+    one_stack: bool
+    #: The distance between two slots' centres: the band's own for ``one_stack``.
+    slot_pitch: float
+    slot_w: float
+    slot_x: Callable[[int, int], float]
     series_shapes: list[Value]
+
+
+def _bar_caps(data: _SeriesData, marks: _SeriesMarks) -> list[tuple[int, float, float]]:
+    """Every bar's cap: its series, its slot's middle and the value it ends at. A stack has
+    one, its TOTAL — the value the whole bar's height means — and a category with no drawn
+    segment (Phase 2809) has none. A stack of shares always ends at 100%, so it has no cap
+    to write (Phase 3126)."""
+    caps: list[tuple[int, float, float]] = []
+    for slot, members in enumerate(data.slots):
+        if data.normalized and data.plotted[members[0]].stacked:
+            continue
+        for i in range(data.n):
+            drawn = [span for j in members if (span := data.spans[j][i]) is not None]
+            if drawn:
+                caps.append((members[0], marks.slot_x(i, slot) + marks.slot_w / 2.0, drawn[-1][1]))
+    return caps
 
 
 def _series_marks(
@@ -3791,15 +4288,15 @@ def _series_marks(
     withheld = data.withheld
     series = data.series
     m = data.m
-    stacked = data.stacked
-    cums_for = data.cums_for
+    plotted = data.plotted
+    slots = data.slots
+    spans = data.spans
     intervals = data.intervals
     size_field = data.size_field
     sizes = data.sizes
     path_keys = data.path_keys
     datum_tip = v_axis.datum_tip
     datum_tip_with = v_axis.datum_tip_with
-    interval_tip = v_axis.interval_tip
     series_tip = v_axis.series_tip
     is_temporal = x_axis.is_temporal
     x_values = x_axis.x_values
@@ -3839,24 +4336,23 @@ def _series_marks(
 
     # ── Bar geometry ──
     #
-    # Hoisted out of the two Bar arms (Phase 881) because the cap labels have to
-    # land on the SAME caps the rectangles draw: one expression per quantity, so
-    # a label and its bar cannot disagree about where the bar is. The arithmetic
-    # is character-for-character what the arms computed inline before, which is
-    # why every golden is unmoved.
+    # Stated once (Phase 881) because the cap labels have to land on the SAME caps the
+    # rectangles draw: one expression per quantity, so a label and its bar cannot disagree
+    # about where the bar is. A category's bars stand in SLOTS (Phase 3126,
+    # ``_SeriesData.slots``), the group's width split between them; a chart whose only slot
+    # is a stack has no group to split.
     bar_group_w = band_w * 0.7
-    stacked_bar_w = _r2(min(bar_group_w * 0.9, _BAR_MAX_THICKNESS))
-    grouped_sub_w = bar_group_w / float(m) if m > 0 else bar_group_w
-    grouped_bar_w = _r2(min(grouped_sub_w * 0.9, _BAR_MAX_THICKNESS))
+    one_stack = len(slots) == 1 and plotted[slots[0][0]].stacked
+    slot_sub_w = bar_group_w / float(len(slots)) if slots else bar_group_w
+    slot_w = _r2(min(slot_sub_w * 0.9, _BAR_MAX_THICKNESS))
 
-    def stacked_bar_x(i: int) -> float:
-        return _r2(slot_origin_x(i) + (band_w - stacked_bar_w) / 2.0)
-
-    def grouped_bar_x(i: int, j: int) -> float:
+    def slot_x(i: int, slot: int) -> float:
+        if one_stack:
+            return _r2(slot_origin_x(i) + (band_w - slot_w) / 2.0)
         # Centre the (possibly capped) bar in its own sub-slot, so a cap takes
         # air off BOTH sides and the group stays symmetric about the band centre.
-        slot_x = slot_origin_x(i) + (band_w - bar_group_w) / 2.0 + float(j) * grouped_sub_w
-        return _r2(slot_x + (grouped_sub_w - grouped_bar_w) / 2.0)
+        origin = slot_origin_x(i) + (band_w - bar_group_w) / 2.0 + float(slot) * slot_sub_w
+        return _r2(origin + (slot_sub_w - slot_w) / 2.0)
 
     # ── The WITHHELD placeholder (Phase 2809, D38) ──
     #
@@ -3867,19 +4363,25 @@ def _series_marks(
     # the datum's OWN mark identity, so a click on it resolves the withheld row.
     zero_y = y_scale(0.0)
 
-    def withheld_mark(x: float, w: float, series_field: str, category_key: str) -> Obj:
+    def withheld_mark(x: float, y: float, w: float, s: _PlottedSeries, category_key: str) -> Obj:
         return _rectangle(
             _r2(x),
-            _r2(zero_y - _WITHHELD_MARK_SIZE / 2.0),
+            _r2(y - _WITHHELD_MARK_SIZE / 2.0),
             _r2(w),
             _WITHHELD_MARK_SIZE,
             None,
-            _withheld_tip(_with_mark(_withheld_style(), f"{series_field}|{category_key}"), series_field, category_key),
+            _withheld_tip(_with_mark(_withheld_style(), f"{s.field}|{category_key}"), s.words, category_key),
         )
+
+    # The series with no bar slot, whose placeholders stand at the point.
+    point_series = [s for s in plotted if s.kind != "Bar"]
+    # Phase 3126 — beside bars, whose own placeholders are on the zero line, the point
+    # placeholders stand one square above it, so neither hides the other.
+    strip_y = zero_y - _WITHHELD_MARK_SIZE - _STACK_SEGMENT_GAP if slots else zero_y
 
     def withheld_strips(centre_of: Callable[[int], float | None], key_of: Callable[[int], str]) -> list[Value]:
         """The point arms' placeholders, after their series (painter's order): one
-        square per series, side by side and centred on the datum's x."""
+        square per such series, side by side and centred on the datum's x."""
         out: list[Value] = []
         for i in range(n):
             if not withheld[i]:
@@ -3887,187 +4389,162 @@ def _series_marks(
             cx = centre_of(i)
             if cx is None:
                 continue
-            for j in range(m):
-                out.append(
-                    withheld_mark(
-                        cx - float(m) * _WITHHELD_MARK_SIZE / 2.0 + float(j) * _WITHHELD_MARK_SIZE,
-                        _WITHHELD_MARK_SIZE,
-                        spec.y_fields[j],
-                        key_of(i),
-                    )
-                )
+            left = cx - float(len(point_series)) * _WITHHELD_MARK_SIZE / 2.0
+            out.extend(
+                withheld_mark(left + float(j) * _WITHHELD_MARK_SIZE, strip_y, _WITHHELD_MARK_SIZE, s, key_of(i))
+                for j, s in enumerate(point_series)
+            )
         return out
 
-    def category_key(i: int) -> str:
-        return categories[i]
+    def scale_of(j: int) -> Callable[[float], float]:
+        """Phase 3126 — the scale of the axis a series is read against."""
+        return plot.y2_scale if plotted[j].secondary else y_scale
 
-    # ── Series geometry ──
+    def axis_of(j: int) -> _ValueAxis:
+        return v_axis.right if plotted[j].secondary and v_axis.right is not None else v_axis
+
     # ── The interval (Phase 2654, D39) ──
     #
-    # An ERROR BAR on the per-datum arms (Bar, Scatter): a stem and two caps in the
-    # axis ink, after the mark it qualifies. A BAND on the series arms (Line, Area):
-    # one translucent polygon per run of present intervals, BEHIND the series.
+    # An ERROR BAR on the per-datum marks (Bar, Scatter): a stem and two caps in the axis
+    # ink, after the mark it qualifies. A BAND on the series marks (Line, Area): one
+    # translucent polygon per run of present intervals, BEHIND the one series of a chart
+    # that declares it, and over the lines where a series states its own (Phase 3126).
     interval_ink = _style_stroke_ink(_AXIS_OPACITY, _REFERENCE_STROKE_WIDTH)
 
-    def error_bar(cx: float, i: int) -> list[Value]:
-        iv = intervals[i]
+    def error_bar(j: int, cx: float, i: int) -> list[Value]:
+        iv = intervals[j][i]
         if iv is None:
             return []
         lo, hi = iv
         x = _r2(cx)
-        y_lo, y_hi = y_scale(lo), y_scale(hi)
+        y_lo, y_hi = scale_of(j)(lo), scale_of(j)(hi)
         half = _INTERVAL_CAP_WIDTH / 2.0
-        ink = interval_tip(interval_ink, spec.y_fields[0], categories[i], lo, hi)
+        ink = axis_of(j).interval_tip(interval_ink, plotted[j].words, categories[i], lo, hi)
         return [
             _line(x, y_hi, x, y_lo, ink),
             _line(_r2(cx - half), y_lo, _r2(cx + half), y_lo, ink),
             _line(_r2(cx - half), y_hi, _r2(cx + half), y_hi, ink),
         ]
 
+    def boundary(
+        j: int, ends: Sequence[tuple[float, float] | None], end: int, first: int, last: int
+    ) -> list[tuple[float, float]]:
+        """One end of a run of spans on their series' axis, in row order."""
+        return [(x_centre(i), scale_of(j)(_interval_end(ends[i], end))) for i in range(first, last + 1)]
+
     def interval_bands() -> list[Value]:
-        if m != 1 or n == 0:
-            return []
-        yf = spec.y_fields[0]
         out: list[Value] = []
-        for run_first, run_last in _present_runs(n, lambda i: intervals[i] is not None):
-            upper = [(x_centre(i), y_scale(_interval_end(intervals[i], 1))) for i in range(run_first, run_last + 1)]
-            lower_pts = [
-                (x_centre(i), y_scale(_interval_end(intervals[i], 0))) for i in range(run_last, run_first - 1, -1)
-            ]
-            out.append(
-                _polygon(
-                    upper + lower_pts,
-                    _with_tip(
-                        _style_fill_opacity(_colour_for(0), _INTERVAL_BAND_OPACITY),
-                        f"{yf}{_TIP_SEPARATOR}{_INTERVAL_WORD}",
-                    ),
-                )
+        for j, s in enumerate(plotted):
+            if s.kind == "Bar":
+                continue
+            style = _with_tip(
+                _style_fill_opacity(_colour_for(j), _INTERVAL_BAND_OPACITY),
+                f"{s.words}{_TIP_SEPARATOR}{_INTERVAL_WORD}",
             )
+            ends = intervals[j]
+            for first, last in _present_runs(n, _present_in(ends)):
+                points = boundary(j, ends, 1, first, last) + boundary(j, ends, 0, first, last)[::-1]
+                out.append(_polygon(points, style))
         return out
 
-    series_shapes: list[Value] = []
-    if spec.kind in ("Bar", "Column") and stacked:
-        # One capped bar per category, centred in its band; series stack as
-        # segments between consecutive cumulative sums (Phase 637), each
-        # shortened by `_STACK_SEGMENT_GAP` on the side facing the next
-        # segment so the boundaries read as gaps rather than colour changes.
-        bw = stacked_bar_w
-        for i in range(n):
-            bx = stacked_bar_x(i)
-            if withheld[i]:
-                # Phase 2809 — the stack's slot split evenly between its series.
-                for j in range(m):
-                    series_shapes.append(
-                        withheld_mark(bx + float(j) * bw / float(m), bw / float(m), spec.y_fields[j], categories[i])
-                    )
-                continue
-            cums = cums_for(i)
-            for j in range(m):
-                seg_v = series[j][i]
-                if seg_v is None:
-                    continue
-                y0 = y_scale(cums[j])
-                y1 = y_scale(cums[j + 1])
-                # The gap comes off the far side from the baseline, and only
-                # where another DRAWN segment follows (Phase 2809: a missing one
-                # draws nothing) — so the stack's outer tip keeps its full height
-                # and the total stays honest. `max 0` covers a segment thinner
-                # than the gap.
-                followed = any(series[k][i] is not None for k in range(j + 1, m))
-                gap = _STACK_SEGMENT_GAP if followed else 0.0
-                top = _r2(min(y0, y1) + (gap if y1 < y0 else 0.0))
-                hgt = _r2(max(0.0, abs(y1 - y0) - gap))
-                mark = f"{spec.y_fields[j]}|{categories[i]}"
-                # Phase 883 — a stack SEGMENT's tip carries its OWN series
-                # value, never the running total. This is where an interior
-                # segment gets its readout: Phase 881 prints the stack TOTAL
-                # at the cap and nothing else, and pointed here for the rest.
-                seg_style = datum_tip(
-                    _with_mark(_style_fill(_colour_for(j)), mark), spec.y_fields[j], categories[i], seg_v
-                )
-                series_shapes.append(_rectangle(bx, top, bw, hgt, None, seg_style))
-        # Phase 2654 — the error bars, after every bar (one series).
-        for i in range(n):
-            series_shapes.extend(error_bar(stacked_bar_x(i) + bw / 2.0, i))
-    elif spec.kind in ("Bar", "Column"):
-        bw = grouped_bar_w
-        base_y = y_scale(0.0)
-        for j in range(m):
-            colour = _colour_for(j)
-            values = series[j]
+    # ── Bars (Phase 637, 875; by slot since Phase 3126) ──
+    #
+    # A bar runs from its span's start to its end: zero to the value, or a stack's running
+    # sums either side of it. In a stack each segment is shortened by
+    # ``_STACK_SEGMENT_GAP`` on the side facing the next one, so the boundaries read as
+    # gaps rather than colour changes (Phase 875) — and only where another DRAWN segment
+    # follows (Phase 2809: a missing one draws nothing), so the stack's outer tip keeps its
+    # full height and the total stays honest. ``max 0`` covers a segment thinner than the
+    # gap. A withheld category's slot is split evenly between its series (Phase 2809).
+    def bars() -> list[Value]:
+        out: list[Value] = []
+        for slot, members in enumerate(slots):
+            share_w = slot_w / float(len(members))
             for i in range(n):
-                if withheld[i]:
-                    series_shapes.append(withheld_mark(grouped_bar_x(i, j), bw, spec.y_fields[j], categories[i]))
-                    continue
-                v = values[i]
-                if v is None:
-                    continue
-                bx = grouped_bar_x(i, j)
-                vy = y_scale(v)
-                top = min(vy, base_y)
-                hgt = _r2(abs(vy - base_y))
-                mark = f"{spec.y_fields[j]}|{categories[i]}"
-                bar_style = datum_tip(_with_mark(_style_fill(colour), mark), spec.y_fields[j], categories[i], v)
-                series_shapes.append(_rectangle(bx, top, bw, hgt, None, bar_style))
-        # Phase 2654 — the error bars, after every bar (one series).
-        for i in range(n):
-            series_shapes.extend(error_bar(grouped_bar_x(i, 0) + bw / 2.0, i))
-    elif spec.kind == "Area" and stacked and n > 0:
-        # Cumulative bands, bottom band first (painter's order): band j fills
-        # between boundary j (below) and boundary j+1 (above); its upper
-        # boundary carries the full-strength series edge (Phase 637). Phase
-        # 2809 — one band per run of present values.
-        cum_rows = [cums_for(i) for i in range(n)]
-        series_shapes.extend(interval_bands())
-        for j in range(m):
-            colour = _colour_for(j)
-            yf = spec.y_fields[j]
-            for run_first, run_last in _present_runs(n, _present_in(series[j])):
-                upper = [(x_centre(i), y_scale(cum_rows[i][j + 1])) for i in range(run_first, run_last + 1)]
-                lower_pts = [(x_centre(i), y_scale(cum_rows[i][j])) for i in range(run_last, run_first - 1, -1)]
-                series_shapes.append(
-                    _polygon(
-                        upper + lower_pts,
-                        series_tip(_with_mark(_style_fill_opacity(colour, _AREA_FILL_OPACITY), yf), yf),
+                bx = slot_x(i, slot)
+                for k, j in enumerate(members):
+                    s = plotted[j]
+                    if withheld[i]:
+                        out.append(withheld_mark(bx + float(k) * share_w, zero_y, share_w, s, categories[i]))
+                        continue
+                    span = spans[j][i]
+                    if span is None:
+                        continue
+                    y0, y1 = scale_of(j)(span[0]), scale_of(j)(span[1])
+                    followed = any(spans[later][i] is not None for later in members[k + 1 :])
+                    gap = _STACK_SEGMENT_GAP if followed else 0.0
+                    # Phase 883 — a stack SEGMENT's tip carries its OWN series value, never
+                    # the running total: Phase 881 prints the stack TOTAL at the cap and
+                    # nothing else.
+                    style = _with_mark(s.fill_style(_colour_for(j)), f"{s.field}|{categories[i]}")
+                    out.append(
+                        _rectangle(
+                            bx,
+                            _r2(min(y0, y1) + (gap if y1 < y0 else 0.0)),
+                            slot_w,
+                            _r2(max(0.0, abs(y1 - y0) - gap)),
+                            None,
+                            axis_of(j).datum_tip(
+                                _with_fact(style, data.facts[j][i]), s.words, categories[i], data.shown[j][i] or 0.0
+                            ),
+                        )
                     )
-                )
-                series_shapes.append(_polyline(upper, series_tip(_with_mark(_style_stroke(colour, 2.0), yf), yf)))
-        series_shapes.extend(withheld_strips(x_centre, category_key))
-    elif spec.kind == "Area" and n > 0:
-        # Overlaid baseline-closed bands in palette order (painter's order:
-        # later series draw over earlier); the translucent fill keeps the
-        # overlap legible, the Polyline edge keeps each series distinct. Phase
-        # 2809 — one band per run of present values.
-        base_y = y_scale(0.0)
-        series_shapes.extend(interval_bands())
-        for j in range(m):
-            colour = _colour_for(j)
-            values = series[j]
-            yf = spec.y_fields[j]
-            for run_first, run_last in _present_runs(n, _present_in(values)):
-                points = [(x_centre(i), y_scale(_nan_if_none(values[i]))) for i in range(run_first, run_last + 1)]
-                band = [(x_centre(run_first), base_y), *points, (x_centre(run_last), base_y)]
-                series_shapes.append(
-                    _polygon(band, series_tip(_with_mark(_style_fill_opacity(colour, _AREA_FILL_OPACITY), yf), yf))
-                )
-                series_shapes.append(_polyline(points, series_tip(_with_mark(_style_stroke(colour, 2.0), yf), yf)))
-        series_shapes.extend(withheld_strips(x_centre, category_key))
-    elif spec.kind == "Line":
-        # Phase 2809 — one polyline per run of present values: a gap BREAKS the
-        # line rather than dropping it to zero.
-        series_shapes.extend(interval_bands())
-        for j in range(m):
-            colour = _colour_for(j)
-            values = series[j]
-            for run_first, run_last in _present_runs(n, _present_in(values)):
-                points = [(x_centre(i), y_scale(_nan_if_none(values[i]))) for i in range(run_first, run_last + 1)]
-                series_shapes.append(
-                    _polyline(
-                        points,
-                        series_tip(_with_mark(_style_stroke(colour, 2.0), spec.y_fields[j]), spec.y_fields[j]),
-                    )
-                )
-        series_shapes.extend(withheld_strips(x_centre, category_key))
+        return out
+
+    def series_line(j: int, points: list[tuple[float, float]]) -> Value:
+        s = plotted[j]
+        return _polyline(points, series_tip(_with_mark(s.line_style(_colour_for(j)), s.field), s.words))
+
+    # ── Areas (Phase 637) ──
+    #
+    # One band per run of present values (Phase 2809), under a full-strength edge: closed
+    # on the baseline, or in a stack on the boundary below it. Painted in series order,
+    # later over earlier; the translucent fill keeps an overlap legible, and the edge keeps
+    # each series distinct.
+    def areas() -> list[Value]:
+        out: list[Value] = []
+        for j, s in enumerate(plotted):
+            if s.kind != "Area":
+                continue
+            wash = series_tip(_with_mark(s.wash_style(_colour_for(j)), s.field), s.words)
+            for first, last in _present_runs(n, _present_in(spans[j])):
+                edge = boundary(j, spans[j], 1, first, last)
+                if s.stacked:
+                    band = edge + boundary(j, spans[j], 0, first, last)[::-1]
+                else:
+                    band = [(x_centre(first), zero_y), *edge, (x_centre(last), zero_y)]
+                out += [_polygon(band, wash), series_line(j, edge)]
+        return out
+
+    def lines() -> list[Value]:
+        """One polyline per run of present values (Phase 2809): a gap BREAKS the line
+        rather than dropping it to zero."""
+        return [
+            series_line(j, boundary(j, spans[j], 1, first, last))
+            for j, s in enumerate(plotted)
+            if s.kind == "Line"
+            for first, last in _present_runs(n, _present_in(spans[j]))
+        ]
+
+    # ── Series geometry ──
+    series_shapes: list[Value] = []
+    if _draws_series(spec):
+        # Phase 3126 (D90) — ONE painter's order whatever the chart draws: areas, then
+        # bars, then lines, then the placeholders of the series that have no bar slot. A
+        # bar never hides a line and an area never washes over a bar, however the list was
+        # written; within a kind the list's own order holds. The intervals follow, except
+        # that a band the CHART declares (``interval`` over ``y_fields``) stays behind its
+        # one series.
+        if spec.series is None:
+            series_shapes += interval_bands()
+        series_shapes += areas() + bars() + lines() + withheld_strips(x_centre, lambda i: categories[i])
+        if spec.series is not None:
+            series_shapes += interval_bands()
+        # Phase 2654 — the error bars, after every bar.
+        for slot, members in enumerate(slots):
+            for j in members:
+                for i in range(n):
+                    series_shapes += error_bar(j, slot_x(i, slot) + slot_w / 2.0, i)
     elif spec.kind == "Scatter":
         # Fixed-radius point marks per datum (Phase 636). A missing x or y cell
         # draws NO point (Phase 2809, D38) — a point at 0.0 would be a datum the
@@ -4101,7 +4578,7 @@ def _series_marks(
         for j in range(m):
             colour = _colour_for(j)
             values = series[j]
-            yf = spec.y_fields[j]
+            yf = plotted[j].field
             for run_first, run_last in _present_runs(len(path_order), _path_vertex(path_order, values, x_values)):
                 if run_last <= run_first:
                     continue
@@ -4113,13 +4590,15 @@ def _series_marks(
         for j in range(m):
             colour = _colour_for(j)
             values = series[j]
-            yf = spec.y_fields[j]
+            yf = plotted[j].field
             for i in range(n):
                 pv = values[i]
                 radius = radius_of(i)
                 if pv is None or not x_present(i) or radius is None:
                     continue
-                mark_style = _with_mark(_style_fill(colour), f"{yf}|{_format_num(x_values[i])}")
+                mark_style = _with_fact(
+                    _with_mark(_style_fill(colour), f"{yf}|{_format_num(x_values[i])}"), data.facts[j][i]
+                )
                 size = sizes[i] if sizes else None
                 point_style = (
                     datum_tip(mark_style, yf, categories[i], pv)
@@ -4129,10 +4608,11 @@ def _series_marks(
                     )
                 )
                 series_shapes.append(_circle(x_scale(x_values[i]), y_scale(pv), radius, point_style))
-        # Phase 2654 — the error bars, after the points (one series).
-        for i in range(n):
-            if x_present(i):
-                series_shapes.extend(error_bar(x_scale(x_values[i]), i))
+        # Phase 2654 — the error bars, after the points.
+        for j in range(m):
+            for i in range(n):
+                if x_present(i):
+                    series_shapes += error_bar(j, x_scale(x_values[i]), i)
         # A withheld row keys its placeholder as its point would have been keyed,
         # and a row with no x has no position to draw one at.
         series_shapes.extend(
@@ -4143,13 +4623,16 @@ def _series_marks(
         )
     return _SeriesMarks(
         x_centre=x_centre,
-        stacked_bar_w=stacked_bar_w,
-        grouped_sub_w=grouped_sub_w,
-        grouped_bar_w=grouped_bar_w,
-        stacked_bar_x=stacked_bar_x,
-        grouped_bar_x=grouped_bar_x,
+        one_stack=one_stack,
+        slot_pitch=band_w if one_stack else slot_sub_w,
+        slot_w=slot_w,
+        slot_x=slot_x,
         series_shapes=series_shapes,
     )
+
+
+#: The box a drawn label occupies: ``(x0, y0, x1, y1)``.
+_LabelBox = tuple[float, float, float, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -4459,26 +4942,24 @@ def _data_labels(
     the room the frame left and the annotation labels' boxes.
     """
     n = data.n
-    series = data.series
-    m = data.m
-    stacked = data.stacked
-    cums_for = data.cums_for
+    plotted = data.plotted
     y_unit_label = v_axis.y_unit_label
-    y_tick_text = v_axis.y_tick_text
+    right = v_axis.right
     subtitle_band = frm.subtitle_band
     plot_x0 = frm.plot_x0
     legend_pos = legend_box.legend_pos
     plot_x1 = plot.plot_x1
-    band_w = plot.band_w
     plot_y0 = plot.plot_y0
     plot_y1 = plot.plot_y1
-    y_scale = plot.y_scale
     x_centre = marks.x_centre
-    stacked_bar_w = marks.stacked_bar_w
-    grouped_sub_w = marks.grouped_sub_w
-    grouped_bar_w = marks.grouped_bar_w
-    stacked_bar_x = marks.stacked_bar_x
-    grouped_bar_x = marks.grouped_bar_x
+
+    def axis_of(j: int) -> tuple[Callable[[float], float], Callable[[float], str]]:
+        """Phase 3126 — the scale and the tick text of the axis a series is read against:
+        a label is written as its own axis writes a value."""
+        if plotted[j].secondary and right is not None:
+            return plot.y2_scale, right.y_tick_text
+        return plot.y_scale, v_axis.y_tick_text
+
     annotation_label_boxes = annotations.annotation_label_boxes
     # ── Data labels (Phase 881) — the values, written selectively ────────────
     #
@@ -4528,44 +5009,74 @@ def _data_labels(
     if spec.subtitle is not None:
         top_band_edges.append(_SUBTITLE_BASELINE_Y)
     if legend_pos == "Top":
-        top_band_edges.append(
-            max(
-                _LEGEND_SWATCH_Y + subtitle_band + _LEGEND_SWATCH_SIZE,
-                _LEGEND_LABEL_BASELINE_Y + subtitle_band,
-            )
-        )
-    if y_unit_label != "" and spec.subtitle is None:
+        first_row = max(_LEGEND_SWATCH_Y + _LEGEND_SWATCH_SIZE, _LEGEND_LABEL_BASELINE_Y)
+        top_band_edges.append(legend_box.legend_top_rows_h + subtitle_band + first_row)
+    if (y_unit_label != "" and spec.subtitle is None) or (right is not None and right.y_unit_label != ""):
         top_band_edges.append(plot_y0 - 12.0)
     top_band_bottom = 0.0
     for edge in top_band_edges:
         top_band_bottom = max(top_band_bottom, edge)
     ceiling = _r2(min(top_band_bottom, plot_y0) + _DATA_LABEL_PADDING)
 
-    def meets_annotation(anchor: str, x: float, baseline: float, text: str) -> bool:
-        """Whether a label's box, grown by the padding, meets an annotation label's."""
+    def padded_box(anchor: str, x: float, baseline: float, text: str) -> _LabelBox:
+        """The box a label occupies, grown by the padding."""
         w = _text_width(_DATA_LABEL_FONT_SIZE, text)
-        if anchor == "Middle":
-            x0 = x - w / 2.0
-        elif anchor == "End":
-            x0 = x - w
-        else:
-            x0 = x
+        x0 = {"Middle": x - w / 2.0, "End": x - w}.get(anchor, x)
         pad = _DATA_LABEL_PADDING
-        bx0 = x0 - pad
-        bx1 = x0 + w + pad
-        by0 = baseline - data_label_line - pad
-        by1 = baseline + pad
-        return any(bx0 < ax1 and ax0 < bx1 and by0 < ay1 and ay0 < by1 for ax0, ay0, ax1, ay1 in annotation_label_boxes)
+        return x0 - pad, baseline - data_label_line - pad, x0 + w + pad, baseline + pad
 
-    def push_data_label(anchor: str, x: float, baseline: float, max_width: float, max_height: float, text: str) -> bool:
+    def meets_any(obstacles: Sequence[_LabelBox], box: _LabelBox) -> bool:
+        x0, y0, x1, y1 = box
+        return any(x0 < bx1 and bx0 < x1 and y0 < by1 and by0 < y1 for bx0, by0, bx1, by1 in obstacles)
+
+    # Phase 3126 — on a chart that draws more than one kind of mark, or measures against
+    # two axes, a label yields in the same way to every line, and an END label to every bar
+    # and every cap label too.
+    mixed = len({s.kind for s in plotted}) > 1 or any(s.secondary for s in plotted)
+    drawn_shapes = [sh for sh in marks.series_shapes if isinstance(sh, Obj)] if mixed or data.slots else []
+    segments: list[tuple[tuple[float, float], tuple[float, float]]] = []
+    if mixed:
+        for sh in drawn_shapes:
+            if sh.tag == "Polyline":
+                points = _points_of(sh)
+                segments += [(min(p, q), max(p, q)) for p, q in zip(points, points[1:], strict=False)]
+
+    def crossed(box: _LabelBox) -> bool:
+        """Whether a line or an area edge runs through the box: its height at the two ends
+        of the box's width, or of its own where it is the shorter, spans it."""
+        x0, y0, x1, y1 = box
+        for (ax, ay), (bx, by) in segments:
+            lo, hi = max(ax, x0), min(bx, x1)
+            if lo < hi:
+                at_lo, at_hi = (ay + (by - ay) * (x - ax) / (bx - ax) for x in (lo, hi))
+                if min(at_lo, at_hi) < y1 and max(at_lo, at_hi) > y0:
+                    return True
+        return False
+
+    # The boxes an end label must clear besides the annotation labels'.
+    obstacles: list[_LabelBox] = list(annotation_label_boxes)
+
+    def push_data_label(
+        clear_of: Sequence[_LabelBox],
+        anchor: str,
+        x: float,
+        baseline: float,
+        max_width: float,
+        max_height: float,
+        text: str,
+    ) -> _LabelBox | None:
         """The single fit gate: ``text_fits_box`` against the room the placement
-        actually has, and no annotation label met. No fit, no label."""
+        actually has, no obstacle met and no line crossed. No fit, no label. Answers the
+        box of a label drawn."""
         lx = _r2(x)
         lb = _r2(baseline)
-        if not text_fits_box(_DATA_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR, max_width, max_height, text):
-            return False
-        if meets_annotation(anchor, lx, lb, text):
-            return False
+        box = padded_box(anchor, lx, lb, text)
+        if (
+            not text_fits_box(_DATA_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR, max_width, max_height, text)
+            or meets_any(clear_of, box)
+            or crossed(box)
+        ):
+            return None
         # Label-role ink at the chrome opacity — NEVER the series colour: a
         # value is a reading of the mark, not a second copy of its identity.
         data_label_shapes.append(
@@ -4576,35 +5087,25 @@ def _data_labels(
                 _text_style(_LABEL_OPACITY, anchor, _DATA_LABEL_FONT_SIZE, "Normal"),
             )
         )
-        return True
+        return box
 
-    def push_cap_label(cx: float, pitch: float, v: float) -> None:
-        """A value at a bar's cap, centred on ``cx``. ``pitch`` is the distance
-        to the NEXT label's centre — the neighbouring bar's slot — so the budget
-        is what separates two labels rather than what fits one bar."""
-        cap_y = y_scale(v)
-        max_width = max(0.0, pitch - 2.0 * _DATA_LABEL_PADDING)
+    def push_cap_label(j: int, cx: float, v: float) -> _LabelBox | None:
+        """A value at a bar's cap, centred on ``cx``. The slot pitch is the distance to
+        the NEXT label's centre, so the budget is what separates two labels rather than
+        what fits one bar."""
+        scale, tick_text = axis_of(j)
+        cap_y = scale(v)
+        max_width = max(0.0, marks.slot_pitch - 2.0 * _DATA_LABEL_PADDING)
         if v < 0.0:
-            push_data_label(
-                "Middle",
-                cx,
-                cap_y + _DATA_LABEL_OFFSET_Y + _DATA_LABEL_FONT_SIZE,
-                max_width,
-                plot_y1 - cap_y - _DATA_LABEL_OFFSET_Y - _DATA_LABEL_PADDING,
-                y_tick_text(v),
-            )
+            baseline = cap_y + _DATA_LABEL_OFFSET_Y + _DATA_LABEL_FONT_SIZE
+            room = plot_y1 - cap_y - _DATA_LABEL_OFFSET_Y - _DATA_LABEL_PADDING
         else:
-            push_data_label(
-                "Middle",
-                cx,
-                cap_y - _DATA_LABEL_OFFSET_Y,
-                max_width,
-                cap_y - _DATA_LABEL_OFFSET_Y - ceiling,
-                y_tick_text(v),
-            )
+            baseline = cap_y - _DATA_LABEL_OFFSET_Y
+            room = baseline - ceiling
+        return push_data_label(annotation_label_boxes, "Middle", cx, baseline, max_width, room, tick_text(v))
 
-    def push_endpoint_labels(value_at: Callable[[int], float | None]) -> None:
-        """The series-endpoint labels, in series order. Two gates, the second the
+    def push_endpoint_labels(ends: Sequence[tuple[float, str]]) -> None:
+        """The series-endpoint labels, in series order, each a baseline and its text. Two gates, the second the
         vertical analogue of the cap labels' pitch: every endpoint label shares
         one x, so the thing they collide with is each other. A label is admitted
         only when its line clears every ALREADY-ADMITTED one — series order
@@ -4612,17 +5113,13 @@ def _data_labels(
         if n == 0:
             return
         px = x_centre(n - 1)
-        # Phase 2809 — a series whose LAST value is missing or withheld has no
-        # endpoint to label: a number there would belong to no mark.
-        values = [v for v in (value_at(j) for j in range(m)) if v is not None]
 
         def admit_in_order(admit: Callable[[float, str], bool]) -> None:
             admitted: list[float] = []
-            for v in values:
-                baseline = y_scale(v) - _DATA_LABEL_END_NUDGE_Y
+            for baseline, text in ends:
                 if not all(abs(b - baseline) >= data_label_line + _DATA_LABEL_PADDING for b in admitted):
                     continue
-                if admit(baseline, y_tick_text(v)):
+                if admit(baseline, text):
                     admitted.append(baseline)
 
         # Rule 2 — THE SIDE, one decision per chart, on the widest label the
@@ -4653,42 +5150,47 @@ def _data_labels(
             label_x = px - _DATA_LABEL_END_OFFSET_X
             anchor, max_width = "End", max(0.0, label_x - plot_x0 - _DATA_LABEL_PADDING)
         admit_in_order(
-            lambda baseline, text: push_data_label(anchor, label_x, baseline, max_width, baseline - ceiling, text)
+            lambda baseline, text: (
+                push_data_label(obstacles, anchor, label_x, baseline, max_width, baseline - ceiling, text) is not None
+            )
         )
 
     # Phase 3194 — the data labels are placed after the annotation labels are
     # known, so they can yield to them; they are still DRAWN in their own slot.
-    if data_labels_on:
-        if spec.kind in ("Bar", "Column") and stacked:
-            # The TOTAL at the stack cap, once per category.
-            # A category with no drawn segment (Phase 2809) has no cap.
-            for i in range(n):
-                if any(series[j][i] is not None for j in range(m)):
-                    push_cap_label(stacked_bar_x(i) + stacked_bar_w / 2.0, band_w, cums_for(i)[m])
-        elif spec.kind in ("Bar", "Column"):
-            # Rule 3 — ONE WIDTH DECISION for the grouped caps, on the widest label
-            # of the chart against the slot pitch: every cap label passes the width
-            # test, or none is drawn. The height test stays per label.
-            widest_cap = 0.0
-            for j in range(m):
-                for i in range(n):
-                    cap_v = series[j][i]
-                    if cap_v is not None:
-                        widest_cap = max(widest_cap, _text_width(_DATA_LABEL_FONT_SIZE, y_tick_text(cap_v)))
-            if widest_cap <= max(0.0, grouped_sub_w - 2.0 * _DATA_LABEL_PADDING):
-                for j in range(m):
-                    for i in range(n):
-                        cap_v = series[j][i]
-                        if cap_v is not None:
-                            push_cap_label(grouped_bar_x(i, j) + grouped_bar_w / 2.0, grouped_sub_w, cap_v)
-        elif spec.kind == "Area" and stacked:
-            # The band's own UPPER boundary is the edge that was drawn, so it is
-            # the cumulative value there — not the series' own datum, which is
-            # nowhere on the picture.
-            last_cums = cums_for(n - 1) if n > 0 else ()
-            push_endpoint_labels(lambda j: last_cums[j + 1] if series[j][n - 1] is not None else None)
-        elif spec.kind in ("Line", "Area"):
-            push_endpoint_labels(lambda j: series[j][n - 1])
+    if data_labels_on and _draws_series(spec):
+        # Rule 3 — ONE WIDTH DECISION for the grouped caps, on the widest label of the
+        # chart against the slot pitch: every cap label passes the width test, or none is
+        # drawn. The height test stays per label. One stack to a category is not a group:
+        # its labels are a band apart, and each is tested.
+        caps = _bar_caps(data, marks)
+        widest_cap = max((_text_width(_DATA_LABEL_FONT_SIZE, axis_of(j)[1](v)) for j, _, v in caps), default=0.0)
+        if marks.one_stack or widest_cap <= max(0.0, marks.slot_pitch - 2.0 * _DATA_LABEL_PADDING):
+            obstacles += [box for j, cx, v in caps if (box := push_cap_label(j, cx, v)) is not None]
+        # The placeholders stand with the bars here; with no bar drawn an end label reads
+        # against the annotation labels alone, as it always has.
+        if data.slots:
+            for sh in drawn_shapes:
+                if sh.tag == "Rectangle":
+                    x, y, w, h = (_num(sh.fields[key]) for key in ("x", "y", "width", "height"))
+                    obstacles.append((x, y, x + w, y + h))
+
+        # Each line's and each area's label at the last row, on its own drawn edge. A
+        # stacked area's is the cumulative value there — the edge that was drawn, not the
+        # series' own datum, which is nowhere on the picture — and a share's is the share
+        # itself, at the middle of its band (Phase 3126). A series whose LAST value is
+        # missing or withheld has no endpoint to label (Phase 2809).
+        ends: list[tuple[float, str]] = []
+        for j, s in enumerate(plotted):
+            span = data.spans[j][-1] if n > 0 else None
+            shown = data.shown[j][-1] if n > 0 else None
+            if s.kind == "Bar" or span is None or shown is None:
+                continue
+            scale, tick_text = axis_of(j)
+            if data.normalized and s.stacked:
+                ends.append((scale((span[0] + span[1]) / 2.0) + 4.0, tick_text(shown)))
+            else:
+                ends.append((scale(span[1]) - _DATA_LABEL_END_NUDGE_Y, tick_text(span[1])))
+        push_endpoint_labels(ends)
     return _DataLabels(data_label_shapes=data_label_shapes)
 
 
@@ -4711,9 +5213,8 @@ def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, 
     plot_x0 = frm.plot_x0
     legend_entries = legend_box.legend_entries
     legend_swatches = legend_box.legend_swatches
-    band_entry_width = legend_box.band_entry_width
     legend_pos = legend_box.legend_pos
-    legend_texts = legend_box.legend_texts
+    legend_labels = legend_box.legend_labels
     legend_band_h = legend_box.legend_band_h
     plot_x1 = plot.plot_x1
     plot_w = plot.plot_w
@@ -4747,27 +5248,27 @@ def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, 
     # opacity, ``Start``-anchored, tick-sized.
     legend_label_style = _text_style(_LABEL_OPACITY, "Start", tick_size, "Normal")
 
+    def legend_swatch(x: float, y: float, j: int) -> Value:
+        size = _LEGEND_SWATCH_SIZE
+        if legend_box.line_swatches[j]:
+            middle = _r2(y + size / 2.0)
+            return _line(x, middle, _r2(x + size), middle, legend_swatches[j])
+        return _rectangle(x, y, size, size, _LEGEND_SWATCH_CORNER_RADIUS, legend_swatches[j])
+
     def legend_row(swatch_x: float, row_top: float, j: int) -> list[Value]:
         return [
-            _rectangle(
-                _r2(swatch_x),
-                _r2(row_top),
-                _LEGEND_SWATCH_SIZE,
-                _LEGEND_SWATCH_SIZE,
-                _LEGEND_SWATCH_CORNER_RADIUS,
-                legend_swatches[j],
-            ),
+            legend_swatch(_r2(swatch_x), _r2(row_top), j),
             _label(
                 _r2(swatch_x + _LEGEND_LABEL_OFFSET_X),
                 _r2(row_top + _LEGEND_LABEL_BASELINE_DY),
-                _literal(legend_texts[j]),
+                legend_labels[j],
                 legend_label_style,
             ),
         ]
 
     legend: list[Value] = []
     if legend_pos == "Right":
-        column_swatch_x = plot_x1 + _LEGEND_COLUMN_GAP
+        column_swatch_x = plot_x1 + frm.y2_band + _LEGEND_COLUMN_GAP
         for j in range(len(legend_entries)):
             legend.extend(legend_row(column_swatch_x, plot_y0 + _LEGEND_ROW_PITCH_Y * float(j), j))
     elif legend_pos != "None":
@@ -4783,27 +5284,16 @@ def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, 
         else:
             swatch_y = _LEGEND_SWATCH_Y + subtitle_band
             baseline_y = _LEGEND_LABEL_BASELINE_Y + subtitle_band
-        lx_acc = plot_x0
-        for j in range(len(legend_entries)):
+        for j, (row, x) in enumerate(legend_box.band_places):
             # The label offsets from the ROUNDED swatch x, exactly as the
             # reference does — rounding the sum instead can differ in the last
             # 2 dp.
-            sx = _r2(lx_acc)
+            sx = _r2(x)
+            down = _LEGEND_ROW_PITCH_Y * float(row)
+            legend.append(legend_swatch(sx, _r2(swatch_y + down), j))
             legend.append(
-                _rectangle(
-                    sx,
-                    _r2(swatch_y),
-                    _LEGEND_SWATCH_SIZE,
-                    _LEGEND_SWATCH_SIZE,
-                    _LEGEND_SWATCH_CORNER_RADIUS,
-                    legend_swatches[j],
-                )
+                _label(_r2(sx + _LEGEND_LABEL_OFFSET_X), _r2(baseline_y + down), legend_labels[j], legend_label_style)
             )
-            legend.append(
-                _label(_r2(sx + _LEGEND_LABEL_OFFSET_X), _r2(baseline_y), _literal(legend_texts[j]), legend_label_style)
-            )
-            # The same ``band_entry_width`` the overflow rule measured against.
-            lx_acc += band_entry_width(legend_texts[j])
     # ── Visible title (a Label — bigger + emphasised) ──
     canvas = frm.canvas
     title_shapes: list[Value] = []
@@ -4855,9 +5345,8 @@ def _accessible_summary_of(
     categories = data.categories
     n = data.n
     withheld = data.withheld
-    series = data.series
     m = data.m
-    stacked = data.stacked
+    plotted = data.plotted
     reference_lines = data.reference_lines
     value_bands = data.value_bands
     size_field = data.size_field
@@ -4883,7 +5372,7 @@ def _accessible_summary_of(
     accessible_summary: str | None = None
     if not pie_refused:
         named_series = ", ".join(
-            _clamp_text(_SUMMARY_MAX_NAME_CHARS, f) for f in spec.y_fields[:_SUMMARY_MAX_SERIES_NAMED]
+            _clamp_text(_SUMMARY_MAX_NAME_CHARS, s.words) for s in plotted[:_SUMMARY_MAX_SERIES_NAMED]
         )
         if m == 0:
             series_clause = "no series"
@@ -4910,12 +5399,15 @@ def _accessible_summary_of(
             last = _clamp_text(_SUMMARY_MAX_NAME_CHARS, categories[n - 1])
             extent_clause = f"{n} categories: {first} to {last}"
 
-        clauses = [_summary_kind_words(spec.kind, stacked), series_clause, extent_clause]
+        clauses = [_summary_kind_words(spec.kind, data.normalized, plotted), series_clause, extent_clause]
 
         # The unit suffix is hoisted out of the peak clause (Phase 1494) because
         # the annotation clauses below print numbers on the same axis and must
         # say the same thing about their magnitude.
-        unit_suffix = "" if y_unit_label == "" else f" {y_unit_label}"
+        def unit_suffix_of(unit: str) -> str:
+            return "" if unit == "" else f" {unit}"
+
+        unit_suffix = unit_suffix_of(y_unit_label)
 
         # The peak is the largest SINGLE DATUM — never a stacked total, because
         # the clause names one series at one category and a total belongs to
@@ -4927,17 +5419,28 @@ def _accessible_summary_of(
         # verbatim, even on a temporal axis.
         # Phase 2809 — over PRESENT values only: a missing or withheld value is no
         # datum, and a chart with none has no peak clause.
-        best: tuple[int, int, float] | None = None
-        for i in range(n):
-            for j in range(m):
-                pv = series[j][i]
-                if pv is not None and (best is None or pv > best[2]):
-                    best = (i, j, pv)
-        if best is not None:
+        #
+        # Phase 3126 — one peak an AXIS: two axes measure two things, and the larger of a
+        # revenue and a rate says nothing. The right axis's peak is written as that axis
+        # writes a value, and a share is a share.
+        def peak(secondary: bool, axis: _ValueAxis) -> list[str]:
+            best: tuple[int, int, float] | None = None
+            for i in range(n):
+                for j in range(m):
+                    pv = data.shown[j][i] if plotted[j].secondary == secondary else None
+                    if pv is not None and (best is None or pv > best[2]):
+                        best = (i, j, pv)
+            if best is None:
+                return []
             bi, bj, bv = best
-            peak_series = _clamp_text(_SUMMARY_MAX_NAME_CHARS, spec.y_fields[bj])
+            peak_series = _clamp_text(_SUMMARY_MAX_NAME_CHARS, plotted[bj].words)
             peak_category = _clamp_text(_SUMMARY_MAX_NAME_CHARS, categories[bi])
-            clauses.append(f"Peak {peak_series} at {peak_category}, {y_tick_text(bv)}{unit_suffix}")
+            value = f"{axis.y_tick_text(bv)}{unit_suffix_of(axis.y_unit_label)}"
+            return [f"Peak {peak_series} at {peak_category}, {value}"]
+
+        clauses += peak(False, v_axis)
+        if v_axis.right is not None:
+            clauses += peak(True, v_axis.right)
 
         # Phase 2809 (D38) — the withheld clause: every series value of a withheld
         # row, counted. A chart with nothing withheld gains no clause.
@@ -5034,11 +5537,11 @@ def _accessible_summary_of(
             [f"{x_tick_text(v)}{annotation_label_words(lbl)}" for v, lbl in reference_lines_x],
         )
         # Phase 2654 (D39) — each channel read names its column.
-        if spec.interval is not None and _interval_applies(spec):
-            clauses.append(
-                f"Interval {_clamp_text(_SUMMARY_MAX_NAME_CHARS, spec.interval[0])} to "
-                f"{_clamp_text(_SUMMARY_MAX_NAME_CHARS, spec.interval[1])}"
-            )
+        for s in plotted:
+            if s.interval is not None:
+                low, high = (_clamp_text(_SUMMARY_MAX_NAME_CHARS, end) for end in s.interval)
+                of = f" on {_clamp_text(_SUMMARY_MAX_NAME_CHARS, s.words)}" if spec.series is not None else ""
+                clauses.append(f"Interval {low} to {high}{of}")
         if size_field is not None:
             clauses.append(f"Sized by {_clamp_text(_SUMMARY_MAX_NAME_CHARS, size_field)}")
         if path_field is not None:
@@ -5137,7 +5640,7 @@ def _lower_series(
     if spec.kind == "Pie":
         shapes: list[Value] = (
             _pie_shapes(
-                spec,
+                data,
                 categories,
                 n,
                 pie_refused,
@@ -5286,6 +5789,13 @@ def _swapped(fields: dict[str, Value], *pairs: tuple[str, str]) -> dict[str, Val
     return out
 
 
+def _points_of(shape: Obj) -> list[tuple[float, float]]:
+    """The vertices of a polyline or a polygon."""
+    points = shape.fields["points"]
+    assert isinstance(points, Arr)
+    return [(_num(p.fields["x"]), _num(p.fields["y"])) for p in points.items if isinstance(p, Obj)]
+
+
 def _transpose(shape: Value) -> Value:
     """A shape mirrored across the diagonal: x and y swap, and a rectangle's width and height, an
     ellipse's radii, with them."""
@@ -5371,8 +5881,6 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
 ) -> _Lowered:
     """A horizontal Bar from the stages it shares with the vertical one."""
     n = data.n
-    m = data.m
-    series = data.series
     nice_lo = v_axis.nice_lo
     nice_hi = v_axis.nice_hi
     ticks = v_axis.ticks
@@ -5403,7 +5911,7 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
     margin_bottom = _r2(
         legend_band_h + max(_MARGIN_BOTTOM, min(_MARGIN_BOTTOM_MAX_SHARE * canvas.height, required_bottom))
     )
-    plot_y0 = frm.margin_top
+    plot_y0 = _r2(frm.margin_top + legend_box.legend_top_rows_h)
     plot_y1 = canvas.height - margin_bottom
     plot_h = plot_y1 - plot_y0
     band_h = plot_h / n if n > 0 else plot_h
@@ -5433,6 +5941,7 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
         plot_y1=plot_y1,
         plot_h=plot_h,
         y_scale=value_x,
+        y2_scale=value_x,
         x_scale_raw=value_x_raw,
         x_scale=value_x,
     )
@@ -5555,16 +6064,8 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
                     )
                 )
 
-        if data.stacked:
-            for i in range(n):
-                if any(s[i] is not None for s in series):
-                    push(data.cums_for(i)[m], marks.stacked_bar_x(i) + marks.stacked_bar_w / 2.0, band_h)
-        else:
-            for j in range(m):
-                for i in range(n):
-                    v = series[j][i]
-                    if v is not None:
-                        push(v, marks.grouped_bar_x(i, j) + marks.grouped_bar_w / 2.0, marks.grouped_sub_w)
+        for _, cy, v in _bar_caps(data, marks):
+            push(v, cy, marks.slot_pitch)
 
     titles = _legend_and_titles(spec, frm, legend_box, plot)
     accessible_summary = _accessible_summary_of(spec, data, v_axis, x_axis, frm, layout_clauses)
@@ -5642,7 +6143,7 @@ def _lower_faceted(  # noqa: PLR0914
         columns += 1
     grid_rows = -(-count // columns)
     headed = spec.title is not None or spec.subtitle is not None or legend_box.legend_pos == "Top"
-    grid_y0 = _r2(frm.subtitle_band + 43.0 + _AXIS_LABEL_PADDING) if headed else 0.0
+    grid_y0 = _r2(frm.subtitle_band + legend_box.legend_top_rows_h + 43.0 + _AXIS_LABEL_PADDING) if headed else 0.0
     cell_w = _r2((_W - legend_box.legend_column_w) / columns)
     cell_h = _r2((_H - legend_box.legend_band_h - grid_y0) / grid_rows)
     panel_title_baseline = _r2(_TICK_FONT_SIZE + _AXIS_LABEL_PADDING)
@@ -5712,7 +6213,7 @@ def _lower_faceted(  # noqa: PLR0914
 
 
 def _pie_shapes(  # noqa: PLR0914
-    spec: ChartSpec,
+    data: _SeriesData,
     categories: list[str],
     n: int,
     refused: bool,
@@ -5779,7 +6280,7 @@ def _pie_shapes(  # noqa: PLR0914
     # the result is theme-invariant, which a stroked wedge border could not be.
     half_gap = _WEDGE_GAP_DEGREES * math.pi / 360.0
 
-    yf = spec.y_fields[0]
+    pie = data.plotted[0]
     segs: list[Value] = []
     for i in range(n):
         f = fractions[i]
@@ -5789,9 +6290,8 @@ def _pie_shapes(  # noqa: PLR0914
             # stated, once, in the legend entry (``name (NN%)``); restating it
             # here would leave the magnitude behind the slice the one number
             # still unreachable.
-            mark_style = datum_tip(
-                _with_mark(_style_fill(colour), f"{yf}|{categories[i]}"), yf, categories[i], values[i]
-            )
+            slice_style = _with_mark(_style_fill(colour), f"{pie.field}|{categories[i]}")
+            mark_style = datum_tip(_with_fact(slice_style, data.facts[0][i]), pie.words, categories[i], values[i])
             if f >= 1.0 - 1e-9:
                 # A lone 100% category is a circle — there is no neighbour to
                 # separate from, so no padding.
@@ -5938,7 +6438,7 @@ def try_lower_sparkline_node(node_id: str, series: Sequence[float] | None) -> No
 #
 #  * THE CAPTION is the chart's ``title``, carried unresolved; a chart with no
 #    title gets a ``Literal`` minted from its kind, "Bar chart data".
-#  * THE COLUMNS are the fields the marks read, under their declared names: the
+#  * THE COLUMNS are the fields the marks read, under the names the chart gives them: the
 #    x field, then each series in order, then the interval's low and high ends,
 #    the size and the path order when the kind reads them. A heatmap's are its x
 #    field, its row field and its value field. A field that orders or withholds
@@ -5970,7 +6470,9 @@ class ChartTable:
 
     #: The chart's ``title``, unresolved, or a ``Literal`` minted from its kind.
     caption: Value
-    #: One header per plotted field, in its declared name.
+    #: One header per plotted field, in the name the chart gives it: a series stated with a
+    #: label, a role or a right axis (Phase 3126) says so here; anything else is the field's
+    #: declared name.
     columns: tuple[str, ...]
     #: One row per plotted row, in draw order; at most ``TABLE_ROW_LIMIT``.
     rows: tuple[tuple[str, ...], ...]
@@ -5986,13 +6488,15 @@ def _table_cell(fmt: Mapping[str, object] | None, withheld: bool, value: float |
     return "" if value is None else _format_value(fmt, 1.0, False, value, value)
 
 
-def _table_caption(spec: ChartSpec, stacked: bool) -> Value:
-    return spec.title if spec.title is not None else _literal(f"{_summary_kind_words(spec.kind, stacked)} data")
+def _table_caption(spec: ChartSpec, normalized: bool, plotted: Sequence[_PlottedSeries]) -> Value:
+    if spec.title is not None:
+        return spec.title
+    return _literal(f"{_summary_kind_words(spec.kind, normalized, plotted)} data")
 
 
 def _series_table(spec: ChartSpec, admitted: list[Mapping[str, object]]) -> ChartTable:
     rows = _sorted_rows(spec, admitted)
-    fmt = spec.value_format
+    plotted = _plotted_series(spec)
     withheld = [_is_withheld_row(spec.withheld_field, r) for r in rows]
 
     def read(field_name: str, i: int) -> float | None:
@@ -6006,23 +6510,26 @@ def _series_table(spec: ChartSpec, admitted: list[Mapping[str, object]]) -> Char
     if facet_field is not None:
         columns.append((facet_field, lambda i: _string_of(rows[i], facet_field)))
 
-    def series_cell(field_name: str) -> Callable[[int], str]:
-        return lambda i: _table_cell(fmt, withheld[i], read(field_name, i))
+    # Phase 3126 — each series' values are the rows' own (never a share of a total) in its
+    # own axis's format, and each interval's ends follow the series, in its format too.
+    def format_of(s: _PlottedSeries) -> Mapping[str, object] | None:
+        return spec.y2_format if s.secondary else spec.value_format
 
-    columns.extend((f, series_cell(f)) for f in spec.y_fields)
-    if spec.interval is not None and _interval_applies(spec):
-        low, high = spec.interval
+    def series_cell(s: _PlottedSeries) -> Callable[[int], str]:
+        return lambda i: _table_cell(format_of(s), withheld[i], read(s.field, i))
 
-        def ends(i: int) -> tuple[float, float] | None:
-            lo, hi = read(low, i), read(high, i)
-            return (min(lo, hi), max(lo, hi)) if lo is not None and hi is not None else None
+    def end_cell(s: _PlottedSeries, interval: tuple[str, str], pick: Callable[..., float]) -> Callable[[int], str]:
+        def cell(i: int) -> str:
+            lo, hi = read(interval[0], i), read(interval[1], i)
+            return _table_cell(format_of(s), withheld[i], None if lo is None or hi is None else pick(lo, hi))
 
-        def end(i: int, k: int) -> float | None:
-            iv = ends(i)
-            return None if iv is None else iv[k]
+        return cell
 
-        columns.append((low, lambda i: _table_cell(fmt, withheld[i], end(i, 0))))
-        columns.append((high, lambda i: _table_cell(fmt, withheld[i], end(i, 1))))
+    columns.extend((s.words, series_cell(s)) for s in plotted)
+    for s in plotted:
+        if s.interval is not None:
+            columns.append((s.interval[0], end_cell(s, s.interval, min)))
+            columns.append((s.interval[1], end_cell(s, s.interval, max)))
     size_field = _scatter_channel(spec, spec.size_field)
     if size_field is not None:
 
@@ -6036,9 +6543,8 @@ def _series_table(spec: ChartSpec, admitted: list[Mapping[str, object]]) -> Char
     if path_field is not None:
         columns.append((path_field, lambda i: _table_cell(None, False, _present_value_of(rows[i], path_field))))
 
-    stacked = spec.stacked and spec.kind in ("Bar", "Area")
     return ChartTable(
-        caption=_table_caption(spec, stacked),
+        caption=_table_caption(spec, _normalized_applies(spec, plotted), plotted),
         columns=tuple(name for name, _ in columns),
         rows=tuple(tuple(cell(i) for _, cell in columns) for i in range(min(len(rows), TABLE_ROW_LIMIT))),
         row_count=len(rows),
@@ -6062,7 +6568,7 @@ def _heatmap_table(spec: ChartSpec, rows: list[Mapping[str, object]]) -> ChartTa
         withheld = _is_withheld_row(spec.withheld_field, r)
         cells.append((x, y, _table_cell(spec.value_format, withheld, _present_value_of(r, value_field))))
     return ChartTable(
-        caption=_table_caption(spec, False),
+        caption=_table_caption(spec, False, []),
         columns=(spec.x_field, row_field, value_field),
         rows=tuple(cells[:TABLE_ROW_LIMIT]),
         row_count=len(cells),
@@ -6080,11 +6586,14 @@ def table_model(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> ChartT
         return None
     if spec.kind == "Heatmap":
         return _heatmap_table(spec, rows)
-    fields = spec.y_fields or tuple(derived_series_fields(spec.x_field, rows))
-    if len(fields) > MAX_SERIES:
+    spec = _settled_spec(spec)
+    if spec.series is None and not spec.y_fields:
+        spec = dataclasses.replace(spec, y_fields=tuple(derived_series_fields(spec.x_field, rows)))
+    if len(spec.y_fields) > MAX_SERIES:
         return None
     # Phase 2843 (D86) — a chart past the facet cap is drawn as the refusal.
     facet_field = _facet_applies(spec)
     if facet_field is not None and len(_facet_keys_of(facet_field, rows)) > MAX_FACETS:
         return None
-    return _series_table(dataclasses.replace(spec, y_fields=fields), rows)
+    # Phase 3126 — so is a chart of shares holding a negative value.
+    return None if _negative_shares(spec, rows) > 0 else _series_table(spec, rows)

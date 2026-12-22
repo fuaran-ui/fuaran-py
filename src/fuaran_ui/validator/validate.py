@@ -983,6 +983,13 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
     chart_kind = kind.fields.get("kind")
     y_fields_raw = kind.fields.get("yFields")
     y_fields = [y for y in y_fields_raw.items if isinstance(y, str)] if isinstance(y_fields_raw, Arr) else []
+    # Phase 3126 — the series a chart states one by one are its series columns.
+    stated = kind.fields.get("series")
+    series = (
+        [f for s in stated.items if isinstance(s, Obj) and isinstance(f := s.fields.get("field"), str)]
+        if isinstance(stated, Arr)
+        else y_fields
+    )
 
     # FUARAN088 (Error) — pie needs exactly one series (the Phase 638 lowering
     # refuses multi-series geometry rather than truncating).
@@ -1088,7 +1095,7 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
     # On a Heatmap, yFields[0] is the categorical row field and only yFields[1]
     # is the numeric value field: ground both (FUARAN086), require numeric only
     # outside Heatmap's row slot (FUARAN087).
-    for i, yf in enumerate(y_fields):
+    for i, yf in enumerate(series):
         ground(yf, require_numeric=not (chart_kind == "Heatmap" and i == 0))
 
 

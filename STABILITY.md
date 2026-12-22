@@ -45,6 +45,29 @@ corpus, not by this file.
   the canonical JSON every host gives (§3.6.46), byte-identical on every `chart-lowering/diagnostics/` vector.
 - Both come from one pass, `lower` computes none of it, and no earlier golden moves.
 
+### additive & wire-shape change — a chart states its series one by one, and a mark names its fact (Phase 3126, D90)
+
+- `fuaran_ui.schema.types`: `ChartSeriesSpec`, and on `Chart` the members `series`, `normalized`, `y2_title`, `y2_format`
+  and `fact_field`; `DrawStyle` gains `fact_id` and `stroke_dash`. All are omitted from the wire at their defaults, so
+  every chart and drawing authored before them encodes byte-for-byte as it did. The decoder refuses an unknown kind,
+  axis or role, and a series with no `field`.
+- `fuaran_ui.ui`: `fuaran.chart(...)` gains the same keywords, and `y_fields` may be left out where `series` states the
+  columns.
+- `fuaran_ui.charts`: `ChartSpec` gains the five members, and `ChartSeries` is exported. The lowering follows the
+  specification's rules (§3.6.47), byte-identical to the reference on every `chart-lowering/series/` vector (the
+  drawing, the diagnostics and the table), and no earlier golden moves:
+  - Each series of a Bar, Line or Area has its own mark, axis, stack, interval, role and label. A right axis has its
+    own spine, ticks and title, on the left axis's gridlines.
+  - `normalized` draws the left axis's stacks as shares; one holding a negative value is refused
+    (`ChartRefusal.code == "negative-shares"`), and `table_model` returns `None`.
+  - A bar, a point, a slice and a heatmap cell carry the id their `fact_field` column holds.
+  - A top or bottom legend that says a role or an axis wraps to at most three rows.
+- `fuaran_ui.renderer`: a drawn shape is written with `stroke-dasharray` and `data-fuaran-fact`; `render_markdown`
+  tabulates a stated series' columns.
+- `fuaran_ui.validator`: `FUARAN086` and `FUARAN087` ground a stated series' columns with the chart's own.
+- `conformance/corpus` (the bundled snapshot, `idl.json` and `schema.json`) is re-synced to the corpus commit that adds
+  the vectors, and `conformance/host-capability-manifest.json` claims the constructs.
+
 ## 0.14.0
 
 ### breaking in appearance — the reference stylesheet's new look: a style is painted once, and no automatic frame (Phase 3205)

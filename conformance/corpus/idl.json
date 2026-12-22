@@ -228,6 +228,68 @@
     },
     {
       "annotations": {
+        "doc": "Which value axis a chart series is read against."
+      },
+      "caseAnnotations": {
+        "Primary": {
+          "doc": "The left axis, which the gridlines and the annotations belong to."
+        },
+        "Secondary": {
+          "doc": "A second axis on the right, with its own scale, title and format. Its zero stands at the left axis's height."
+        }
+      },
+      "cases": [
+        "Primary",
+        "Secondary"
+      ],
+      "name": "ChartSeriesAxis"
+    },
+    {
+      "annotations": {
+        "doc": "The mark one series of a `Bar`, `Line` or `Area` chart is drawn with."
+      },
+      "caseAnnotations": {
+        "Area": {
+          "doc": "A line through the categories with the band under it filled."
+        },
+        "Bar": {
+          "doc": "A bar for each category."
+        },
+        "Line": {
+          "doc": "A line through the categories."
+        }
+      },
+      "cases": [
+        "Bar",
+        "Line",
+        "Area"
+      ],
+      "name": "ChartSeriesKind"
+    },
+    {
+      "annotations": {
+        "doc": "What a chart series' values are. The style draws the difference, and the legend, the tips, the summary and the data table say it in words."
+      },
+      "caseAnnotations": {
+        "Actual": {
+          "doc": "Measured values."
+        },
+        "Comparison": {
+          "doc": "Values to compare against, such as last year's: drawn fainter."
+        },
+        "Forecast": {
+          "doc": "Projected values: a dashed line, or a translucent bar."
+        }
+      },
+      "cases": [
+        "Actual",
+        "Forecast",
+        "Comparison"
+      ],
+      "name": "ChartSeriesRole"
+    },
+    {
+      "annotations": {
         "doc": "What a chart's x axis MEANS — the scale its x column is read on (Phase 882).\u000a\u000aA WIRE vocabulary on the D8 line's semantic side: whether a column is a set\u000aof CATEGORIES or a run of DATES is a fact about the data the author is\u000adeclaring, not an appearance choice. Where the ticks land, how they are\u000aformatted and how much margin they need are the host's, in `ChartStyle`.\u000a\u000aDECLARED, NOT INFERRED, and that is the point of the field. The chart's data\u000aschema is statically known only for an embedded table with an empty pipeline,\u000aso an inferred axis would make one wire tree draw a band axis or a temporal\u000aone depending on where its rows came from; and sniffing the cell strings for\u000aan ISO-8601 shape is a guess dressed as a rule. Declaring it lets the\u000apre-emit validator GROUND the claim instead (FUARAN097 refuses a temporal\u000aaxis over a non-date column) — the author says what the column is, and the\u000alanguage refuses to be wrong about it quietly."
       },
       "caseAnnotations": {
@@ -1766,7 +1828,7 @@
         },
         {
           "annotations": {
-            "doc": "Data-addressed annotations drawn over the chart, such as reference lines. Omitted means none."
+            "doc": "Data-addressed annotations drawn over the chart, such as reference lines. A value address is read against the left axis, and on a `normalized` chart it is a share (0.5 is 50%). Omitted means none."
           },
           "name": "annotations",
           "optionality": {
@@ -1900,6 +1962,78 @@
           },
           "type": {
             "$type": "bool"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The chart's series stated one by one, each with its own mark, axis, stack, interval, role and fact column; `yFields` is then empty. Read by `Bar`, `Line` and `Area`; an empty list, a repeated field, or a chart that also names `yFields` is refused before emission (FUARAN208). Absent means the series are `yFields`."
+          },
+          "name": "series",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "record",
+              "name": "ChartSeriesSpec"
+            }
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Draw each stack as shares of its category's total, on an axis that reads 0% to 100%; the data table keeps the real values. Needs stacked bars or areas and no negative value (FUARAN210). Omitted means `false`."
+          },
+          "name": "normalized",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "bool",
+              "value": false
+            }
+          },
+          "type": {
+            "$type": "bool"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The right axis's name. Absent falls back to the name of the first series read against it. Refused where no series is (FUARAN209)."
+          },
+          "name": "y2Title",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "TextSource"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The number format of the right axis and its series' readouts, in the `Format` vocabulary. Absent means the chart's default rendering. Refused where no series is read against that axis (FUARAN209)."
+          },
+          "name": "y2Format",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "Format"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The column whose text identifies the fact each mark draws, emitted as `data-fuaran-fact` on a bar, a scatter point, a pie slice or a heatmap cell. A line or an area draws many facts as one mark and carries none; neither does a withheld or empty cell. Absent means none."
+          },
+          "name": "factField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
           }
         },
         {
@@ -6192,6 +6326,116 @@
     },
     {
       "annotations": {
+        "doc": "One series of a `Bar`, `Line` or `Area` chart."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "The row column the series plots, and the first half of its marks' identity; a chart names it once."
+          },
+          "name": "field",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The series' name in the legend, the tips, the summary and the data table. Absent means the field."
+          },
+          "name": "label",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "TextSource"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The series' mark. Absent means the chart's own kind."
+          },
+          "name": "kind",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "enum",
+            "name": "ChartSeriesKind"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The value axis the series is read against. Absent means `Primary`."
+          },
+          "name": "axis",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "enum",
+            "name": "ChartSeriesAxis"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The stack the series belongs to: series of one kind on one axis that name the same group are stacked together, and each group is its own bar. Absent means the chart's one shared stack when it is `stacked`, else no stack. Read by `Bar` and `Area` series."
+          },
+          "name": "stackGroup",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The columns holding each datum's low and high ends, drawn as an error bar on a bar and a band on a line or an area. Refused on a series that is stacked. Absent means none."
+          },
+          "name": "interval",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "ChartInterval"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "What the series' values are. Absent means `Actual`."
+          },
+          "name": "role",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "enum",
+            "name": "ChartSeriesRole"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The column identifying the fact each of this series' marks draws; it wins over the chart's `factField`. Absent means the chart's."
+          },
+          "name": "factField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        }
+      ],
+      "name": "ChartSeriesSpec"
+    },
+    {
+      "annotations": {
         "doc": "A chart's declared row order: the column to order by and the direction."
       },
       "fields": [
@@ -6550,6 +6794,18 @@
         },
         {
           "annotations": {
+            "doc": "The identity of the fact a data-bearing shape draws, as opaque text emitted as `data-fuaran-fact`. Omitted means none."
+          },
+          "name": "factId",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
             "doc": "The fill colour, possibly bound. Omitted means the host default."
           },
           "name": "fill",
@@ -6648,6 +6904,21 @@
               }
             ],
             "name": "Binding"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The stroke's dash: one to eight finite, positive lengths in drawing units, alternately drawn and blank. Omitted means a solid stroke."
+          },
+          "name": "strokeDash",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "float"
+            }
           }
         },
         {

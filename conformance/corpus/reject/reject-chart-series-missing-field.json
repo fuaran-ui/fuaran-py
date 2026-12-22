@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"Chart","kind":"Bar","series":[{"kind":"Line"}],"source":{"$type":"Static","value":[]},"xField":"q","yFields":[]},"state":{},"style":{"emphasis":"Normal","tone":"Default","weight":"Standard"}}

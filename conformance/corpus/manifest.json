@@ -2308,6 +2308,24 @@
       "description": "Visualisation/Chart (Phase 880 — legendPosition: the legend's declared edge)"
     },
     {
+      "id": "chart-normalized",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-normalized.json",
+      "expectedFile": "nodes/chart-normalized.json",
+      "description": "Visualisation/Chart (Phase 3126 — normalized: stacks drawn as shares)"
+    },
+    {
+      "id": "chart-series",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-series.json",
+      "expectedFile": "nodes/chart-series.json",
+      "description": "Visualisation/Chart (Phase 3126 — series stated one by one: mark, axis, stack, interval, role and fact)"
+    },
+    {
       "id": "chart-state-rows",
       "kind": "node-round-trip",
       "since": "0.12.0",
@@ -2459,6 +2477,15 @@
       "inputFile": "nodes/drawing-1.json",
       "expectedFile": "nodes/drawing-1.json",
       "description": "Display/Drawing (all shapes + curve commands + styled bindings)"
+    },
+    {
+      "id": "drawing-dash-and-fact",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/drawing-dash-and-fact.json",
+      "expectedFile": "nodes/drawing-dash-and-fact.json",
+      "description": "Display/Drawing (Phase 3126 — strokeDash and factId)"
     },
     {
       "id": "drawing-empty",
@@ -6528,6 +6555,26 @@
       "description": "chart range band whose pair runs from its upper value to its lower one — a band names an interval, and swapping the ends silently would draw one the author did not describe (Phase 1492)"
     },
     {
+      "id": "reject-chart-series-missing-field",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-series-missing-field.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.series[0].field",
+      "description": "A Chart series with no field: the mark it asks for has no column to draw (Phase 3126)"
+    },
+    {
+      "id": "reject-chart-series-unknown-kind",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-series-unknown-kind.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.series[1].kind",
+      "description": "A Chart series drawn as a Scatter, which is a chart's kind and no series' (Phase 3126)"
+    },
+    {
       "id": "reject-choose-missing-whentrue",
       "kind": "reject",
       "since": "0.105.0",
@@ -6666,6 +6713,16 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.fields[0].kind.value",
       "description": "DateTimeRange literal pair with start after end — the ordered-pair rule (Phase 725)"
+    },
+    {
+      "id": "reject-drawing-strokedash-string",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-drawing-strokedash-string.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.shapes[0].style.strokeDash",
+      "description": "A DrawStyle strokeDash in SVG's own spelling, a STRING, not a list of lengths (Phase 3126)"
     },
     {
       "id": "reject-embed-missing-title",
@@ -8690,6 +8747,16 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.exportable",
       "description": "Chart exportable is the STRING \"true\", not a boolean. Refused, never coerced, exactly as the grid's member is (Phase 2768)"
+    },
+    {
+      "id": "reject-wrongtype-chart-series",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-wrongtype-chart-series.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.series",
+      "description": "Chart series is a STRING, the name of a column, not a list of series. One series is still a list of one (Phase 3126)"
     },
     {
       "id": "reject-wrongtype-clipboard-payload",

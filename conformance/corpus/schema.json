@@ -292,6 +292,29 @@
         "Temporal"
       ]
     },
+    "ChartSeriesKind": {
+      "type": "string",
+      "enum": [
+        "Bar",
+        "Line",
+        "Area"
+      ]
+    },
+    "ChartSeriesAxis": {
+      "type": "string",
+      "enum": [
+        "Primary",
+        "Secondary"
+      ]
+    },
+    "ChartSeriesRole": {
+      "type": "string",
+      "enum": [
+        "Actual",
+        "Forecast",
+        "Comparison"
+      ]
+    },
     "LiveRegionKind": {
       "type": "string",
       "enum": [
@@ -8918,6 +8941,26 @@
         "markId": {
           "type": "string"
         },
+        "factId": {
+          "type": "string"
+        },
+        "strokeDash": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "NaN",
+                  "Infinity",
+                  "-Infinity"
+                ]
+              }
+            ]
+          }
+        },
         "rotation": {
           "anyOf": [
             {
@@ -10859,19 +10902,7 @@
           "type": "string"
         },
         "interval": {
-          "type": "object",
-          "properties": {
-            "low": {
-              "type": "string"
-            },
-            "high": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "low",
-            "high"
-          ]
+          "$ref": "#/$defs/ChartInterval"
         },
         "sizeField": {
           "type": "string"
@@ -10907,6 +10938,24 @@
         "exportable": {
           "type": "boolean"
         },
+        "series": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChartSeriesSpec"
+          }
+        },
+        "normalized": {
+          "type": "boolean"
+        },
+        "y2Title": {
+          "$ref": "#/$defs/TextSource"
+        },
+        "y2Format": {
+          "$ref": "#/$defs/Format"
+        },
+        "factField": {
+          "type": "string"
+        },
         "onPointClick": {
           "const": "<closure>"
         }
@@ -10916,6 +10965,53 @@
         "source",
         "xField",
         "yFields"
+      ]
+    },
+    "ChartInterval": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "string"
+        },
+        "high": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "low",
+        "high"
+      ]
+    },
+    "ChartSeriesSpec": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/TextSource"
+        },
+        "kind": {
+          "$ref": "#/$defs/ChartSeriesKind"
+        },
+        "axis": {
+          "$ref": "#/$defs/ChartSeriesAxis"
+        },
+        "stackGroup": {
+          "type": "string"
+        },
+        "interval": {
+          "$ref": "#/$defs/ChartInterval"
+        },
+        "role": {
+          "$ref": "#/$defs/ChartSeriesRole"
+        },
+        "factField": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field"
       ]
     },
     "ChartAnnotation": {

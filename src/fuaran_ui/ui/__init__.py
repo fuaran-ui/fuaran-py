@@ -1502,7 +1502,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         *,
         source: Binding,
         x_field: str,
-        y_fields: list[str],
+        y_fields: list[str] | None = None,
         kind: t.ChartKind = "Line",
         title: t.TextInput | None = None,
         stacked: bool = False,
@@ -1524,6 +1524,11 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         facet_field: str | None = None,
         exportable: bool = False,
         on_point_click: bool = False,
+        series: Sequence[t.ChartSeriesSpec] | None = None,
+        normalized: bool = False,
+        y2_title: t.TextInput | None = None,
+        y2_format: t.Format | None = None,
+        fact_field: str | None = None,
     ) -> UiNode:
         """Every slot past ``stacked`` is ABSENT (or at its omitted default) by default, so a chart
         authored before they existed encodes byte-for-byte as it did.
@@ -1531,11 +1536,13 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         ``annotations`` takes the three-member ``§4l`` union — ``t.ReferenceLine``
         / ``t.EventMarker`` / ``t.RangeBand`` — in document order; the pre-emit
         validator grounds each address against the chart's own rows.
+
+        ``series`` (Phase 3126) states the series one by one, in place of ``y_fields``.
         """
         spec = t.Chart(
             source,
             x_field,
-            tuple(y_fields),
+            tuple(y_fields or ()),
             kind,
             stacked,
             _text(title) if title is not None else None,
@@ -1557,6 +1564,11 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             facet_field=facet_field,
             exportable=exportable,
             on_point_click=on_point_click,
+            series=tuple(series) if series is not None else None,
+            normalized=normalized,
+            y2_title=_text(y2_title) if y2_title is not None else None,
+            y2_format=y2_format,
+            fact_field=fact_field,
         )
         return _node(id, spec, accessibility.chart)
 

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "0c215e544ca2db51bfcfaf9130105dcddc05121f27d8f033cf2c65d8191d8d58"
+IDL_SHA256 = "56dcdb804418572a8dcacb3369b4561baa877975d01f5cb008bd246c9adfc5b3"
 IDL_VERSION = 1
 
 
@@ -81,6 +81,8 @@ T_union_ChartScale = T("union", "ChartScale")
 T_record_ChartInterval = T("record", "ChartInterval")
 T_record_ChartSort = T("record", "ChartSort")
 T_enum_Orientation = T("enum", "Orientation")
+T_record_ChartSeriesSpec = T("record", "ChartSeriesSpec")
+T_list_record_ChartSeriesSpec = T("list", of=T_record_ChartSeriesSpec)
 T_int = T("int")
 T_list_int = T("list", of=T_int)
 T_json = T("json")
@@ -158,6 +160,9 @@ T_record_SemanticStyle = T("record", "SemanticStyle")
 T_enum_LiveRegionKind = T("enum", "LiveRegionKind")
 T_record_AffordanceAlias = T("record", "AffordanceAlias")
 T_list_record_AffordanceAlias = T("list", of=T_record_AffordanceAlias)
+T_enum_ChartSeriesKind = T("enum", "ChartSeriesKind")
+T_enum_ChartSeriesAxis = T("enum", "ChartSeriesAxis")
+T_enum_ChartSeriesRole = T("enum", "ChartSeriesRole")
 T_enum_SortDirection = T("enum", "SortDirection")
 T_union_CellKindErased = T("union", "CellKindErased")
 T_union_ColumnWidth = T("union", "ColumnWidth")
@@ -244,6 +249,9 @@ ChannelDirection = Literal["OutOnly", "TwoWay"]
 ChartDataLabels = Literal["Off", "Ends"]
 ChartKind = Literal["Line", "Bar", "Area", "Pie", "Scatter", "Heatmap"]
 ChartLegendPosition = Literal["Top", "Right", "Bottom", "None"]
+ChartSeriesAxis = Literal["Primary", "Secondary"]
+ChartSeriesKind = Literal["Bar", "Line", "Area"]
+ChartSeriesRole = Literal["Actual", "Forecast", "Comparison"]
 ChartXScale = Literal["Category", "Temporal"]
 CompareOp = Literal["eq", "neq", "lt", "lte", "gt", "gte"]
 CurveMethod = Literal["linear", "step", "monotoneCubic"]
@@ -306,6 +314,9 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
     "ChartDataLabels": ("Off", "Ends"),
     "ChartKind": ("Line", "Bar", "Area", "Pie", "Scatter", "Heatmap"),
     "ChartLegendPosition": ("Top", "Right", "Bottom", "None"),
+    "ChartSeriesAxis": ("Primary", "Secondary"),
+    "ChartSeriesKind": ("Bar", "Line", "Area"),
+    "ChartSeriesRole": ("Actual", "Forecast", "Comparison"),
     "ChartXScale": ("Category", "Temporal"),
     "CompareOp": ("eq", "neq", "lt", "lte", "gt", "gte"),
     "CurveMethod": ("linear", "step", "monotoneCubic"),
@@ -571,6 +582,11 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("orientation", "omitDefault", T_enum_Orientation, default="Vertical"),
         F("facetField", "optional", T_str),
         F("exportable", "omitDefault", T_bool, default=False),
+        F("series", "optional", T_list_record_ChartSeriesSpec),
+        F("normalized", "omitDefault", T_bool, default=False),
+        F("y2Title", "optional", T_union_TextSource),
+        F("y2Format", "optional", T_union_Format),
+        F("factField", "optional", T_str),
         F("onPointClick", "optional", T_fn),
     ),
     "CodeBlock": (
@@ -892,6 +908,16 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("low", "required", T_str),
         F("high", "required", T_str),
     ),
+    "ChartSeriesSpec": (
+        F("field", "required", T_str),
+        F("label", "optional", T_union_TextSource),
+        F("kind", "optional", T_enum_ChartSeriesKind),
+        F("axis", "optional", T_enum_ChartSeriesAxis),
+        F("stackGroup", "optional", T_str),
+        F("interval", "optional", T_record_ChartInterval),
+        F("role", "optional", T_enum_ChartSeriesRole),
+        F("factField", "optional", T_str),
+    ),
     "ChartSort": (
         F("field", "required", T_str),
         F("direction", "required", T_enum_SortDirection),
@@ -929,6 +955,7 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
     ),
     "DrawStyle": (
         F("emphasis", "optional", T_enum_Emphasis),
+        F("factId", "optional", T_str),
         F("fill", "optional", T_union_Binding_str),
         F("fontFamily", "optional", T_str),
         F("fontSize", "optional", T_float),
@@ -936,6 +963,7 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("opacity", "optional", T_union_Binding_float),
         F("rotation", "optional", T_float),
         F("stroke", "optional", T_union_Binding_str),
+        F("strokeDash", "optional", T_list_float),
         F("strokeWidth", "optional", T_union_Binding_float),
         F("textAnchor", "optional", T_enum_TextAnchor),
         F("tip", "optional", T_union_TextSource),

@@ -1845,6 +1845,13 @@ class Renderer:
             v = resolve_binding(fields["strokeWidth"], self.sources)
             if v is not None:
                 out += f' stroke-width="{_draw_num(v)}"'
+        # Phase 3126 — a dash is one to eight finite lengths above zero; any other
+        # list is painted as no dash at all.
+        dash = fields.get("strokeDash")
+        if isinstance(dash, Arr) and 1 <= len(dash.items) <= 8:  # noqa: PLR2004
+            lengths = [v for v in dash.items if isinstance(v, (int, float)) and math.isfinite(v) and v > 0]
+            if len(lengths) == len(dash.items):
+                out += f' stroke-dasharray="{" ".join(map(_draw_num, lengths))}"'
         # Text-only attrs (Phase 528.1): text-anchor, font-family, font-size,
         # font-weight — bare enum / string / number, emitted only when set.
         if "textAnchor" in fields:
@@ -1859,9 +1866,12 @@ class Renderer:
             out += f' font-weight="{weight}"'
         # Phase 642 — keyed mark identity: a data-bearing shape's derivation-based
         # id rides into the emitted SVG so marks are addressable (object
-        # constancy) — last in the fixed attribute order.
+        # constancy).
         if "markId" in fields:
             out += f' data-fuaran-mark="{_draw_escape(str(fields["markId"]))}"'
+        # Phase 3126 — the fact the mark draws, last in the fixed attribute order.
+        if "factId" in fields:
+            out += f' data-fuaran-fact="{_draw_escape(str(fields["factId"]))}"'
         return out
 
     def _draw_stroke_join_attrs(self, style: Value) -> str:
@@ -2644,7 +2654,7 @@ class Renderer:
         its resolved rows. ``None`` when the kind is not lowerable or the source did
         not resolve to embedded rows. One statement, read by the drawing and by the
         data table (Phase 2804), so the two cannot see different charts."""
-        from ..charts import LOWERED_KINDS, ChartSpec
+        from ..charts import LOWERED_KINDS, ChartSeries, ChartSpec
 
         kind = fields.get("kind")
         if not isinstance(kind, str) or (kind not in LOWERED_KINDS and kind != "Column"):
@@ -2683,10 +2693,9 @@ class Renderer:
         # Phase 876 — the declared value-axis number format crosses the bridge
         # as its canonical wire mapping (the shape the lowering reads).
         # `axisUnitMode` is a STYLE selector, not a wire field — never read here.
-        value_format_src = fields.get("valueFormat")
-        value_format: dict[str, object] | None = None
-        if isinstance(value_format_src, Obj) and isinstance(value_format_src.tag, str):
-            value_format = {"$type": value_format_src.tag, **value_format_src.fields}
+        def format_field(key: str) -> dict[str, object] | None:
+            src = fields.get(key)
+            return {"$type": src.tag, **src.fields} if isinstance(src, Obj) and isinstance(src.tag, str) else None
 
         # Phase 880 — the legend edge (bare enum name; absent means the host
         # default, the explicit "None" suppresses the legend).
@@ -2736,9 +2745,10 @@ class Renderer:
             v = obj.fields.get(key) if isinstance(obj, Obj) else None
             return v if isinstance(v, str) else None
 
-        interval_src = fields.get("interval")
-        low, high = str_field(interval_src, "low"), str_field(interval_src, "high")
-        interval = (low, high) if low is not None and high is not None else None
+        def interval_of(src: Value) -> tuple[str, str] | None:
+            low, high = str_field(src, "low"), str_field(src, "high")
+            return (low, high) if low is not None and high is not None else None
+
         sort_src = fields.get("sortBy")
         sort_field, sort_direction = str_field(sort_src, "field"), str_field(sort_src, "direction")
         sort_by = (sort_field, sort_direction) if sort_field is not None and sort_direction is not None else None
@@ -2749,13 +2759,37 @@ class Renderer:
         orientation_src = fields.get("orientation")
         facet_src = fields.get("facetField")
 
+        # Phase 3126 — the series stated one by one, and what reads against them,
+        # carried as declared: the lowering settles the list, and a series' label
+        # crosses unresolved as every other text does.
+        series_src = fields.get("series")
+        series = (
+            [
+                ChartSeries(
+                    field=str_field(s, "field") or "",
+                    label=s.fields.get("label"),
+                    kind=str_field(s, "kind"),
+                    axis=str_field(s, "axis"),
+                    stack_group=str_field(s, "stackGroup"),
+                    interval=interval_of(s.fields.get("interval")),
+                    role=str_field(s, "role"),
+                    fact_field=str_field(s, "factField"),
+                )
+                for s in series_src.items
+                if isinstance(s, Obj)
+            ]
+            if isinstance(series_src, Arr)
+            else None
+        )
+        fact_src = fields.get("factField")
+
         spec = ChartSpec(
             kind=kind,
             x_field=x_field,
             y_fields=y_fields,
             title=fields.get("title"),
             stacked=stacked,
-            value_format=value_format,
+            value_format=format_field("valueFormat"),
             # Phase 878 — the axis names + the muted subtitle.
             x_title=fields.get("xTitle"),
             y_title=fields.get("yTitle"),
@@ -2766,12 +2800,17 @@ class Renderer:
             annotations=annotations,
             scale=scale,
             withheld_field=withheld_field,
-            interval=interval,
+            interval=interval_of(fields.get("interval")),
             size_field=size_src if isinstance(size_src, str) else None,
             sort_by=sort_by,
             path_field=path_src if isinstance(path_src, str) else None,
             orientation=orientation_src if isinstance(orientation_src, str) else None,
             facet_field=facet_src if isinstance(facet_src, str) else None,
+            series=series,
+            normalized=fields.get("normalized") is True,
+            y2_title=fields.get("y2Title"),
+            y2_format=format_field("y2Format"),
+            fact_field=fact_src if isinstance(fact_src, str) else None,
         )
         return spec, rows
 

@@ -177,8 +177,14 @@
         "Bar": {
           "doc": "A bar chart."
         },
+        "Donut": {
+          "doc": "A pie chart with a hole, which can hold the total."
+        },
         "Heatmap": {
           "doc": "A heatmap."
+        },
+        "Histogram": {
+          "doc": "Bars over the bins of a continuous scale. The rows are already binned; see `binEndField`."
         },
         "Line": {
           "doc": "A line chart."
@@ -196,7 +202,9 @@
         "Area",
         "Pie",
         "Scatter",
-        "Heatmap"
+        "Heatmap",
+        "Donut",
+        "Histogram"
       ],
       "name": "ChartKind"
     },
@@ -207,6 +215,9 @@
       "caseAnnotations": {
         "Bottom": {
           "doc": "The same horizontal row, mirrored below the x-axis title."
+        },
+        "EndsWithSeries": {
+          "doc": "Each series' name beside its last drawn point, in the series' colour. For lines and areas only; where the names cannot all be placed, the chart draws the `Right` column instead."
         },
         "None": {
           "doc": "No legend box at all."
@@ -222,7 +233,8 @@
         "Top",
         "Right",
         "Bottom",
-        "None"
+        "None",
+        "EndsWithSeries"
       ],
       "name": "ChartLegendPosition"
     },
@@ -296,13 +308,17 @@
         "Category": {
           "doc": "Discrete categories, one band per row, in row order (the shipped\u000adefault, and what an absent field means)."
         },
+        "Instant": {
+          "doc": "Instants: the x column carries ISO-8601 timestamps and the axis is CONTINUOUS,\u000aplaced to the millisecond. A timestamp with an offset is converted to UTC; one\u000awithout an offset, and a bare date, are read as UTC. The axis is written in UTC\u000aand never in a reader's own time zone, and its labels name the day where the\u000aday changes (Phase 3127)."
+        },
         "Temporal": {
           "doc": "Dates: the x column carries canonical ISO-8601 dates (`YYYY-MM-DD`, or a\u000atimestamp whose time-of-day is discarded) and the axis is CONTINUOUS —\u000apoints sit at their date, ticks land on calendar boundaries, and the\u000atick labels adapt to the data's granularity."
         }
       },
       "cases": [
         "Category",
-        "Temporal"
+        "Temporal",
+        "Instant"
       ],
       "name": "ChartXScale"
     },
@@ -350,7 +366,7 @@
     },
     {
       "annotations": {
-        "doc": "The interpolation a `Curve` form field draws with; the tokens are the `Interpolate` expression's own `kind` tags."
+        "doc": "The interpolation a `Curve` form field, or a chart's lines and areas, draw with; the tokens are the `Interpolate` expression's own `kind` tags."
       },
       "caseAnnotations": {
         "linear": {
@@ -1639,7 +1655,7 @@
       "fields": [
         {
           "annotations": {
-            "doc": "The chart type: line, bar, area, pie, scatter or heatmap."
+            "doc": "The chart type: line, bar, area, pie, scatter, heatmap, donut or histogram."
           },
           "name": "kind",
           "optionality": {
@@ -1692,7 +1708,7 @@
         },
         {
           "annotations": {
-            "doc": "The row column plotted on the x axis."
+            "doc": "The row column plotted on the x axis. On a `Histogram` it holds where each bin starts."
           },
           "name": "xField",
           "optionality": {
@@ -1789,7 +1805,7 @@
         },
         {
           "annotations": {
-            "doc": "Where the legend sits, or `None` for no legend. Absent means the host style's default position (the right edge), not \"no legend\"."
+            "doc": "Where the legend sits, or `None` for no legend. Absent means the host style's default position (the right edge), not \"no legend\". `EndsWithSeries` writes each series' name beside its last point, on a chart of lines and areas."
           },
           "name": "legendPosition",
           "optionality": {
@@ -1815,7 +1831,7 @@
         },
         {
           "annotations": {
-            "doc": "What the x column means: discrete categories, or dates on a continuous temporal scale. Absent means `Category`; `Temporal` over a non-date column is refused before emission (FUARAN097)."
+            "doc": "What the x column means: discrete categories, or dates or instants on a continuous temporal scale. Absent means `Category`; `Temporal` or `Instant` over a non-date column is refused before emission (FUARAN097)."
           },
           "name": "xScale",
           "optionality": {
@@ -2026,9 +2042,104 @@
         },
         {
           "annotations": {
-            "doc": "The column whose text identifies the fact each mark draws, emitted as `data-fuaran-fact` on a bar, a scatter point, a pie slice or a heatmap cell. A line or an area draws many facts as one mark and carries none; neither does a withheld or empty cell. Absent means none."
+            "doc": "The column whose text identifies the fact each mark draws, emitted as `data-fuaran-fact` on a bar, a scatter point, a pie or donut slice, a histogram bar or a heatmap cell. A line or an area draws many facts as one mark and carries none; neither does a withheld or empty cell. Absent means none."
           },
           "name": "factField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "How the value axis is scaled. Absent means `IncludeZero`: a linear axis that runs from zero. Any other scale is read by a chart of lines or of scatter points, and refused where a bar, an area or a share is read against the axis (FUARAN212)."
+          },
+          "name": "yScale",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "ChartYScale"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "How the right axis is scaled, as `yScale` is the left one's. Refused where no series is read against that axis (FUARAN209)."
+          },
+          "name": "y2Scale",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "ChartYScale"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "How a line, or an area's edge, runs between its points. Read by `Line` and `Area` series; a missing or withheld value ends one curve and the next begins after it. Absent means `linear`."
+          },
+          "name": "curve",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "enum",
+            "name": "CurveMethod"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Draw a marker at every point of a line or an area. A point with no neighbour is marked whatever this says, since a line through it has no length. Omitted means `false`."
+          },
+          "name": "markers",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "bool",
+              "value": false
+            }
+          },
+          "type": {
+            "$type": "bool"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The hole of a `Donut`, as a share of its radius: above 0 and below 1 (FUARAN214). Absent means the host style's default."
+          },
+          "name": "innerRadius",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "What a `Donut`'s total measures, written in its hole over the sum of its slices. Refused where a slice is withheld, whose value the total would give away (FUARAN214). Absent leaves the hole empty."
+          },
+          "name": "centreLabel",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "TextSource"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The column holding where each bin of a `Histogram` ends; `xField` holds where it starts, and the one `yFields` column its value. A bin holds its start and not its end. The rows are already binned, in ascending order and in equal widths: this language never bins raw rows (FUARAN213)."
+          },
+          "name": "binEndField",
           "optionality": {
             "$type": "optional"
           },
@@ -11039,12 +11150,12 @@
         },
         {
           "annotations": {
-            "doc": "Addresses an instant on a temporal x axis (`XScale = Temporal`)."
+            "doc": "Addresses a date on a `Temporal` x axis, or an instant on an `Instant` one."
           },
           "fields": [
             {
               "annotations": {
-                "doc": "The instant as an ISO-8601 date string. An unparseable date is refused by the decoder."
+                "doc": "The date or timestamp as an ISO-8601 string. A `Temporal` axis discards the time of day and an `Instant` one keeps it. An unparseable date is refused by the decoder."
               },
               "name": "iso",
               "optionality": {
@@ -11144,6 +11255,56 @@
         }
       ],
       "name": "ChartScale",
+      "params": []
+    },
+    {
+      "annotations": {
+        "doc": "How a chart's value axis is scaled."
+      },
+      "cases": [
+        {
+          "annotations": {
+            "doc": "A linear axis that runs from zero, or through it. The default, and what an absent field means."
+          },
+          "fields": [],
+          "tag": "IncludeZero"
+        },
+        {
+          "annotations": {
+            "doc": "A linear axis fitted to the values drawn, which need not reach zero. For a change that a zero-based axis would flatten; a bar or an area cut off at the axis would misstate its value, so they are refused."
+          },
+          "fields": [],
+          "tag": "FitData"
+        },
+        {
+          "annotations": {
+            "doc": "A logarithmic axis: equal steps are equal ratios, and the ticks are powers of ten. It has no place for a value at or below zero, so a chart holding one is refused."
+          },
+          "fields": [],
+          "tag": "Log10"
+        },
+        {
+          "annotations": {
+            "doc": "Logarithmic away from zero on both sides and linear between the thresholds, for values of both signs that span orders of magnitude."
+          },
+          "fields": [
+            {
+              "annotations": {
+                "doc": "The distance from zero within which the axis is linear: finite and above zero, in the values' own units."
+              },
+              "name": "linearThreshold",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            }
+          ],
+          "tag": "SymLog"
+        }
+      ],
+      "name": "ChartYScale",
       "params": []
     },
     {

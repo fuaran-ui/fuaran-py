@@ -229,6 +229,10 @@ AWAITING_REFERENCE: dict[str, str] = {
     "scroll-follow-end-1": "ScrollArea.followEnd tail pinning, which the pinned reference predates (Phase 3180)",
     "chart-series": "Chart.series, which the pinned reference predates (Phase 3126)",
     "chart-normalized": "Chart.normalized, which the pinned reference predates (Phase 3126)",
+    "chart-donut": "ChartKind.Donut, which the pinned reference predates (Phase 3127)",
+    "chart-histogram": "ChartKind.Histogram, which the pinned reference predates (Phase 3127)",
+    "chart-scales-and-curve": "Chart.yScale and curve, which the pinned reference predates (Phase 3127)",
+    "chart-symlog": "Chart.yScale and curve, which the pinned reference predates (Phase 3127)",
     "drawing-dash-and-fact": "DrawStyle.strokeDash and factId, which the pinned reference predates (Phase 3126)",
 }
 

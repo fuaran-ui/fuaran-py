@@ -1,0 +1,1 @@
+{"id":"chart-histogram","kind":{"$type":"Chart","binEndField":"to","kind":"Histogram","source":{"$type":"Query","name":"ages"},"xField":"from","yFields":["people"]}}

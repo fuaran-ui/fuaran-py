@@ -1892,6 +1892,52 @@ def _authored() -> dict[str, t.UiNode]:
                 t.Label(100, 20, t.LiteralText("Upright"), style=_label_style()),
             ],
         ),
+        "chart-donut": node.bare(
+            fuaran.chart(
+                "chart-donut",
+                source=t.Query("spend"),
+                x_field="channel",
+                y_fields=["amount"],
+                kind="Donut",
+                inner_radius=0.7,
+                centre_label="Spend",
+            )
+        ),
+        "chart-histogram": node.bare(
+            fuaran.chart(
+                "chart-histogram",
+                source=t.Query("ages"),
+                x_field="from",
+                bin_end_field="to",
+                y_fields=["people"],
+                kind="Histogram",
+            )
+        ),
+        "chart-scales-and-curve": node.bare(
+            fuaran.chart(
+                "chart-scales-and-curve",
+                source=t.Query("latency"),
+                x_field="at",
+                x_scale="Instant",
+                series=[t.ChartSeriesSpec("p50"), t.ChartSeriesSpec("requests", axis="Secondary")],
+                y_scale=t.FitDataScale(),
+                y2_scale=t.Log10Scale(),
+                curve="monotoneCubic",
+                markers=True,
+                legend_position="EndsWithSeries",
+                annotations=[t.EventMarker(t.AnnotationDate("2026-03-01T09:45Z"), "Deploy")],
+            )
+        ),
+        "chart-symlog": node.bare(
+            fuaran.chart(
+                "chart-symlog",
+                source=t.Query("ledger"),
+                x_field="day",
+                y_fields=["balance"],
+                y_scale=t.SymLogScale(0.5),
+                curve="linear",
+            )
+        ),
         "drawing-dash-and-fact": fuaran.drawing(
             "drawing-dash-and-fact",
             view_box=t.ViewBox(0, 0, 100, 50),

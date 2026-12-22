@@ -4343,6 +4343,7 @@ _CHART_ANNOTATION_CASES = frozenset(_g.UNION_CASES["ChartAnnotation"])
 _CHART_ANNOTATION_X_CASES = frozenset(_g.UNION_CASES["ChartAnnotationX"])
 _CHART_ANNOTATION_RANGE_CASES = frozenset(_g.UNION_CASES["ChartAnnotationRange"])
 _CHART_SCALE_CASES = frozenset(_g.UNION_CASES["ChartScale"])
+_CHART_Y_SCALE_CASES = frozenset(_g.UNION_CASES["ChartYScale"])
 #: Phase 3126 — a ``ChartSeriesSpec``'s enum members: the wire name, its tokens and its enum.
 _CHART_SERIES_ENUMS = tuple(
     (key, _g.ENUM_SETS[name], name)
@@ -4533,6 +4534,16 @@ def _decode_chart_scale(value: object, path: str) -> Value:
     return _structural(value, _g.T("union", "ChartScale"))
 
 
+def _decode_chart_y_scale(value: object, path: str) -> Value:
+    """Phase 3127 — ``Chart.yScale`` / ``Chart.y2Scale``: what a value axis is scaled by. Whether what
+    is read against the axis can take the scale, and what a threshold may be, is the validator's
+    (FUARAN212). Carried structurally; the case and the threshold's type are checked."""
+    o = _expect_object(value, path)
+    if _dispatch(o, path, _CHART_Y_SCALE_CASES) == "SymLog":
+        _decode_number(_require(o, "linearThreshold", path), f"{path}.linearThreshold")
+    return _structural(value, _g.T("union", "ChartYScale"))
+
+
 def _decode_chart_interval(value: object, path: str) -> Value:
     """Phase 2654 — ``Chart.interval``: the low and high column names, both required strings.
     Which kinds read it, and whether the columns exist, is the validator's (FUARAN172/173/086)."""
@@ -4611,6 +4622,8 @@ KIND_SCHEMAS["Chart"] = _kind_schema(
         "sortBy": _decode_chart_sort,
         "series": _decode_chart_series,
         "y2Format": _decode_format_structural,
+        "yScale": _decode_chart_y_scale,
+        "y2Scale": _decode_chart_y_scale,
     },
 )
 

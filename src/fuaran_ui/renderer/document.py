@@ -768,20 +768,25 @@ class _MarkdownRenderer:
             return None
         objects = [row for row in resolved.items if isinstance(row, Obj)]
         y_fields = [y for y in y_fields_raw.items if isinstance(y, str)]
+        # Phase 3127 — where each of a histogram's bins ends leads with where it starts, and
+        # is no series of the chart's.
+        bin_end = fields.get("binEndField") if fields.get("kind") == "Histogram" else None
+        leading = [x_field, *([bin_end] if isinstance(bin_end, str) else [])]
         stated = fields.get("series")
         if isinstance(stated, Arr):
             # Phase 3126 — the series stated one by one, a column once.
             named = [s.fields.get("field") for s in stated.items if isinstance(s, Obj)]
             y_fields = list(dict.fromkeys(f for f in named if isinstance(f, str)))
         elif not y_fields:
-            y_fields = derived_series_fields(x_field, [row.fields for row in objects])
+            derived = derived_series_fields(x_field, [row.fields for row in objects])
+            y_fields = [f for f in derived if f not in leading]
             if len(y_fields) > MAX_SERIES:
                 return None
-        names = [x_field, *y_fields]
+        names = [*leading, *y_fields]
         records = [row.fields for row in objects]
         withheld_src = fields.get("withheldField")
         withheld_field = withheld_src if isinstance(withheld_src, str) else None
-        categories = {x_field}
+        categories = set(leading)
         if withheld_field is not None and fields.get("kind") == "Heatmap":
             row_field = next((y for y in y_fields_raw.items if isinstance(y, str)), "")
             categories.add(row_field)

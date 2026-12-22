@@ -1,0 +1,1 @@
+{"id":"chart-donut","kind":{"$type":"Chart","centreLabel":"Spend","innerRadius":0.7,"kind":"Donut","source":{"$type":"Query","name":"spend"},"xField":"channel","yFields":["amount"]}}

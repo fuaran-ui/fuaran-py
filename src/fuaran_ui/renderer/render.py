@@ -2693,7 +2693,7 @@ class Renderer:
         # Phase 876 — the declared value-axis number format crosses the bridge
         # as its canonical wire mapping (the shape the lowering reads).
         # `axisUnitMode` is a STYLE selector, not a wire field — never read here.
-        def format_field(key: str) -> dict[str, object] | None:
+        def tagged_field(key: str) -> dict[str, object] | None:
             src = fields.get(key)
             return {"$type": src.tag, **src.fields} if isinstance(src, Obj) and isinstance(src.tag, str) else None
 
@@ -2729,10 +2729,7 @@ class Renderer:
         # Phase 2655 — a heatmap's declared colour scale crosses the bridge as its
         # canonical wire mapping, the shape the lowering reads. Absent stays
         # absent: sequential over the data's extent.
-        scale_src = fields.get("scale")
-        scale: dict[str, object] | None = None
-        if isinstance(scale_src, Obj) and isinstance(scale_src.tag, str):
-            scale = {"$type": scale_src.tag, **scale_src.fields}
+        scale = tagged_field("scale")
 
         # Phase 2809 — the withheld flag column, carried as declared: the lowering
         # reads each row's flag and never a withheld row's values.
@@ -2782,6 +2779,11 @@ class Renderer:
             else None
         )
         fact_src = fields.get("factField")
+        # Phase 3127 — the analytical forms, carried as declared: the lowering settles
+        # which of them the chart draws.
+        curve_src = fields.get("curve")
+        inner_src = fields.get("innerRadius")
+        bin_end_src = fields.get("binEndField")
 
         spec = ChartSpec(
             kind=kind,
@@ -2789,7 +2791,7 @@ class Renderer:
             y_fields=y_fields,
             title=fields.get("title"),
             stacked=stacked,
-            value_format=format_field("valueFormat"),
+            value_format=tagged_field("valueFormat"),
             # Phase 878 — the axis names + the muted subtitle.
             x_title=fields.get("xTitle"),
             y_title=fields.get("yTitle"),
@@ -2809,8 +2811,17 @@ class Renderer:
             series=series,
             normalized=fields.get("normalized") is True,
             y2_title=fields.get("y2Title"),
-            y2_format=format_field("y2Format"),
+            y2_format=tagged_field("y2Format"),
             fact_field=fact_src if isinstance(fact_src, str) else None,
+            y_scale=tagged_field("yScale"),
+            y2_scale=tagged_field("y2Scale"),
+            curve=curve_src if isinstance(curve_src, str) else None,
+            markers=fields.get("markers") is True,
+            inner_radius=float(inner_src)
+            if isinstance(inner_src, (int, float)) and not isinstance(inner_src, bool)
+            else None,
+            centre_label=fields.get("centreLabel"),
+            bin_end_field=bin_end_src if isinstance(bin_end_src, str) else None,
         )
         return spec, rows
 

@@ -266,7 +266,9 @@
         "Area",
         "Pie",
         "Scatter",
-        "Heatmap"
+        "Heatmap",
+        "Donut",
+        "Histogram"
       ]
     },
     "ChartLegendPosition": {
@@ -275,7 +277,8 @@
         "Top",
         "Right",
         "Bottom",
-        "None"
+        "None",
+        "EndsWithSeries"
       ]
     },
     "ChartDataLabels": {
@@ -289,7 +292,8 @@
       "type": "string",
       "enum": [
         "Category",
-        "Temporal"
+        "Temporal",
+        "Instant"
       ]
     },
     "ChartSeriesKind": {
@@ -10956,6 +10960,38 @@
         "factField": {
           "type": "string"
         },
+        "yScale": {
+          "$ref": "#/$defs/ChartYScale"
+        },
+        "y2Scale": {
+          "$ref": "#/$defs/ChartYScale"
+        },
+        "curve": {
+          "$ref": "#/$defs/CurveMethod"
+        },
+        "markers": {
+          "type": "boolean"
+        },
+        "innerRadius": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "NaN",
+                "Infinity",
+                "-Infinity"
+              ]
+            }
+          ]
+        },
+        "centreLabel": {
+          "$ref": "#/$defs/TextSource"
+        },
+        "binEndField": {
+          "type": "string"
+        },
         "onPointClick": {
           "const": "<closure>"
         }
@@ -11258,6 +11294,69 @@
           },
           "required": [
             "$type"
+          ]
+        }
+      ]
+    },
+    "ChartYScale": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "IncludeZero"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "FitData"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Log10"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "SymLog"
+            },
+            "linearThreshold": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "$type",
+            "linearThreshold"
           ]
         }
       ]

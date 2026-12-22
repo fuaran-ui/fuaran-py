@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "56dcdb804418572a8dcacb3369b4561baa877975d01f5cb008bd246c9adfc5b3"
+IDL_SHA256 = "424aa540e41a41d6cd9cb5e3c0c7401d347fab1da1f91ed1b76110c7e38d8398"
 IDL_VERSION = 1
 
 
@@ -83,6 +83,9 @@ T_record_ChartSort = T("record", "ChartSort")
 T_enum_Orientation = T("enum", "Orientation")
 T_record_ChartSeriesSpec = T("record", "ChartSeriesSpec")
 T_list_record_ChartSeriesSpec = T("list", of=T_record_ChartSeriesSpec)
+T_union_ChartYScale = T("union", "ChartYScale")
+T_enum_CurveMethod = T("enum", "CurveMethod")
+T_float = T("float")
 T_int = T("int")
 T_list_int = T("list", of=T_int)
 T_json = T("json")
@@ -121,7 +124,6 @@ T_enum_ImageLoading = T("enum", "ImageLoading")
 T_record_SrcSetEntry = T("record", "SrcSetEntry")
 T_list_record_SrcSetEntry = T("list", of=T_record_SrcSetEntry)
 T_union_CellFormat = T("union", "CellFormat")
-T_float = T("float")
 T_union_Binding_float = T("union", "Binding", args=(T_float,))
 T_enum_LinkProtection = T("enum", "LinkProtection")
 T_list_union_TextSource = T("list", of=T_union_TextSource)
@@ -221,7 +223,6 @@ T_hosted_as_union_Binding_float = T("hosted", wire_type=T_union_Binding_float)
 T_hosted_as_union_Binding_bool = T("hosted", wire_type=T_union_Binding_bool)
 T_enum_DateTimeVariant = T("enum", "DateTimeVariant")
 T_hosted_as_union_Binding_list_str = T("hosted", wire_type=T_union_Binding_list_str)
-T_enum_CurveMethod = T("enum", "CurveMethod")
 T_list_list_float = T("list", of=T_list_float)
 T_union_Binding_list_list_float = T("union", "Binding", args=(T_list_list_float,))
 T_hosted_as_union_Binding_list_list_float = T("hosted", wire_type=T_union_Binding_list_list_float)
@@ -247,12 +248,12 @@ BoxRole = Literal["Group", "Section", "Main", "Navigation", "Aside", "Header", "
 CaptureSource = Literal["Camera", "Microphone"]
 ChannelDirection = Literal["OutOnly", "TwoWay"]
 ChartDataLabels = Literal["Off", "Ends"]
-ChartKind = Literal["Line", "Bar", "Area", "Pie", "Scatter", "Heatmap"]
-ChartLegendPosition = Literal["Top", "Right", "Bottom", "None"]
+ChartKind = Literal["Line", "Bar", "Area", "Pie", "Scatter", "Heatmap", "Donut", "Histogram"]
+ChartLegendPosition = Literal["Top", "Right", "Bottom", "None", "EndsWithSeries"]
 ChartSeriesAxis = Literal["Primary", "Secondary"]
 ChartSeriesKind = Literal["Bar", "Line", "Area"]
 ChartSeriesRole = Literal["Actual", "Forecast", "Comparison"]
-ChartXScale = Literal["Category", "Temporal"]
+ChartXScale = Literal["Category", "Temporal", "Instant"]
 CompareOp = Literal["eq", "neq", "lt", "lte", "gt", "gte"]
 CurveMethod = Literal["linear", "step", "monotoneCubic"]
 DateStyle = Literal["Short", "Medium", "Long", "Full"]
@@ -312,12 +313,12 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
     "CaptureSource": ("Camera", "Microphone"),
     "ChannelDirection": ("OutOnly", "TwoWay"),
     "ChartDataLabels": ("Off", "Ends"),
-    "ChartKind": ("Line", "Bar", "Area", "Pie", "Scatter", "Heatmap"),
-    "ChartLegendPosition": ("Top", "Right", "Bottom", "None"),
+    "ChartKind": ("Line", "Bar", "Area", "Pie", "Scatter", "Heatmap", "Donut", "Histogram"),
+    "ChartLegendPosition": ("Top", "Right", "Bottom", "None", "EndsWithSeries"),
     "ChartSeriesAxis": ("Primary", "Secondary"),
     "ChartSeriesKind": ("Bar", "Line", "Area"),
     "ChartSeriesRole": ("Actual", "Forecast", "Comparison"),
-    "ChartXScale": ("Category", "Temporal"),
+    "ChartXScale": ("Category", "Temporal", "Instant"),
     "CompareOp": ("eq", "neq", "lt", "lte", "gt", "gte"),
     "CurveMethod": ("linear", "step", "monotoneCubic"),
     "DateStyle": ("Short", "Medium", "Long", "Full"),
@@ -587,6 +588,13 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("y2Title", "optional", T_union_TextSource),
         F("y2Format", "optional", T_union_Format),
         F("factField", "optional", T_str),
+        F("yScale", "optional", T_union_ChartYScale),
+        F("y2Scale", "optional", T_union_ChartYScale),
+        F("curve", "optional", T_enum_CurveMethod),
+        F("markers", "omitDefault", T_bool, default=False),
+        F("innerRadius", "optional", T_float),
+        F("centreLabel", "optional", T_union_TextSource),
+        F("binEndField", "optional", T_str),
         F("onPointClick", "optional", T_fn),
     ),
     "CodeBlock": (
@@ -1208,6 +1216,7 @@ UNION_CASES: dict[str, tuple[str, ...]] = {
     "ChartAnnotationRange": ("ValueRange", "XRange"),
     "ChartAnnotationX": ("Category", "Date"),
     "ChartScale": ("Sequential", "Diverging"),
+    "ChartYScale": ("IncludeZero", "FitData", "Log10", "SymLog"),
     "ColumnWidth": ("Auto", "Fixed", "Flex"),
     "CurveCommand": ("MoveTo", "LineTo", "CubicTo", "QuadraticTo", "Close"),
     "FormFieldKind": (
@@ -1478,6 +1487,12 @@ UNION_CASE_FIELDS: dict[str, dict[str, tuple[F, ...]]] = {
             F("min", "optional", T_float),
             F("max", "optional", T_float),
         ),
+    },
+    "ChartYScale": {
+        "IncludeZero": (),
+        "FitData": (),
+        "Log10": (),
+        "SymLog": (F("linearThreshold", "required", T_float),),
     },
     "ColumnWidth": {
         "Auto": (),

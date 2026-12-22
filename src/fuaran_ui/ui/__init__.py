@@ -1529,6 +1529,13 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         y2_title: t.TextInput | None = None,
         y2_format: t.Format | None = None,
         fact_field: str | None = None,
+        y_scale: t.ChartYScale | None = None,
+        y2_scale: t.ChartYScale | None = None,
+        curve: t.CurveMethod | None = None,
+        markers: bool = False,
+        inner_radius: float | None = None,
+        centre_label: t.TextInput | None = None,
+        bin_end_field: str | None = None,
     ) -> UiNode:
         """Every slot past ``stacked`` is ABSENT (or at its omitted default) by default, so a chart
         authored before they existed encodes byte-for-byte as it did.
@@ -1538,6 +1545,11 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         validator grounds each address against the chart's own rows.
 
         ``series`` (Phase 3126) states the series one by one, in place of ``y_fields``.
+
+        ``y_scale`` / ``y2_scale`` (Phase 3127) scale a value axis read by lines or scatter
+        points; ``curve`` and ``markers`` say how a line or an area is drawn; ``inner_radius``
+        and ``centre_label`` are a ``Donut``'s; ``bin_end_field`` is where each of a
+        ``Histogram``'s bins ends, as ``x_field`` is where it starts.
         """
         spec = t.Chart(
             source,
@@ -1569,6 +1581,13 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             y2_title=_text(y2_title) if y2_title is not None else None,
             y2_format=y2_format,
             fact_field=fact_field,
+            y_scale=y_scale,
+            y2_scale=y2_scale,
+            curve=curve,
+            markers=markers,
+            inner_radius=inner_radius,
+            centre_label=_text(centre_label) if centre_label is not None else None,
+            bin_end_field=bin_end_field,
         )
         return _node(id, spec, accessibility.chart)
 

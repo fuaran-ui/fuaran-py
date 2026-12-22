@@ -34,7 +34,6 @@ from fuaran_ui.charts import (
     RefusedChart,
     _choose_temporal_step,
     _civil_from_days,
-    _day_of,
     _days_from_civil,
     _is_leap_year,
     _nominal_days,
@@ -538,7 +537,13 @@ def test_iso_date_parser_is_strict_and_a_timestamp_keeps_only_its_date() -> None
 
     # And an unparseable cell reads as the EPOCH rather than raising — the
     # lowering stays total; FUARAN097 is the loud part, upstream.
-    assert _day_of("not a date") == 0
+    unread, epoch = (
+        lower(ChartSpec("Line", "d", ("v",), x_scale="Temporal"), [{"d": day, "v": 1.0}, {"d": "1970-01-05", "v": 2.0}])
+        for day in ("not a date", "1970-01-01")
+    )
+    assert [s for s in unread.fields["shapes"].items if s.tag == "Polyline"] == [
+        s for s in epoch.fields["shapes"].items if s.tag == "Polyline"
+    ]
 
 
 def test_tick_ladder_picks_a_calendar_nice_step_and_formats_to_the_granularity() -> None:
@@ -547,7 +552,7 @@ def test_tick_ladder_picks_a_calendar_nice_step_and_formats_to_the_granularity()
 
     def step_and_first(name: str) -> tuple[_TemporalStep, int]:
         inp = json.loads((_CHART_LOWERING_DIR / f"{name}.input.json").read_text(encoding="utf-8"))
-        days = [_day_of(str(r[inp["xField"]])) for r in inp["data"]]
+        days = [_try_parse_day(str(r[inp["xField"]])) for r in inp["data"]]
         lo, hi = _temporal_domain(days)
         return _choose_temporal_step(6, lo, hi), days[0]
 
@@ -1633,62 +1638,77 @@ def test_a_clean_chart_has_no_finding_and_every_finding_is_raised_by_some_case()
     ]
 
 
-# ── Phase 3126 — the series stated one by one (`chart-lowering/series/`, WIRE_FORMAT §3.6.47, D90) ──
+# ── Phase 3126 — the series stated one by one (`chart-lowering/series/`, WIRE_FORMAT §3.6.47, D90),
+#    and Phase 3127 — the analytical forms (`chart-lowering/forms/`, §3.6.48, D91) ──
 #
 # Each case is a chart NODE and its rows, so the decoder and the bridge a page's chart
 # goes through are certified with the lowering. Its three goldens are the drawing, what
 # the layout cost, and the data table.
 
-_SERIES_DIR = _CHART_LOWERING_DIR / "series"
+_NODE_FAMILIES = ("series", "forms")
 
 
-def _series_cases() -> list[str]:
-    if not corpus_available() or not _SERIES_DIR.is_dir():
+def _node_cases() -> list[str]:
+    """Every case of the two families, as ``<family>/<name>``."""
+    if not corpus_available():
         return []
-    return sorted(p.name[: -len(".input.json")] for p in _SERIES_DIR.glob("*.input.json"))
+    return sorted(
+        f"{family}/{p.name[: -len('.input.json')]}"
+        for family in _NODE_FAMILIES
+        for p in (_CHART_LOWERING_DIR / family).glob("*.input.json")
+    )
 
 
-_series_available = pytest.mark.skipif(
-    not _series_cases(), reason=f"chart-lowering/series fixtures not found at {_SERIES_DIR}"
+_node_cases_available = pytest.mark.skipif(
+    not _node_cases(), reason=f"chart-lowering/series and /forms fixtures not found at {_CHART_LOWERING_DIR}"
 )
 
 
-def _series_input(name: str) -> tuple[ChartSpec, list[dict]]:
-    inp = json.loads((_SERIES_DIR / f"{name}.input.json").read_text(encoding="utf-8"))
+def _node_input(name: str) -> tuple[ChartSpec, list[dict]]:
+    inp = json.loads((_CHART_LOWERING_DIR / f"{name}.input.json").read_text(encoding="utf-8"))
     decoded = decode_node(json.dumps(inp["node"]))
     assert decoded.value is not None, f"{name}: decode failed"
     bridged = Renderer(None, {})._chart_spec_and_rows(
-        decoded.value.kind.fields, Arr([Obj(None, row) for row in inp["data"]])
+        # A page draws a chart of no rows as its placeholder, so one stands in for them here.
+        decoded.value.kind.fields,
+        Arr([Obj(None, row) for row in inp["data"] or [{}]]),
     )
     assert bridged is not None, f"{name}: not bridged"
-    return bridged
+    return bridged if inp["data"] else (bridged[0], [])
 
 
-def _series_golden(name: str, kind: str) -> str:
-    return (_SERIES_DIR / f"{name}.{kind}.json").read_text(encoding="utf-8")
+def _node_golden(name: str, kind: str) -> str:
+    return (_CHART_LOWERING_DIR / f"{name}.{kind}.json").read_text(encoding="utf-8")
 
 
-@_series_available
-def test_series_subfamily_is_whole() -> None:
-    names = _series_cases()
+@_node_cases_available
+def test_node_subfamilies_are_whole() -> None:
+    names = _node_cases()
     for kind in ("expected", "diagnostics", "table"):
-        assert sorted(p.name[: -len(f".{kind}.json")] for p in _SERIES_DIR.glob(f"*.{kind}.json")) == names
-    assert {"bar-line-right-axis", "bar-normalized", "bar-forecast", "fact-bar", "facets"} <= set(names)
+        held = [
+            f"{family}/{p.name[: -len(f'.{kind}.json')]}"
+            for family in _NODE_FAMILIES
+            for p in (_CHART_LOWERING_DIR / family).glob(f"*.{kind}.json")
+        ]
+        assert sorted(held) == names
+    assert {"series/bar-line-right-axis", "series/bar-normalized", "series/fact-bar", "series/facets"} <= set(names)
+    assert sum(name.startswith("forms/") for name in names) >= 99
 
 
-@_series_available
-@pytest.mark.parametrize("name", _series_cases())
-def test_series_lower_byte_identical_to_golden(name: str) -> None:
-    spec, rows = _series_input(name)
-    assert encode_node(lower_node(f"chart-{name}", spec, rows)) == _series_golden(name, "expected")
+@_node_cases_available
+@pytest.mark.parametrize("name", _node_cases())
+def test_node_cases_lower_byte_identical_to_golden(name: str) -> None:
+    spec, rows = _node_input(name)
+    node_id = f"chart-{name.split('/')[1]}"
+    assert encode_node(lower_node(node_id, spec, rows)) == _node_golden(name, "expected")
     result = try_lower_with_diagnostics(spec, rows)
     answer = result.refusal if isinstance(result, RefusedChart) else result.diagnostics
-    assert answer.to_json() == _series_golden(name, "diagnostics")
+    assert answer.to_json() == _node_golden(name, "diagnostics")
     assert result.drawing == lower(spec, rows)
-    assert _table_json(table_model(spec, rows)) == _series_golden(name, "table")
+    assert _table_json(table_model(spec, rows)) == _node_golden(name, "table")
 
 
-@_series_available
+@_node_cases_available
 def test_a_series_fact_column_wins_over_the_charts() -> None:
     rows = [{"q": "Q1", "a": 1, "b": 2, "own": "own-0", "other": "other-0"}]
     stated = [ChartSeries("a", fact_field="own"), ChartSeries("b")]

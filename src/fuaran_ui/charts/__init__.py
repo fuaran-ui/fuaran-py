@@ -8,7 +8,8 @@ lowering rule + fixtures rather than bespoke per-host drawing.
 
 Lowered arms: ``Bar`` (grouped + stacked), ``Line``, ``Area`` (overlaid +
 stacked bands, Phase 637), ``Scatter`` (linear numeric x-scale, point marks,
-Phase 636), ``Pie`` (polar, cubic-approximated wedges, Phase 638). Data-bearing
+Phase 636), ``Pie`` (polar, cubic-approximated wedges, Phase 638), ``Heatmap``
+(Phase 2655), and ``Donut`` and ``Histogram`` (Phase 3127). Data-bearing
 shapes carry a derivation-based ``markId`` (Phase 642 — ``series|category``,
 stable under row reorder) that renders as ``data-fuaran-mark``.
 
@@ -28,6 +29,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import math
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -165,10 +167,11 @@ _LEGEND_COLUMN_GAP = 16.0
 # the deterministic ellipsis rather than allowed to eat the plot.
 _LEGEND_COLUMN_MAX_SHARE = 0.3
 
-LEGEND_POSITIONS = ("Top", "Right", "Bottom", "None")
+LEGEND_POSITIONS = ("Top", "Right", "Bottom", "None", "EndsWithSeries")
 """Which edge the legend occupies — or ``None``, which suppresses it. A WIRE
 vocabulary (``ChartSpec.legend_position``); the geometry that realises it is the
-host's, above."""
+host's, above. ``EndsWithSeries`` (Phase 3127, D91) is no edge: each name stands beside
+its line's last point."""
 
 _LEGEND_POSITION_DEFAULT = "Right"
 """The host default an absent ``ChartSpec.legend_position`` resolves to (Phase
@@ -262,9 +265,10 @@ _ANNOTATION_LABEL_NUDGE_Y = 5.0
 # fit gate only; a label that cannot hold it is SUPPRESSED.
 _ANNOTATION_LABEL_PADDING = 2.0
 
-X_SCALES = ("Category", "Temporal")
-"""What a chart's x column MEANS (Phase 882) — discrete ``Category`` bands or
-``Temporal`` dates on a continuous day-scale. A WIRE vocabulary
+X_SCALES = ("Category", "Temporal", "Instant")
+"""What a chart's x column MEANS (Phase 882) — discrete ``Category`` bands,
+``Temporal`` dates on a continuous day-scale, or ``Instant`` timestamps to the
+millisecond in UTC (Phase 3127, D91). A WIRE vocabulary
 (``ChartSpec.x_scale``) that is DECLARED, never inferred, so the pre-emit
 validator can ground it against the column type (FUARAN097) instead of the
 lowering guessing from cell strings."""
@@ -272,6 +276,14 @@ lowering guessing from cell strings."""
 _X_SCALE_DEFAULT = "Category"
 """What an absent ``ChartSpec.x_scale`` resolves to — and the shipped default, so
 every pre-882 chart lowers byte-for-byte unchanged."""
+
+# The analytical forms (Phase 3127, D91).
+_DONUT_INNER_RATIO = 0.6  # a ``Donut``'s hole as a share of its radius, where none is stated
+_CENTRE_VALUE_FONT_SIZE = 24.0  # the total in a ``Donut``'s hole; its label is at ``_TICK_FONT_SIZE``
+_HISTOGRAM_BAR_GAP = 1.0  # enough to part two bars, too little to read as a gap in the scale
+_SERIES_END_LEADER_OPACITY = 0.6  # the line joining a name to a point it was moved away from
+_TITLE_BASELINE_Y = 22.0
+_TITLE_FONT_SIZE = 18.0
 
 _TARGET_TICK_COUNT = 5.0
 """The value axis's tick target (``_nice_domain``). The temporal ladder's ceiling
@@ -409,12 +421,65 @@ def _truncate_to_width(font_size: float, max_width: float, text: str) -> str:
     return text[:take] + _ELLIPSIS
 
 
+# ── Powers of ten and logarithms by ``+ - * /`` alone (Phase 3127, D91) ──────
+#
+# A host's own ``log10`` and ``pow`` are not required to agree with another's in the
+# last bit, and a tick that lands on a decade in one host and just short of it in the
+# next is a different picture. These agree because IEEE arithmetic does.
+
+
+def _pow10(k: int) -> float:
+    """``10^k``, exact for ``|k| <= 22`` going up and correctly rounded going down."""
+    p = 1.0
+    for _ in range(abs(k)):
+        p *= 10.0
+    return 1.0 / p if k < 0 else p
+
+
+def _decade_of(x: float) -> int:
+    """The greatest whole ``k`` with ``10^k <= x``, for a finite ``x`` above zero."""
+    k, p = 0, 1.0
+    if x >= 1.0:
+        while p * 10.0 <= x:
+            p *= 10.0
+            k += 1
+    else:
+        while 1.0 / p > x and k > -400:
+            p *= 10.0
+            k -= 1
+    return k
+
+
+_LN_2 = 0.6931471805599453
+_LN_10 = 2.302585092994046
+
+
+def _log10(x: float) -> float:
+    """``log10 x`` for a finite ``x`` above zero: the decade, and the logarithm of what is
+    left of it by the area-tangent series, whose eighteenth term is below a double's last
+    bit once the mantissa is under two."""
+    if not x > 0.0:
+        return -400.0
+    decade = _decade_of(x)
+    m = x / _pow10(decade)
+    halvings = 0
+    while m >= 2.0:
+        m /= 2.0
+        halvings += 1
+    t = (m - 1.0) / (m + 1.0)
+    t2 = t * t
+    acc = 0.0
+    for k in range(18, -1, -1):
+        acc = acc * t2 + 1.0 / float(2 * k + 1)
+    return float(decade) + (float(halvings) * _LN_2 + 2.0 * t * acc) / _LN_10
+
+
 def _nice_num(x: float, round_it: bool) -> float:
     """A "nice" ``{1,2,5}·10ⁿ`` number for the magnitude of ``x`` (axis ticks)."""
     if x <= 0.0:
         return 0.0
-    exp = math.floor(math.log10(x))
-    f = x / (10.0**exp)
+    magnitude = _pow10(_decade_of(x))
+    f = x / magnitude
     if round_it:
         if f < 1.5:
             nf = 1.0
@@ -432,7 +497,21 @@ def _nice_num(x: float, round_it: bool) -> float:
         nf = 5.0
     else:
         nf = 10.0
-    return nf * (10.0**exp)
+    return nf * magnitude
+
+
+def _wrap_to_width(font_size: float, max_width: float, text: str) -> list[str]:
+    """``text`` in lines no wider than ``max_width``, broken at its spaces; a word wider
+    than a line is cut to it."""
+    lines: list[str] = []
+    for word in text.split(" "):
+        if word == "":
+            continue
+        if lines and _text_width(font_size, f"{lines[-1]} {word}") <= max_width:
+            lines[-1] = f"{lines[-1]} {word}"
+        else:
+            lines.append(word)
+    return [_truncate_to_width(font_size, max_width, line) for line in lines]
 
 
 def _nice_domain(lo: float, hi: float) -> tuple[float, float, float, list[float]]:
@@ -448,9 +527,11 @@ def _nice_domain(lo: float, hi: float) -> tuple[float, float, float, list[float]
     step = _nice_num(rng / (target_ticks - 1.0), True)
     nice_lo = math.floor(lo / step) * step
     nice_hi = math.ceil(hi / step) * step
-    # Enumerate ticks by integer count (float accumulation would drift).
+    # A tick is a whole number of steps, unrounded (Phase 3127, D91): a step under a
+    # hundredth is finer than two decimals.
+    first = int(round(nice_lo / step))
     count = int(round((nice_hi - nice_lo) / step))
-    ticks = [_r2(nice_lo + float(i) * step) for i in range(count + 1)]
+    ticks = [float(first + i) * step for i in range(count + 1)]
     return nice_lo, nice_hi, step, ticks
 
 
@@ -657,6 +738,39 @@ def _format_value(
         sym = _currency_symbol(str(fmt.get("isoCode", "")))  # type: ignore[union-attr]
         return "-" + sym + body[1:] if body.startswith("-") else sym + body
     return body
+
+
+def _exact_value_text(fmt: Mapping[str, object] | None, v: float) -> str:
+    """A value's exact readout: unscaled, at its own precision, as a tip and a table give it."""
+    return _format_value(fmt, 1.0, False, v, v)
+
+
+def _decade_tick_text(fmt: Mapping[str, object] | None, lettered: bool, v: float) -> str:
+    """A number on a logarithmic axis (Phase 3127, D91), where one step's precision fits no
+    two ticks: three significant figures and no trailing zeros, with the decimals the
+    chart's format declares as the fewest. ``lettered`` gives each value of a thousand or
+    more its own letter, for an axis tall enough to need them. A value under a millionth
+    is written with its exponent."""
+    pct = _format_value_scale(fmt)
+    scaled = abs(v * pct)
+    if scaled == 0.0:
+        return _format_value(fmt, 1.0, False, 1.0, v)
+    decade = _decade_of(scaled)
+    kind = None if fmt is None else fmt.get("$type")
+    percent = kind == "Percent"
+    if decade < -6:
+        sign = "-" if v < 0.0 else ""
+        mantissa = _format_num(_r2(scaled / _pow10(decade)))
+        return f"{sign}{_format_unit_symbol(fmt)}{mantissa}e{decade}{'%' if percent else ''}"
+    exponent = min(15, decade // 3 * 3) if not percent and lettered and decade >= 3 else 0
+    divisor = _pow10(exponent)
+    places = max(0, 2 - (decade - exponent))
+    unit = _pow10(places)
+    rounded = math.floor(scaled / divisor * unit + 0.5) / unit
+    declared = fmt.get("decimals") if fmt is not None and kind in ("Number", "Percent") else None
+    if fmt is not None and isinstance(declared, (int, float)):
+        fmt = {**fmt, "decimals": max(int(declared), min(places, _dps_of_step(rounded)))}
+    return _format_value(fmt, divisor, False, rounded * divisor / pct, v) + _UNIT_COMPACT.get(exponent, "")
 
 
 # ── Display units (Phase 876) ────────────────────────────────────────────────
@@ -906,13 +1020,38 @@ def _try_parse_day(text: str) -> int | None:
     return _days_from_civil(y, m, d)
 
 
-def _day_of(text: str) -> int:
-    """The day number a row's x cell carries, with an UNPARSEABLE cell reading as
-    the epoch. The lowering stays total here, and the grounding rule (FUARAN097) is what
-    makes a non-date column loud, upstream, before any picture is drawn. Silence
-    here is not the design; refusing here would be."""
-    d = _try_parse_day(text)
-    return 0 if d is None else d
+_DAY_MS = 86400000
+
+_TIME_OF_DAY = re.compile(
+    r"([01][0-9]|2[0-3]):([0-5][0-9])(?::([0-5][0-9])(?:\.([0-9]+))?)?"
+    r"(?:Z|([+-])([01][0-9]|2[0-3]):([0-5][0-9]))?"
+)
+
+
+def _try_parse_instant(text: str) -> int | None:
+    """The instant a timestamp names, as whole milliseconds since 1970-01-01 UTC (Phase
+    3127, D91). ``YYYY-MM-DD``, or that and ``THH:MM``, with seconds, a fraction of a
+    second (cut to the millisecond) and an offset (``Z``, ``±HH:MM``) each optional. An
+    offset is converted; without one the time is read as UTC, and a bare date is that
+    day's midnight. ``None`` for everything else: no locale spelling, no ``24:00``, no
+    sixty-first second."""
+    day = _try_parse_day(text)
+    if day is None:
+        return None
+    if len(text) == 10:
+        return day * _DAY_MS
+    time = _TIME_OF_DAY.fullmatch(text, 11)
+    if time is None:
+        return None
+    hour, minute, second, fraction, sign, offset_hours, offset_minutes = time.groups()
+    # Minutes east of UTC.
+    offset = 0 if sign is None else (-1 if sign == "-" else 1) * (int(offset_hours) * 60 + int(offset_minutes))
+    return (
+        day * _DAY_MS
+        + (int(hour) * 60 + int(minute) - offset) * 60000
+        + int(second or 0) * 1000
+        + int((fraction or "")[:3].ljust(3, "0"))
+    )
 
 
 def _nominal_days(step: _TemporalStep) -> float:
@@ -1062,6 +1201,81 @@ def _temporal_label(step: _TemporalStep, day: int) -> str:
     if nominal > 27.0:
         return mmm + " " + yy
     return _pad(2, d) + " " + mmm + " " + yy
+
+
+# ── The ``Instant`` x axis (Phase 3127, D91, WIRE_FORMAT §3.6.48) ─────────────
+#
+# The same calendar as ``Temporal``, to the millisecond and in UTC. Below a day the ticks
+# stand on whole multiples of a clock step; from a day up they are ``Temporal``'s own, over
+# whole UTC days. No clock, no locale, no reader's time zone.
+
+_HOUR_MS = 3600000
+
+_InstantStep = int | _TemporalStep
+"""How far apart the ticks stand: a clock step in milliseconds, or one of the calendar's."""
+
+_INSTANT_LADDER: tuple[_InstantStep, ...] = (
+    *(1, 2, 5, 10, 20, 50, 100, 200, 500),
+    *(seconds * 1000 for seconds in (1, 2, 5, 10, 15, 30)),
+    *(minutes * 60000 for minutes in (1, 2, 5, 10, 15, 30)),
+    *(hours * _HOUR_MS for hours in (1, 2, 3, 6, 12)),
+    *_TEMPORAL_LADDER,
+)
+
+
+def _midnights(lo: int, hi: int) -> tuple[int, int]:
+    """The whole UTC days whose midnights lie inside ``[lo, hi]``."""
+    return -(-lo // _DAY_MS), hi // _DAY_MS
+
+
+def _instant_tick_count(step: _InstantStep, lo: int, hi: int) -> int:
+    if isinstance(step, _TemporalStep):
+        return _tick_count(step, *_midnights(lo, hi))
+    return hi // step + (-lo // step) + 1
+
+
+def _instant_ticks(step: _InstantStep, lo: int, hi: int) -> list[int]:
+    """The instants the axis is ticked at under ``step``, all inside ``[lo, hi]``."""
+    if isinstance(step, _TemporalStep):
+        return [day * _DAY_MS for day in _temporal_ticks(step, *_midnights(lo, hi))]
+    first = -(-lo // step)
+    return [(first + i) * step for i in range(_instant_tick_count(step, lo, hi))]
+
+
+def _choose_instant_step(max_ticks: int, lo: int, hi: int) -> _InstantStep:
+    """The finest step that ticks the domain at most ``max_ticks`` times."""
+    return next((s for s in _INSTANT_LADDER if _instant_tick_count(s, lo, hi) <= max_ticks), _INSTANT_LADDER[-1])
+
+
+def _instant_domain(instants: Sequence[int]) -> tuple[int, int]:
+    """The axis's domain: exactly the instants it holds. One instant is given the hour
+    after it, so that it has a scale to stand on."""
+    if not instants:
+        return 0, _HOUR_MS
+    lo, hi = min(instants), max(instants)
+    return (lo, lo + _HOUR_MS) if hi == lo else (lo, hi)
+
+
+def _instant_time_text(step_ms: int, ms: int) -> str:
+    """The time of day under ``step_ms``: hours and minutes, and seconds and milliseconds
+    only where the ticks stand that close."""
+    in_day = ms % _DAY_MS
+    text = f"{in_day // _HOUR_MS:02d}:{in_day // 60000 % 60:02d}"
+    if step_ms < 60000:
+        text += f":{in_day // 1000 % 60:02d}"
+    return text + f".{in_day % 1000:03d}" if step_ms < 1000 else text
+
+
+def _instant_day_text(ms: int) -> str:
+    """The day an instant falls on, as a daily tick writes it."""
+    return _temporal_label(_TemporalStep("Days", 1), ms // _DAY_MS)
+
+
+def _instant_label(step: _InstantStep, ms: int) -> str:
+    """An instant written alone, to the precision the axis is ticked at."""
+    if isinstance(step, _TemporalStep):
+        return _temporal_label(step, ms // _DAY_MS)
+    return f"{_instant_day_text(ms)} {_instant_time_text(step, ms)}"
 
 
 # ── DrawStyle builders (untagged style objects; only Some fields emitted) ─────
@@ -1346,6 +1560,20 @@ class ChartSpec:
     y2_title: Value | None = None
     y2_format: Mapping[str, object] | None = None
     fact_field: str | None = None
+    #: Phase 3127 (D91, WIRE_FORMAT §3.6.48) — the analytical forms. ``y_scale`` and
+    #: ``y2_scale`` (``{"$type": "IncludeZero" | "FitData" | "Log10" | "SymLog",
+    #: "linearThreshold": …}``) scale the value axes, where every mark on the axis is a
+    #: line or a point; ``curve`` and ``markers`` say how a line or an area is drawn;
+    #: ``inner_radius`` is a ``Donut``'s hole as a share of its radius and
+    #: ``centre_label`` names the total written in it; ``bin_end_field`` is where each of
+    #: a ``Histogram``'s bins ends. What a chart cannot draw is NEUTRALISED.
+    y_scale: Mapping[str, object] | None = None
+    y2_scale: Mapping[str, object] | None = None
+    curve: str | None = None
+    markers: bool = False
+    inner_radius: float | None = None
+    centre_label: Value | None = None
+    bin_end_field: str | None = None
     # Phase 876 — the VALUE axis's number format, reusing the existing
     # ``Format`` vocabulary, carried as its canonical wire mapping
     # (``{"$type": "Currency", "isoCode": "GBP"}``). A WIRE field: a semantic
@@ -1357,7 +1585,7 @@ class ChartSpec:
     display_unit_min_exponent: int = DISPLAY_UNIT_MIN_EXPONENT
 
 
-LOWERED_KINDS = frozenset({"Bar", "Line", "Area", "Scatter", "Pie", "Heatmap"})
+LOWERED_KINDS = frozenset({"Bar", "Line", "Area", "Scatter", "Pie", "Heatmap", "Donut", "Histogram"})
 """The ``ChartKind``s this module lowers to a real ``Drawing`` (the render
 dispatch consults THIS, so the first-party render branch and the lowering's
 arm set can never drift apart). Every kind, since ``Heatmap`` gained its arm
@@ -1491,10 +1719,29 @@ def _scatter_channel(spec: ChartSpec, field_name: str | None) -> str | None:
     return field_name if spec.kind == "Scatter" else None
 
 
+def _is_time_scale(spec: ChartSpec) -> bool:
+    """Phase 3127 — whether a chart's x axis is a continuous run of dates or of instants."""
+    return spec.x_scale in ("Temporal", "Instant")
+
+
+def _draws_time_axis(spec: ChartSpec) -> bool:
+    """Whether the chart draws its x column on such an axis: a slice has none, and a bin has
+    its own."""
+    return spec.kind not in ("Pie", "Donut", "Histogram") and _is_time_scale(spec)
+
+
+def _time_place(spec: ChartSpec, iso: str) -> int | None:
+    """Where such an axis puts a date: a day on a ``Temporal`` axis, which discards the time
+    of day, and a millisecond on an ``Instant`` one, which keeps it. An unparseable cell
+    reads as the epoch on the first, whose grounding rule (FUARAN097) is loud upstream, and
+    refuses the chart on the second."""
+    return _try_parse_instant(iso) if spec.x_scale == "Instant" else _try_parse_day(iso)
+
+
 def _sort_applies(spec: ChartSpec) -> tuple[str, str] | None:
     """The chart's ``sort_by`` when it is read: a Bar, Line, Area or Pie whose x is
     not temporal (a temporal axis places each row at its date)."""
-    if spec.x_scale == "Temporal" or spec.kind not in ("Bar", "Line", "Area", "Pie"):
+    if _is_time_scale(spec) or spec.kind not in ("Bar", "Line", "Area", "Pie", "Donut"):
         return None
     return spec.sort_by
 
@@ -1506,7 +1753,7 @@ def _horizontal_applies(spec: ChartSpec) -> bool:
     return (
         spec.kind == "Bar"
         and spec.orientation == "Horizontal"
-        and spec.x_scale != "Temporal"
+        and not _is_time_scale(spec)
         and all(s.kind in (None, "Bar") and s.axis != "Secondary" for s in spec.series or ())
     )
 
@@ -1694,7 +1941,76 @@ def _draws_series(spec: ChartSpec) -> bool:
     return spec.kind in ("Bar", "Line", "Area")
 
 
+def _stated_marks(spec: ChartSpec) -> list[tuple[str, str, bool]]:
+    """A Bar's, a Line's or an Area's series as ``(column, mark, on the right axis)``."""
+    if not _draws_series(spec):
+        return []
+    stated = spec.series if spec.series is not None else [ChartSeries(f) for f in spec.y_fields or ("",)]
+    return [(s.field, s.kind or spec.kind, s.axis == "Secondary") for s in stated]
+
+
+def zero_based(spec: ChartSpec, secondary: bool) -> tuple[str, str] | None:
+    """What a value axis must start at zero for (Phase 3127, D91): the first series read
+    against it that is a bar or an area, whose length or height IS its value, or the shares
+    of a normalized chart. ``None`` where every mark on the axis is a line or a scatter
+    point, so the axis may take any scale. The pair is the series' column, empty for one the
+    chart does not name, and what it is."""
+    if not _draws_series(spec):
+        what = {"Scatter": None, "Pie": "a slice", "Donut": "a slice", "Heatmap": "a cell"}.get(spec.kind, "a bar")
+        return None if what is None else ("", what)
+    if spec.normalized and not secondary:
+        return "", "a share of a total"
+    found = next(((f, mark) for f, mark, right in _stated_marks(spec) if right == secondary and mark != "Line"), None)
+    return None if found is None else (found[0], "a bar" if found[1] == "Bar" else "an area")
+
+
+def draws_lines(spec: ChartSpec) -> bool:
+    """Whether a mark of the chart is a line or an area, which is what a curve, a marker and
+    a name beside a line's end are drawn on."""
+    return any(mark != "Bar" for _, mark, _ in _stated_marks(spec))
+
+
+def only_lines(spec: ChartSpec) -> bool:
+    """Whether EVERY mark of the chart is one, so that each series has a last point for its
+    name to stand beside."""
+    return draws_lines(spec) and all(mark != "Bar" for _, mark, _ in _stated_marks(spec))
+
+
+def _applied_scale(spec: ChartSpec, scale: Mapping[str, object] | None, secondary: bool) -> Mapping[str, object] | None:
+    if scale is None or scale.get("$type") == "IncludeZero" or zero_based(spec, secondary) is not None:
+        return None
+    if scale.get("$type") == "SymLog":
+        threshold = scale.get("linearThreshold")
+        if not isinstance(threshold, (int, float)) or not 0.0 < threshold < math.inf:
+            return None
+    return scale
+
+
 def _settled_spec(spec: ChartSpec) -> ChartSpec:
+    """:func:`_stated_series`, with Phase 3127's members (D91) kept only where they are
+    drawn, and otherwise as if they had not been stated: a scale nothing on the axis can be
+    read on (FUARAN212), a curve, markers or names at the ends where no mark is a line
+    (FUARAN172), and a hole or a centre that is not one (FUARAN214)."""
+    spec = _stated_series(spec)
+    lines = draws_lines(spec)
+    donut, histogram = spec.kind == "Donut", spec.kind == "Histogram"
+    ends = only_lines(spec) and spec.facet_field is None
+    hole = spec.inner_radius
+    return dataclasses.replace(
+        spec,
+        y_scale=_applied_scale(spec, spec.y_scale, False),
+        y2_scale=_applied_scale(spec, spec.y2_scale, True),
+        curve=spec.curve if lines else None,
+        markers=spec.markers and lines,
+        legend_position=spec.legend_position if ends or spec.legend_position != "EndsWithSeries" else None,
+        x_scale=None if histogram else spec.x_scale,
+        inner_radius=hole if donut and hole is not None and 0.0 < hole < 1.0 else None,
+        centre_label=spec.centre_label if donut else None,
+        bin_end_field=spec.bin_end_field if histogram else None,
+    )
+
+
+def _stated_series(spec: ChartSpec) -> ChartSpec:
     """The chart with its stated series settled, and ``y_fields`` their columns: one
     series a column, and what the reference validator refuses by name neutralised
     rather than drawn in part. ``series`` is read on a Bar, Line or Area alone; the
@@ -1722,7 +2038,7 @@ def _plotted_series(spec: ChartSpec) -> list[_PlottedSeries]:
     stated = spec.series if spec.series is not None else [ChartSeries(f, interval=own_interval) for f in spec.y_fields]
     out: list[_PlottedSeries] = []
     for s in stated:
-        kind = s.kind or (spec.kind if spec.kind in ("Bar", "Area") else "Line")
+        kind = s.kind or {"Bar": "Bar", "Histogram": "Bar", "Area": "Area"}.get(spec.kind, "Line")
         role = s.role or "Actual"
         secondary = s.axis == "Secondary"
         stacked = kind != "Line" and _draws_series(spec) and (spec.stacked or s.stack_group is not None)
@@ -1830,6 +2146,8 @@ def _summary_kind_words(kind: str, normalized: bool, plotted: Sequence[_PlottedS
 
     Phase 3126 — a chart whose series are of more than one kind names each, in the order
     they are painted, and a stack of shares says so."""
+    if kind == "Histogram":
+        return kind
     marks: list[str] = []
     if kind in ("Bar", "Line", "Area"):
         for mark in ("Area", "Bar", "Line"):
@@ -1873,8 +2191,6 @@ _SEQUENTIAL_RAMP: tuple[str, ...] = ("#e8f2f7", "#bcdae8", "#8ec2da", "#5caacb",
 _DIVERGING_RAMP: tuple[str, ...] = ("#2c92b9", "#7ab2cc", "#b9d2df", "#f2f2f0", "#ddcbb2", "#c9a26c", "#b47803")
 _RAMP_LABEL_INK = "#1a1a19"
 _HEATMAP_CELL_GAP = 2.0
-_HEATMAP_TITLE_FONT_SIZE = 18.0
-_HEATMAP_TITLE_BASELINE_Y = 22.0
 _HEATMAP_TICK_LABEL_BASELINE_DY = 4.0
 _GRID_STROKE_WIDTH = 1.0
 # The reference host's Phase-790 point budget, applied to the cell grid.
@@ -2052,6 +2368,9 @@ class _LayoutMeasures:
     plot_units: float
     scatter_marks: int = 0
     scatter_cells: int = 0
+    #: Phase 3127 — the names a chart asked for at its lines' ends and has in the legend
+    #: instead, because they did not all fit there.
+    unplaced_series_labels: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -2163,7 +2482,7 @@ def _vertical_measures(
     """What a chart in the vertical frame measured."""
     shared = _shared_measures(spec, data, x_axis, frm, legend_box, plot, data_label_shapes, annotation_label_shapes)
     # Polar: no axis is drawn, and its categories are its legend's entries.
-    if spec.kind == "Pie":
+    if data.is_pie:
         return shared
     value_ticks = _truncated_count(
         [v_axis.y_tick_text(t) for t in v_axis.ticks], [frm.y_tick_label_text(t) for t in v_axis.ticks]
@@ -2181,7 +2500,8 @@ def _vertical_measures(
             truncated_category_labels=_truncated_count(data.categories, plot.x_label_texts),
             truncated_tick_labels=value_ticks,
         )
-    ticks = len(x_axis.x_ticks)
+    # The ticks that carry a label: all of them, but where times are thinned.
+    ticks = len(x_axis.x_ticks) if x_axis.x_clock is None else sum(t != "" for t in plot.x_label_texts)
     positions = len({x for x in x_axis.x_values if not math.isnan(x)})
     if ticks == 0:
         stride = 0
@@ -2192,8 +2512,7 @@ def _vertical_measures(
         shared,
         x_label_degrees=None if ticks == 0 else plot.tilt_degrees,
         x_label_stride=stride,
-        truncated_tick_labels=value_ticks
-        + _truncated_count([x_axis.x_tick_text(t) for t in x_axis.x_ticks], plot.x_label_texts),
+        truncated_tick_labels=value_ticks + _truncated_count(plot.x_labels_authored, plot.x_label_texts),
         scatter_marks=marks,
         scatter_cells=cells,
     )
@@ -2243,6 +2562,7 @@ def _diagnostics_of(m: _LayoutMeasures) -> ChartLayoutDiagnostics:
         packed, available = m.legend_band_overflow
         findings.append(ChartLayoutFinding("legend-band-overflowed", _r2(available), _r2(packed)))
     above("legend-entries-hidden", 0, m.hidden_legend_entries)
+    above("series-labels-unplaced", 0, m.unplaced_series_labels)
     if plot_area_fraction < _MINIMUM_PLOT_AREA_FRACTION:
         findings.append(ChartLayoutFinding("plot-area-starved", _MINIMUM_PLOT_AREA_FRACTION, plot_area_fraction))
     above("scatter-overplotted", _MAXIMUM_OVERPLOT_RATIO, overplot_ratio)
@@ -2271,41 +2591,209 @@ def _diagnostics_of(m: _LayoutMeasures) -> ChartLayoutDiagnostics:
     )
 
 
-def _refused(spec: ChartSpec, refusal: ChartRefusal) -> RefusedChart:
-    """The drawing a refused lowering produces: the canvas, no shapes, and the
-    refusal as the accessible description — the reference host's refusal drawing."""
-    match refusal.code:
-        case "too-many-series":
-            reason = f"{refusal.observed} series exceeds the limit of {refusal.limit}"
-        case "too-many-facets":
-            reason = f"{refusal.observed} facets exceeds the limit of {refusal.limit}"
-        case "negative-shares":
-            values = "1 negative value" if refusal.observed == 1 else f"{refusal.observed} negative values"
-            reason = f"{values}; a share of a total has no meaning below zero"
-        case _:
-            reason = f"at least {refusal.observed} data points exceeds the limit of {refusal.limit} per series"
+_Refusal = tuple[ChartRefusal, str]
+"""Why a chart is not drawn: the finding as data, and its words to follow "Chart not
+rendered: "."""
+
+
+def _refusal_shapes(title: Value | None, words: str) -> list[Value]:
+    """A refused chart's marks (Phase 3127, D91): its title, and under it the words of the
+    refusal in the text ink, wrapped to the canvas. A refusal drawn as an empty box says
+    nothing to a reader who can see it."""
+    x = _r2(_MARGIN_RIGHT)
+    line_height = _text_line_height(_TICK_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR)
+    below = 0.0 if title is None else _TITLE_BASELINE_Y
+    lines = _wrap_to_width(_TICK_FONT_SIZE, _W - 2.0 * _MARGIN_RIGHT, words)
+    return [
+        *([] if title is None else [_label(x, below, title, _text_style(None, "Start", _TITLE_FONT_SIZE, "Loud"))]),
+        *(
+            _label(
+                x,
+                _r2(below + line_height * float(i + 2)),
+                _literal(text),
+                _text_style(None, "Start", _TICK_FONT_SIZE, "Normal"),
+            )
+            for i, text in enumerate(lines)
+        ),
+    ]
+
+
+def _refused(spec: ChartSpec, refused: _Refusal) -> RefusedChart:
+    """The drawing a refused lowering produces: the canvas, the refusal in words, and the
+    same words as the accessible description. Every host pins them, and ``refusal`` states
+    the same numbers as data (Phase 3124)."""
+    refusal, why = refused
+    words = f"Chart not rendered: {why}"
     kind_fields: dict[str, Value] = {
         "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": _W, "height": _H}),
-        "shapes": Arr([]),
+        "shapes": Arr(_refusal_shapes(spec.title, words)),
         "style": Obj(None, {}),
     }
     if spec.title is not None:
         kind_fields["title"] = spec.title
-    kind_fields["description"] = _literal(f"Chart not rendered: {reason}.")
+    kind_fields["description"] = _literal(words)
     return RefusedChart(Obj("Drawing", kind_fields), refusal)
+
+
+# ── What a series chart is refused for (Phase 3127, D91, WIRE_FORMAT §3.6.48) ─
+#
+# The reference host's admission, in its order. One reading, which the lowering draws in
+# place of the chart and the data table is withheld by. A value left out without a word
+# would be a gap that says nothing. A withheld value is neither read nor counted.
+
+
+def _too_many_series(observed: int, limit: int) -> _Refusal:
+    return ChartRefusal("too-many-series", limit, observed), f"{observed} series exceeds the limit of {limit}."
+
+
+def _too_many_points(observed: int, limit: int) -> _Refusal:
+    why = f"at least {observed} data points exceeds the limit of {limit} per series."
+    return ChartRefusal("too-many-points", limit, observed), why
+
+
+def _and_others(count: int) -> str:
+    """`` (n such values)``, where there is more than the one named."""
+    return "" if count == 1 else f" ({count} such values)"
+
+
+BIN_PROBLEMS: Mapping[str, str] = {
+    "unbounded": "has a bound that is not a number",
+    "empty": "ends at or before its start",
+    "out-of-order": "starts before the bin ahead of it",
+    "overlapping": "overlaps the bin ahead of it",
+    "unequal": "is not as wide as the first bin",
+}
+"""What can be wrong with a histogram's bin, and the words for it, to follow "bin 3". A bin
+holds its start and not its end; the bins come in ascending order, do not overlap, and are
+all one width, so a bar's height alone says how many a bin holds."""
+
+
+def first_bin_problem(bins: Sequence[tuple[float | None, float | None]]) -> tuple[int, str] | None:
+    """The first bin that is wrong, by its place in the rows, and the key of what is wrong
+    with it in :data:`BIN_PROBLEMS`. Two bounds that differ by a millionth of a bin are the
+    same bound: adding a width up leaves ``0.30000000000000004`` beside ``0.3``."""
+    width = next((b - a for a, b in bins if a is not None and b is not None and b > a), None)
+    slack = 0.000001 * (width or 0.0)
+
+    def problem(at: int, a: float | None, b: float | None) -> str | None:
+        if a is None or b is None:
+            return "unbounded"
+        if b <= a:
+            return "empty"
+        before = bins[at - 1] if at > 0 else (None, None)
+        if before[0] is not None and a < before[0]:
+            return "out-of-order"
+        if before[1] is not None and a < before[1] - slack:
+            return "overlapping"
+        return None if width is None or abs(b - a - width) <= slack else "unequal"
+
+    found = ((at, problem(at, a, b)) for at, (a, b) in enumerate(bins))
+    return next(((at, key) for at, key in found if key is not None), None)
+
+
+def _unordered_bins(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> _Refusal | None:
+    if spec.kind != "Histogram":
+        return None
+    if len(spec.y_fields) != 1:
+        return _too_many_series(len(spec.y_fields), 1)
+    end = spec.bin_end_field
+    found = first_bin_problem(
+        [(_present_value_of(r, spec.x_field), None if end is None else _present_value_of(r, end)) for r in rows]
+    )
+    if found is None:
+        return None
+    at, key = found
+    why = (
+        f"bin {at + 1} of {len(rows)} {BIN_PROBLEMS[key]}; "
+        "a histogram's bins are in order, do not overlap and are all one width."
+    )
+    return ChartRefusal(f"bin-{key}", len(rows), at + 1), why
+
+
+def _unplaced_instants(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> _Refusal | None:
+    if spec.x_scale != "Instant" or not _draws_time_axis(spec):
+        return None
+    unplaced = [text for r in rows if _time_place(spec, text := _string_of(r, spec.x_field)) is None]
+    if not unplaced:
+        return None
+    first = f"'{_clamp_text(_SUMMARY_MAX_NAME_CHARS, unplaced[0])}'" if unplaced[0] else "an empty cell"
+    why = (
+        f"{first} is not a timestamp the time axis can place{_and_others(len(unplaced))}; "
+        "write one as 2026-03-01T09:30Z."
+    )
+    return ChartRefusal("not-an-instant", 0, len(unplaced)), why
+
+
+def _shares_below_zero(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> _Refusal | None:
+    count = _negative_shares(spec, rows)
+    if count == 0:
+        return None
+    values = "1 negative value" if count == 1 else f"{count} negative values"
+    return ChartRefusal("negative-shares", 0, count), f"{values}; a share of a total has no meaning below zero."
+
+
+def _non_positive_logarithms(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> _Refusal | None:
+    released = [r for r in rows if not _is_withheld_row(spec.withheld_field, r)]
+    unplaced: list[str] = []
+    for s in _plotted_series(spec):
+        scale, fmt = (spec.y2_scale, spec.y2_format) if s.secondary else (spec.y_scale, spec.value_format)
+        if scale is None or scale.get("$type") != "Log10":
+            continue
+        for r in released:
+            for column in (s.field, *(s.interval or ())):
+                v = _present_value_of(r, column)
+                if v is not None and v <= 0.0:
+                    series = _clamp_text(_SUMMARY_MAX_NAME_CHARS, s.words)
+                    category = _clamp_text(_SUMMARY_MAX_NAME_CHARS, _string_of(r, spec.x_field))
+                    unplaced.append(f"'{series}' holds {_exact_value_text(fmt, v)} at '{category}'")
+    if not unplaced:
+        return None
+    why = (
+        f"{unplaced[0]}, and a logarithmic axis has no place for a value at or below zero{_and_others(len(unplaced))}."
+    )
+    return ChartRefusal("non-positive-on-log", 0, len(unplaced)), why
+
+
+def _too_many_facets(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> _Refusal | None:
+    facet_field = _facet_applies(spec)
+    count = 0 if facet_field is None else len(_facet_keys_of(facet_field, rows))
+    if count <= MAX_FACETS:
+        return None
+    return ChartRefusal("too-many-facets", MAX_FACETS, count), f"{count} facets exceeds the limit of {MAX_FACETS}."
+
+
+def _refusal_of(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> _Refusal | None:
+    """Why a settled series chart whose series are named is not drawn over ``rows``, or
+    ``None`` where it is."""
+    return (
+        _too_many_facets(spec, rows)
+        or _unordered_bins(spec, rows)
+        or _unplaced_instants(spec, rows)
+        or _shares_below_zero(spec, rows)
+        or _non_positive_logarithms(spec, rows)
+    )
+
+
+def _named_spec(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> ChartSpec:
+    """A settled chart with the series read from its rows (Phase 2568) where it names none.
+    A bin's end says where a value stands, as ``x_field`` does; it is not a series."""
+    if spec.series is not None or spec.y_fields:
+        return spec
+    derived = derived_series_fields(spec.x_field, rows)
+    return dataclasses.replace(spec, y_fields=tuple(f for f in derived if f != spec.bin_end_field))
 
 
 def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowered | RefusedChart:  # noqa: C901, PLR0912, PLR0914, PLR0915
     """Lower a ``Heatmap`` chart: the reference host's cost caps, then the cell grid."""
     if len(rows) > MAX_HEATMAP_CELLS:
-        return _refused(spec, ChartRefusal("too-many-points", MAX_HEATMAP_CELLS, MAX_HEATMAP_CELLS + 1))
+        return _refused(spec, _too_many_points(MAX_HEATMAP_CELLS + 1, MAX_HEATMAP_CELLS))
     row_field = spec.y_fields[0] if spec.y_fields else ""
     value_field = spec.y_fields[1] if len(spec.y_fields) >= 2 else ""
     keyed = [(_string_of(r, spec.x_field), _string_of(r, row_field), r) for r in rows]
     x_keys = list(dict.fromkeys(k[0] for k in keyed))
     row_keys = list(dict.fromkeys(k[1] for k in keyed))
     if len(x_keys) * len(row_keys) > MAX_HEATMAP_CELLS:
-        return _refused(spec, ChartRefusal("too-many-points", MAX_HEATMAP_CELLS, len(x_keys) * len(row_keys)))
+        return _refused(spec, _too_many_points(len(x_keys) * len(row_keys), MAX_HEATMAP_CELLS))
     x_index = {k: i for i, k in enumerate(x_keys)}
     row_index = {k: j for j, k in enumerate(row_keys)}
     cells: dict[tuple[int, int], float] = {}
@@ -2549,9 +3037,9 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
         shapes.append(
             _label(
                 _r2(plot_x0),
-                _HEATMAP_TITLE_BASELINE_Y,
+                _TITLE_BASELINE_Y,
                 spec.title,
-                _text_style(None, "Start", _HEATMAP_TITLE_FONT_SIZE, "Loud"),
+                _text_style(None, "Start", _TITLE_FONT_SIZE, "Loud"),
             )
         )
     if spec.subtitle is not None:
@@ -2641,24 +3129,150 @@ def _lowering(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> _Lowered
     # Phase 2568 — an empty ``y_fields`` reads the series off the rows, and then
     # lowers exactly as the chart naming those columns would; more derived series
     # than ``MAX_SERIES`` is the refusal drawing, never a truncation.
-    if spec.series is None and not spec.y_fields:
-        derived = derived_series_fields(spec.x_field, rows)
-        if len(derived) > MAX_SERIES:
-            return _refused(spec, ChartRefusal("too-many-series", MAX_SERIES, len(derived)))
-        spec = dataclasses.replace(spec, y_fields=tuple(derived))
-    # Phase 2843 (D86) — past the facet cap a chart is the refusal drawing, never
-    # truncated, as is a chart of shares holding a negative value (Phase 3126);
-    # faceted it is the grid; else one chart.
+    derives = spec.series is None and not spec.y_fields
+    spec = _named_spec(spec, rows)
+    if derives and len(spec.y_fields) > MAX_SERIES:
+        return _refused(spec, _too_many_series(len(spec.y_fields), MAX_SERIES))
+    refusal = _refusal_of(spec, rows)
+    if refusal is not None:
+        return _refused(spec, refusal)
     facet_field = _facet_applies(spec)
-    count = 0 if facet_field is None else len(_facet_keys_of(facet_field, rows))
-    if count > MAX_FACETS:
-        return _refused(spec, ChartRefusal("too-many-facets", MAX_FACETS, count))
-    negatives = _negative_shares(spec, rows)
-    if negatives > 0:
-        return _refused(spec, ChartRefusal("negative-shares", 0, negatives))
     if facet_field is None:
         return _lower_series(spec, rows, None, _layout_clauses_of(spec))
     return _lower_faceted(spec, facet_field, rows)
+
+
+# ── A line's way through its points (Phase 3127, D91, WIRE_FORMAT §3.6.48) ────
+
+_Point = tuple[float, float]
+
+
+@dataclass(frozen=True, slots=True)
+class _Trace:
+    """What a run of points is joined by: straight pieces, or one cubic to each point after
+    the first, ``(control1, control2, to)``."""
+
+    points: list[_Point]
+    cubics: list[tuple[_Point, _Point, _Point]] | None = None
+
+
+def _curve_slopes(knots: Sequence[_Point]) -> list[float]:
+    """The slope at each knot of the monotone cubic through them (WIRE_FORMAT §3.6.47): the
+    mean of the chords either side where they agree in sign and zero where they do not, cut
+    to three times either chord. The curve stays inside the knots it joins."""
+    chords = [(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(knots, knots[1:], strict=False)]
+    inner = [
+        (a + b) / 2.0 if (a > 0.0 and b > 0.0) or (a < 0.0 and b < 0.0) else 0.0
+        for a, b in zip(chords, chords[1:], strict=False)
+    ]
+    slopes = [chords[0], *inner, chords[-1]]
+    for k, chord in enumerate(chords):
+        for end in (k, k + 1):
+            if chord == 0.0:
+                slopes[end] = 0.0
+            elif slopes[end] / chord > 3.0:
+                slopes[end] = 3.0 * chord
+    return slopes
+
+
+def _trace_through(method: str | None, points: list[_Point]) -> _Trace:
+    """How ``method`` joins ``points``. A step holds each value until the next point; a
+    monotone cubic passes none of them. Two points, or two on one x, are joined straight."""
+    steps = list(zip(points, points[1:], strict=False))
+    if method == "step":
+        return _Trace([*points[:1], *(p for a, b in steps for p in ((b[0], a[1]), b))])
+    if method != "monotoneCubic" or len(points) < 3 or any(b[0] <= a[0] for a, b in steps):
+        return _Trace(points)
+    slopes = _curve_slopes(points)
+    cubics = []
+    for k, (a, b) in enumerate(steps):
+        third = (b[0] - a[0]) / 3.0
+        cubics.append(
+            (
+                (_r2(a[0] + third), _r2(a[1] + slopes[k] * third)),
+                (_r2(b[0] - third), _r2(b[1] - slopes[k + 1] * third)),
+                b,
+            )
+        )
+    return _Trace(points, cubics)
+
+
+def _move_to(p: _Point) -> Obj:
+    return Obj("MoveTo", {"to": _pt(*p)})
+
+
+def _line_to(p: _Point) -> Obj:
+    return Obj("LineTo", {"to": _pt(*p)})
+
+
+def _cubic_to(c: tuple[_Point, _Point, _Point]) -> Obj:
+    return Obj("CubicTo", {"control1": _pt(*c[0]), "control2": _pt(*c[1]), "to": _pt(*c[2])})
+
+
+def _trace_line(trace: _Trace, style: Obj) -> Obj:
+    if trace.cubics is None:
+        return _polyline(trace.points, style)
+    return _curve([_move_to(trace.points[0]), *map(_cubic_to, trace.cubics)], style)
+
+
+def _trace_band(upper: _Trace, lower: _Trace, style: Obj) -> Obj:
+    """The region between two edges, out along ``upper`` and back along ``lower``."""
+    if upper.cubics is None or lower.cubics is None:
+        return _polygon(upper.points + lower.points[::-1], style)
+    back = [(c2, c1, start) for (c1, c2, _), start in zip(lower.cubics, lower.points, strict=False)][::-1]
+    return _curve(
+        [
+            _move_to(upper.points[0]),
+            *map(_cubic_to, upper.cubics),
+            _line_to(lower.points[-1]),
+            *map(_cubic_to, back),
+            Obj("Close", {}),
+        ],
+        style,
+    )
+
+
+def _trace_band_on(baseline: float, edge: _Trace, style: Obj) -> Obj:
+    """The region between an edge and a level baseline."""
+    start, end = (edge.points[0][0], baseline), (edge.points[-1][0], baseline)
+    if edge.cubics is None:
+        return _polygon([start, *edge.points, end], style)
+    return _curve(
+        [_move_to(start), _line_to(edge.points[0]), *map(_cubic_to, edge.cubics), _line_to(end), Obj("Close", {})],
+        style,
+    )
+
+
+def _trace_pieces(shape: Obj) -> list[tuple[_Point, _Point]]:
+    """The straight pieces a drawn line is read as when a label looks for clear ground: a
+    curve's own, four to each cubic. A closed region is not a line and has none."""
+    if shape.tag == "Polyline":
+        points = _points_of(shape)
+        return list(zip(points, points[1:], strict=False))
+    commands = shape.fields.get("commands")
+    if shape.tag != "Curve" or not isinstance(commands, Arr):
+        return []
+    first, *rest = [c for c in commands.items if isinstance(c, Obj)]
+    if any(c.tag != "CubicTo" for c in rest):
+        return []
+
+    def end_of(c: Obj, name: str) -> _Point:
+        p = c.fields[name]
+        assert isinstance(p, Obj)
+        return _num(p.fields["x"]), _num(p.fields["y"])
+
+    points = [end_of(first, "to")]
+    for c in rest:
+        ends = (points[-1], end_of(c, "control1"), end_of(c, "control2"), end_of(c, "to"))
+        for t in (0.25, 0.5, 0.75):
+            u = 1.0 - t
+            x, y = (
+                u * u * u * a + 3.0 * u * u * t * b + 3.0 * u * t * t * d + t * t * t * e
+                for a, b, d, e in zip(*ends, strict=True)
+            )
+            points.append((x, y))
+        points.append(ends[3])
+    return list(zip(points, points[1:], strict=False))
 
 
 @dataclass(frozen=True, slots=True)
@@ -2676,6 +3290,10 @@ class _SeriesData:
     #: The bar slots of a category, in first-appearance order: the series of one stack
     #: share one, and any other bar series has its own.
     slots: list[list[int]]
+    #: Phase 3127 — a histogram's bins, in row order, empty for every other kind; and what
+    #: each row is called, a bin by both its bounds.
+    bins: list[tuple[float, float]]
+    names: list[str]
     #: Per series and row, where the value is drawn from and to: zero to the value, or its
     #: stack's running sums either side of it, a share of the stack's total under
     #: ``normalized``. ``None`` draws nothing.
@@ -2764,7 +3382,16 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
     # Hoisted here (Phase 1490): the annotation slots below are neutralised on
     # the polar arm, so the answer is needed before the value domain rather than
     # after it.
-    is_pie = spec.kind == "Pie"
+    is_pie = spec.kind in ("Pie", "Donut")
+    bins: list[tuple[float, float]] = []
+    names = categories
+    bin_end = spec.bin_end_field
+    if bin_end is not None:
+        bins = [
+            (_nan_if_none(_present_value_of(r, spec.x_field)), _nan_if_none(_present_value_of(r, bin_end)))
+            for r in rows
+        ]
+        names = [f"{c}{_INTERVAL_DASH}{_string_of(r, bin_end)}" for c, r in zip(categories, rows, strict=True)]
 
     # ── Data-addressed annotations (Phase 1490 — §4l) ────────────────────────
     #
@@ -2785,7 +3412,11 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
     def address_of(raw: Value) -> float | None:
         if not isinstance(raw, (int, float)) or isinstance(raw, bool) or not math.isfinite(float(raw)):
             return None
-        return None if normalized and not 0.0 <= raw <= 1.0 else float(raw)
+        # A logarithmic axis has no place for one at or below zero (Phase 3127).
+        logarithm = spec.y_scale is not None and spec.y_scale.get("$type") == "Log10"
+        if (normalized and not 0.0 <= raw <= 1.0) or (logarithm and raw <= 0.0):
+            return None
+        return float(raw)
 
     declared = list(spec.annotations or ())
     reference_lines: list[tuple[float, Value]] = []
@@ -2862,7 +3493,7 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
     path_keys: list[float | None] = [] if path_field is None else [_present_value_of(r, path_field) for r in rows]
     # A vertical line at a NUMERIC x: read on a Scatter whose x is numeric.
     reference_lines_x: list[tuple[float, Value]] = []
-    if spec.kind == "Scatter" and spec.x_scale != "Temporal":
+    if (spec.kind == "Scatter" and not _is_time_scale(spec)) or spec.kind == "Histogram":
         for ann in declared:
             if ann.tag != "ReferenceLineX":
                 continue
@@ -2873,29 +3504,38 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
 
     def drawn_on(secondary: bool) -> list[float]:
         """What the series of one axis are drawn across: both ends of every value, and —
-        Phase 2654 — of every interval, on the rule the annotations below state."""
-        return [
-            v
-            for j, s in enumerate(plotted)
-            if s.secondary == secondary
-            for ends in (*spans[j], *intervals[j])
-            if ends is not None
-            for v in ends
-        ]
+        Phase 2654 — of every interval, on the rule the annotations below state. On an
+        axis that need not start at zero it is the values themselves (Phase 3127): the
+        zero a line is measured from is not a value it is drawn at."""
+        from_zero = (spec.y2_scale if secondary else spec.y_scale) is None
+        drawn: list[float] = []
+        for j, s in enumerate(plotted):
+            if s.secondary == secondary:
+                if not from_zero:
+                    drawn += [v for v in series[j] if v is not None]
+                drawn += [v for ends in (spans[j] if from_zero else []) if ends is not None for v in ends]
+                drawn += [v for ends in intervals[j] if ends is not None for v in ends]
+        return drawn
+
+    def extent_or_empty(scale: Mapping[str, object] | None, values: Sequence[float]) -> tuple[float, float]:
+        """The extent of what an axis holds, and one it can still scale where it holds
+        nothing."""
+        if values:
+            return min(values), max(values)
+        kind = None if scale is None else scale.get("$type")
+        return (1.0, 10.0) if kind == "Log10" else (0.0, 1.0 if kind == "FitData" else 0.0)
 
     # §4l rule 3 — AN ADDRESS PARTICIPATES IN THE DOMAIN IT ADDRESSES, on the same
     # terms the series data does, and BEFORE the axis is nice-d. A threshold above
     # every bar is still drawn, and the axis says so; clamping the line to the
     # data's own domain would draw a line at a value that is not the value
     # declared. A value band's BOTH ends join on exactly the same rule.
-    all_values = (
-        drawn_on(False) + [v for v, _ in reference_lines] + [v for _, lo, hi, _ in value_bands for v in (lo, hi)]
-    ) or [0.0]
-    data_min = min(all_values)
-    data_max = max(all_values)
+    data_min, data_max = extent_or_empty(
+        spec.y_scale,
+        drawn_on(False) + [v for v, _ in reference_lines] + [v for _, lo, hi, _ in value_bands for v in (lo, hi)],
+    )
     # The right axis spans its own series alone: an annotation addresses the left.
-    right_values = [0.0, *drawn_on(True)]
-    right_extent = (min(right_values), max(right_values)) if any(s.secondary for s in plotted) else None
+    right_extent = extent_or_empty(spec.y2_scale, drawn_on(True)) if any(s.secondary for s in plotted) else None
     return _SeriesData(
         rows=rows,
         categories=categories,
@@ -2906,6 +3546,8 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
         plotted=plotted,
         normalized=normalized,
         slots=slots,
+        bins=bins,
+        names=names,
         spans=spans,
         shown=shown,
         facts=facts,
@@ -2939,11 +3581,113 @@ class _ValueAxis:
     datum_tip_with: Callable[[Obj, str, str, float, str], Obj]
     interval_tip: Callable[[Obj, str, str, float, float], Obj]
     series_tip: Callable[[Obj, str], Obj]
+    #: Phase 3127 — the scale the axis was given, ``None`` for one from zero, and where a
+    #: value stands on it before the axis's length is known.
+    scale: Mapping[str, object] | None
+    place: Callable[[float], float]
+    #: Whether zero is at one height on both axes, which a scale stated on either undoes.
+    shared_zero: bool = True
     #: The same again for the right axis, where a series is read against one.
     right: _ValueAxis | None = None
 
 
 _Domain = tuple[float, float, float, list[float]]
+
+
+# ── What a value axis is scaled by (Phase 3127, D91, WIRE_FORMAT §3.6.48) ─────
+
+
+def _is_logarithmic(scale: Mapping[str, object] | None) -> bool:
+    return scale is not None and scale.get("$type") in ("Log10", "SymLog")
+
+
+def _linear_threshold(scale: Mapping[str, object]) -> float:
+    threshold = scale.get("linearThreshold")
+    return float(threshold) if isinstance(threshold, (int, float)) else 1.0
+
+
+def _place_on(scale: Mapping[str, object] | None) -> Callable[[float], float]:
+    """Where a value stands on the scale, in units a length is a share of. A symmetric
+    logarithm is linear up to its threshold and a decade a unit beyond it, so the two
+    pieces meet."""
+    if scale is None or not _is_logarithmic(scale):
+        return lambda v: v
+    if scale.get("$type") == "Log10":
+        return _log10
+    threshold = _linear_threshold(scale)
+
+    def sym_log(v: float) -> float:
+        size = abs(v) / threshold
+        if size <= 1.0:
+            return v / threshold
+        return -1.0 - _log10(size) if v < 0.0 else 1.0 + _log10(size)
+
+    return sym_log
+
+
+def _decade_stride(decades: int) -> int:
+    """How many decades apart the ticks stand, so an axis over many is not all ticks."""
+    return max(1, math.ceil(decades / (2.0 * _TARGET_TICK_COUNT)))
+
+
+def _decade_ticks(lo: float, hi: float) -> list[float]:
+    """Whole powers of ten enclosing the data, and under two decades the 2s and 5s between
+    them as well."""
+    first, last = _decade_of(lo), _decade_of(hi)
+    if hi < 100.0 * lo:
+        steps = [digit * _pow10(k) for k in range(first - 1, last + 2) for digit in (1.0, 2.0, 5.0)]
+        start = max(i for i, t in enumerate(steps) if t <= lo)
+        end = next(i for i, t in enumerate(steps) if t >= hi)
+        if start == end:
+            start, end = start - 1, end + 1
+        return steps[start : end + 1]
+    top = last if _pow10(last) >= hi else last + 1
+    stride = _decade_stride(top - first)
+    return [_pow10(first + i * stride) for i in range(math.ceil((top - first) / stride) + 1)]
+
+
+def _sym_log_ticks(threshold: float, lo: float, hi: float) -> list[float]:
+    """Zero, the threshold, and the threshold's own decades out to the data on each side the
+    data reaches."""
+
+    def reach(size: float) -> int | None:
+        if size <= 0.0:
+            return None
+        k = 0
+        while threshold * _pow10(k) < size * (1.0 - 1e-12) and k < 400:
+            k += 1
+        return k
+
+    down, up = reach(-lo), reach(hi)
+    if down is None and up is None:
+        up = 0
+    stride = _decade_stride((up or 0) + (down or 0))
+
+    def side(decades: int | None) -> list[float]:
+        if decades is None:
+            return []
+        return [threshold * _pow10(i * stride) for i in range(math.ceil(decades / stride) + 1)]
+
+    return [*(-t for t in reversed(side(down))), 0.0, *side(up)]
+
+
+def _scale_domain(scale: Mapping[str, object] | None, lo: float, hi: float) -> _Domain:
+    """The domain and the ticks of an axis holding ``lo`` to ``hi``. One value is given room
+    either side of itself, so it has a scale to stand on."""
+    if scale is None:
+        return _nice_domain(min(0.0, lo), max(0.0, hi))
+    if not _is_logarithmic(scale):
+        room = 0.0 if hi > lo else (0.5 if lo == 0.0 else abs(lo) * 0.1)
+        return _nice_domain(lo - room, hi + room)
+    ticks = _decade_ticks(lo, hi) if scale.get("$type") == "Log10" else _sym_log_ticks(_linear_threshold(scale), lo, hi)
+    return ticks[0], ticks[-1], 1.0, ticks
+
+
+def _scale_words(scale: Mapping[str, object] | None) -> str:
+    """What an axis title says of its scale, in words: a logarithmic axis read as a linear
+    one is misread."""
+    kind = None if scale is None else scale.get("$type")
+    return {"Log10": " (log scale)", "SymLog": " (symmetric log scale)"}.get(str(kind), "")
 
 
 def _levelled_domains(left: _Domain, right: _Domain) -> tuple[_Domain, _Domain]:
@@ -2975,24 +3719,34 @@ def _value_axis(spec: ChartSpec, data: _SeriesData) -> _ValueAxis:
     # bars. Stacked domains come from the cumulative partial sums, so the axis
     # covers the stack totals, never a single series' range. An axis of shares is 0
     # to 1 whatever was drawn on it.
-    def nice(lo: float, hi: float) -> _Domain:
-        return _nice_domain(min(0.0, lo), max(0.0, hi))
-
     shares = data.normalized
-    domain = nice(0.0, 1.0) if shares else nice(data.data_min, data.data_max)
+    domain = _scale_domain(None, 0.0, 1.0) if shares else _scale_domain(spec.y_scale, data.data_min, data.data_max)
     value_format: Mapping[str, object] | None = {"$type": "Percent"} if shares else spec.value_format
     if data.right_extent is None:
-        return _axis_over(spec, value_format, shares, domain)
-    left, right = _levelled_domains(domain, nice(*data.right_extent))
+        return _axis_over(spec, value_format, shares, spec.y_scale, domain)
+    # The two are levelled on one zero (D90) only while both start from it: a scale stated
+    # on either (Phase 3127) gives each its own ticks, and the gridlines are the left's.
+    shared_zero = spec.y_scale is None and spec.y2_scale is None
+    left, right = domain, _scale_domain(spec.y2_scale, *data.right_extent)
+    if shared_zero:
+        left, right = _levelled_domains(left, right)
     if shares:
-        # No tick, and so no gridline, stands for a share that cannot be.
+        # A share is never outside the whole, however far the right axis reaches.
         left = (*left[:3], [t for t in left[3] if 0.0 <= t <= 1.0])
     return dataclasses.replace(
-        _axis_over(spec, value_format, shares, left), right=_axis_over(spec, spec.y2_format, False, right)
+        _axis_over(spec, value_format, shares, spec.y_scale, left),
+        right=_axis_over(spec, spec.y2_format, False, spec.y2_scale, right),
+        shared_zero=shared_zero,
     )
 
 
-def _axis_over(spec: ChartSpec, value_format: Mapping[str, object] | None, shares: bool, domain: _Domain) -> _ValueAxis:
+def _axis_over(
+    spec: ChartSpec,
+    value_format: Mapping[str, object] | None,
+    shares: bool,
+    scale: Mapping[str, object] | None,
+    domain: _Domain,
+) -> _ValueAxis:
     """One value axis over a settled domain, writing through ``value_format``. With
     ``shares`` it measures them, and a readout gives one to a tenth of a percent."""
     nice_lo, nice_hi, y_step, ticks = domain
@@ -3008,7 +3762,18 @@ def _axis_over(spec: ChartSpec, value_format: Mapping[str, object] | None, share
         max(abs(nice_lo), abs(nice_hi)) * _format_value_scale(value_format),
     )
 
+    # One divisor for a whole axis fits neither a logarithmic one, whose ticks span many
+    # units, nor one fitted to a range too narrow for its letter: 1.20M would be read at
+    # every tick of an axis from 1,200,100 to 1,200,400 (Phase 3127).
+    resolved = y_unit_label != "" or y_tick_suffix != "" or y_drop_symbol
+    logarithmic = _is_logarithmic(scale)
+    fitted = scale is not None and not logarithmic
+    if logarithmic or (fitted and _dps_of_step(y_step * _format_value_scale(value_format) / y_divisor) > 2):
+        y_divisor, y_tick_suffix, y_drop_symbol, y_unit_label = 1.0, "", False, ""
+
     def y_tick_text(v: float) -> str:
+        if logarithmic:
+            return _decade_tick_text(value_format, spec.axis_unit_mode != "Off" and resolved, v)
         return _format_value(value_format, y_divisor, y_drop_symbol, y_step, v) + y_tick_suffix
 
     # ── Hover readout (Phase 883) ────────────────────────────────────────────
@@ -3033,7 +3798,7 @@ def _axis_over(spec: ChartSpec, value_format: Mapping[str, object] | None, share
     tip_format: Mapping[str, object] | None = {"$type": "Percent", "decimals": 1} if shares else value_format
 
     def tip_value_text(v: float) -> str:
-        return _format_value(tip_format, 1.0, False, v, v)
+        return _exact_value_text(tip_format, v)
 
     def datum_tip(style: Obj, series_field: str, category_key: str, v: float) -> Obj:
         """The readout for a PER-DATUM mark (bar, stack segment, wedge, scatter
@@ -3077,6 +3842,8 @@ def _axis_over(spec: ChartSpec, value_format: Mapping[str, object] | None, share
         datum_tip_with=datum_tip_with,
         interval_tip=interval_tip,
         series_tip=series_tip,
+        scale=scale,
+        place=_place_on(scale),
     )
 
 
@@ -3084,7 +3851,7 @@ def _axis_over(spec: ChartSpec, value_format: Mapping[str, object] | None, share
 class _CategoryAxis:
     """What the category-axis stage hands to the stages after it."""
 
-    is_scatter: bool
+    is_numeric_x: bool
     is_temporal: bool
     event_markers: list[tuple[int, Value]]
     x_bands: list[tuple[int, int, int, Value]]
@@ -3094,6 +3861,9 @@ class _CategoryAxis:
     x_nice_hi: float
     x_ticks: list[float]
     x_tick_text: Callable[[float], str]
+    #: Phase 3127 — the two halves of a tick's label where the axis is ticked by the clock:
+    #: the time of day, and the day it falls on.
+    x_clock: tuple[Callable[[float], str], Callable[[float], str]] | None
 
 
 def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
@@ -3111,7 +3881,7 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
     # first non-band x-scale arm). The domain is NOT zero-anchored — a scatter's
     # x range carries no baseline semantics (the y domain stays zero-anchored
     # with the other arms, deliberately: one shared y-domain rule).
-    is_scatter = spec.kind == "Scatter"
+    is_numeric_x = spec.kind in ("Scatter", "Histogram")
     # ── Temporal x-scale (Phase 882 — the SECOND non-band x-scale) ──
     #
     # DECLARED, never inferred. ``x_scale == "Temporal"`` is the author saying
@@ -3128,13 +3898,14 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
     # Pie is excluded because it HAS no x axis: a temporal declaration there is
     # dead intent the polar arm cannot honour, and neutralising it here keeps the
     # pie geometry free of a scale it never reads.
-    is_temporal = (spec.x_scale or _X_SCALE_DEFAULT) == "Temporal" and spec.kind != "Pie"
+    is_temporal = _draws_time_axis(spec)
+    is_instant = is_temporal and spec.x_scale == "Instant"
     # Each row's x as a DAY NUMBER, read off the same string projection the band
     # arms label with — which is exactly the canonical ISO-8601 form a date /
     # timestamp cell carries through the row bridge. So the mark identity keeps
     # the day number while the geometry uses the same integer, and neither has to
     # be derived from the other.
-    day_values = [_day_of(c) for c in categories] if is_temporal else []
+    time_values = [_time_place(spec, c) or 0 for c in categories] if is_temporal else []
     # ── Event markers (Phase 1491 — §4l) ─────────────────────────────────────
     #
     # The vertical half of the annotation family, in DOCUMENT ORDER within its own
@@ -3154,7 +3925,7 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
     # THE DROPS HERE ARE THE THIRD GATE, not the first — a mismatched form, an
     # unparseable date and an ungrounded key are all refused upstream. A DUPLICATED
     # key resolves to the FIRST matching band, deterministically.
-    band_x = not is_temporal and not is_scatter and not is_pie
+    band_x = not is_temporal and not is_numeric_x and not is_pie
 
     def _resolve_annotation_x(at: Value) -> int | None:
         if not isinstance(at, Obj):
@@ -3166,7 +3937,7 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
             return categories.index(key) if key in categories else None
         if at.tag == "Date" and is_temporal:
             iso = at.fields.get("iso")
-            return _try_parse_day(iso) if isinstance(iso, str) else None
+            return _time_place(spec, iso) if isinstance(iso, str) else None
         return None
 
     event_markers: list[tuple[int, Value]] = []
@@ -3205,8 +3976,8 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
     # This does NOT reopen §4h's no-nicing rule: the marker's day joins the data
     # whose extent the domain is, and the domain is still not snapped outward to a
     # calendar boundary.
-    domain_days = (
-        day_values + [at for at, _ in event_markers] + [d for _, lo_i, hi_i, _ in x_bands for d in (lo_i, hi_i)]
+    domain_times = (
+        time_values + [at for at, _ in event_markers] + [d for _, lo_i, hi_i, _ in x_bands for d in (lo_i, hi_i)]
         if is_temporal
         else []
     )
@@ -3215,42 +3986,56 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
     # marks AT the value, vertical gridlines, marks placed by value rather than
     # by band index — follows from that one property rather than from a list of
     # kinds.
-    is_continuous_x = is_scatter or is_temporal
+    is_continuous_x = is_numeric_x or is_temporal
     if is_temporal:
-        x_values = [float(d) for d in day_values]
-    elif is_scatter:
+        x_values = [float(d) for d in time_values]
+    elif spec.kind == "Histogram":
+        x_values = [(lo + hi) / 2.0 for lo, hi in data.bins]
+    elif is_numeric_x:
         # A MISSING x (Phase 2809) has no position: NaN here, read by nothing but
         # the domain's filter below and the marks' skip.
         x_values = [_nan_if_none(_present_value_of(r, spec.x_field)) for r in rows]
     else:
         x_values = []
-    # The chosen calendar rung, on a temporal axis only. ONE value decides both
-    # the tick positions and the label format, so the two cannot disagree about
-    # the axis's granularity.
-    temporal_step: _TemporalStep | None = None
-    if is_temporal:
-        # ``domain_days``, not ``day_values`` — the extent the ticks are chosen
-        # for includes any annotation's own date (§4l rule 3), so a rung is picked
-        # for the axis the reader will actually see.
-        temporal_lo, temporal_hi = _temporal_domain(domain_days)
-        temporal_step = _choose_temporal_step(int(_TARGET_TICK_COUNT) + 1, temporal_lo, temporal_hi)
-    if temporal_step is not None:
-        # The domain is the data's own extent (rule 2) — deliberately NOT nice-d
-        # outward — and the ticks are the calendar-aligned instants inside it.
-        # ``x_step`` carries the rung's NOMINAL length, which is what the label
-        # format reads.
-        x_nice_lo, x_nice_hi = float(temporal_lo), float(temporal_hi)
+    # The chosen rung, on a time axis only. ONE value decides both the tick positions and
+    # the label format, so the two cannot disagree about the axis's granularity. The domain
+    # is the extent of everything the axis holds, an annotation's own date included (§4l
+    # rule 3), and deliberately NOT nice-d outward.
+    time_label: Callable[[float], str] | None = None
+    x_clock: tuple[Callable[[float], str], Callable[[float], str]] | None = None
+    max_ticks = int(_TARGET_TICK_COUNT) + 1
+    x_step = 1.0
+    if is_instant:
+        lo, hi = _instant_domain(domain_times)
+        instant_step = _choose_instant_step(max_ticks, lo, hi)
+        x_nice_lo, x_nice_hi = float(lo), float(hi)
+        x_ticks = [float(t) for t in _instant_ticks(instant_step, lo, hi)]
+
+        def time_label(v: float) -> str:
+            return _instant_label(instant_step, int(v))
+
+        if isinstance(instant_step, int):
+            clock_step = instant_step
+            x_clock = (lambda v: _instant_time_text(clock_step, int(v)), lambda v: _instant_day_text(int(v)))
+    elif is_temporal:
+        lo, hi = _temporal_domain(domain_times)
+        temporal_step = _choose_temporal_step(max_ticks, lo, hi)
+        x_nice_lo, x_nice_hi = float(lo), float(hi)
         x_step = _nominal_days(temporal_step)
-        x_ticks = [float(t) for t in _temporal_ticks(temporal_step, temporal_lo, temporal_hi)]
-    elif is_scatter:
-        # Phase 2654 — an x reference line's value joins the x domain.
-        present_xs = [x for x in x_values if not math.isnan(x)] + [v for v, _ in reference_lines_x]
-        if present_xs:
-            x_nice_lo, x_nice_hi, x_step, x_ticks = _nice_domain(min(present_xs), max(present_xs))
-        else:
-            x_nice_lo, x_nice_hi, x_step, x_ticks = _nice_domain(0.0, 1.0)
+        x_ticks = [float(t) for t in _temporal_ticks(temporal_step, lo, hi)]
+
+        def time_label(v: float) -> str:
+            return _temporal_label(temporal_step, int(v))
+    elif is_numeric_x:
+        # Phase 2654 — an x reference line's value joins the x domain. A histogram's holds
+        # both ends of every bin.
+        held = [end for ends in data.bins for end in ends] if data.bins else x_values
+        present_xs = [x for x in held if not math.isnan(x)] + [v for v, _ in reference_lines_x]
+        x_nice_lo, x_nice_hi, x_step, x_ticks = (
+            _nice_domain(min(present_xs), max(present_xs)) if present_xs else _nice_domain(0.0, 1.0)
+        )
     else:
-        x_nice_lo, x_nice_hi, x_step, x_ticks = 0.0, 1.0, 1.0, []
+        x_nice_lo, x_nice_hi, x_ticks = 0.0, 1.0, []
 
     # The Scatter arm's x IS a value axis, so its ticks take the same canonical
     # formatter (Phase 876). ``value_format`` is deliberately NOT applied to it:
@@ -3261,12 +4046,12 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
     # one-formatter-per-axis discipline over a different vocabulary: the number
     # formatter has nothing true to say about a date.
     def x_tick_text(v: float) -> str:
-        if temporal_step is not None:
-            return _temporal_label(temporal_step, int(v))
+        if time_label is not None:
+            return time_label(v)
         return _format_value(None, 1.0, False, x_step, v)
 
     return _CategoryAxis(
-        is_scatter=is_scatter,
+        is_numeric_x=is_numeric_x,
         is_temporal=is_temporal,
         event_markers=event_markers,
         x_bands=x_bands,
@@ -3276,6 +4061,7 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
         x_nice_hi=x_nice_hi,
         x_ticks=x_ticks,
         x_tick_text=x_tick_text,
+        x_clock=x_clock,
     )
 
 
@@ -3295,7 +4081,12 @@ class _Canvas:
 
 
 _DEFAULT_CANVAS = _Canvas(
-    width=_W, height=_H, margin_top=_MARGIN_TOP, title_baseline_y=22.0, title_size=18.0, title_centred=False
+    width=_W,
+    height=_H,
+    margin_top=_MARGIN_TOP,
+    title_baseline_y=_TITLE_BASELINE_Y,
+    title_size=_TITLE_FONT_SIZE,
+    title_centred=False,
 )
 
 
@@ -3313,7 +4104,11 @@ class _Frame:
     y_title: Value
     subtitle_band: float
     margin_top: float
-    bound_text: Callable[[float, float, Value], Value]
+    bound_text: Callable[..., Value]
+    #: Phase 3127 — what each title says of its axis after its own words, never cut.
+    x_title_suffix: str
+    y_title_suffix: str
+    y2_title_suffix: str
     y_tick_label_text: Callable[[float], str]
     plot_x0: float
     #: The right axis's title, its margin-bounded tick text and its band's width: absent
@@ -3393,7 +4188,14 @@ def _frame(
     # the TITLE, never the axis. The declaration is what made it wirable —
     # nothing before 882 could tell a date column from a string one, which is why
     # 878 recorded the rule instead of shipping it.
-    x_title = None if (is_temporal and spec.x_title is None) else axis_title_of(spec.x_title, spec.x_field)
+    #
+    # An INSTANT axis (Phase 3127) says the one thing its labels cannot, which is the
+    # clock they are read on; under an authored title that follows the title.
+    is_instant = is_temporal and spec.x_scale == "Instant"
+    if is_temporal and spec.x_title is None:
+        x_title = _literal("UTC") if is_instant else None
+    else:
+        x_title = axis_title_of(spec.x_title, spec.x_field)
 
     # The y fallback is the capitalised FIRST y-field. It is the honest answer
     # to "what is on this axis", where the retired "Value" literal named neither
@@ -3422,8 +4224,8 @@ def _frame(
     subtitle_band = _text_line_height(subtitle_size, _TEXT_LINE_HEIGHT_FACTOR) if spec.subtitle is not None else 0.0
     margin_top = _r2(canvas.margin_top + subtitle_band)
 
-    def bound_text(font_size: float, extent: float, t: Value) -> Value:
-        """Bound a title to the extent it runs along. Only a ``Literal`` can be
+    def bound_text(font_size: float, extent: float, t: Value, suffix: str = "") -> Value:
+        """Bound a title, and what is said after it, to the extent it runs along. Only a ``Literal`` can be
         truncated — the text behind a ``Bound`` or ``I18n`` arm is not known
         here — and that is the honest boundary: those pass through and may
         overrun, which is a visible fact rather than a silently wrong
@@ -3431,7 +4233,8 @@ def _frame(
         literal = _literal_text_of(t)
         if literal is None:
             return t
-        return _literal(_truncate_to_width(font_size, extent, literal))
+        room = max(0.0, extent - _text_width(font_size, suffix))
+        return _literal(_truncate_to_width(font_size, room, literal) + suffix)
 
     # ── Left margin ──
     # The truncation budget is derived from the CEILING — a constant — so the
@@ -3505,6 +4308,9 @@ def _frame(
         subtitle_band=subtitle_band,
         margin_top=margin_top,
         bound_text=bound_text,
+        x_title_suffix=" (UTC)" if is_instant and spec.x_title is not None else "",
+        y_title_suffix=_scale_words(v_axis.scale),
+        y2_title_suffix="" if right is None else _scale_words(right.scale),
         y_tick_label_text=y_tick_label_text,
         plot_x0=plot_x0,
         y2_title=y2_title,
@@ -3539,7 +4345,7 @@ class _LegendLayout:
     legend_band_h: float
 
 
-def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLayout:
+def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame, ends_admitted: bool = False) -> _LegendLayout:
     """Stage 5 (``legendLayout``): the legend's entries, placement and measured band."""
     categories = data.categories
     withheld = data.withheld
@@ -3604,7 +4410,7 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
     # no space.
     if not legend_entries:
         requested_pos = "None"
-    elif spec.legend_position is not None:
+    elif spec.legend_position is not None and (ends_admitted or spec.legend_position != "EndsWithSeries"):
         requested_pos = spec.legend_position
     else:
         requested_pos = _LEGEND_POSITION_DEFAULT
@@ -3691,14 +4497,16 @@ def _legend_layout(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> _LegendLa
     # fixing anything — a band that cannot pack falls back to the column above.
     legend_texts = (
         [bounded_name(legend_name_budget, j, t) for j, (_, t) in enumerate(legend_entries)]
-        if legend_pos == "Right"
+        if legend_pos in ("Right", "EndsWithSeries")
         else band_names
     )
     # The height of a band's rows past the first.
     band_rows_h = _LEGEND_ROW_PITCH_Y * float(band_row)
-    legend_column_w = (
-        _r2(_LEGEND_COLUMN_GAP + _LEGEND_LABEL_OFFSET_X + widest_of(legend_texts)) if legend_pos == "Right" else 0.0
-    )
+    # Names beside the lines' ends (Phase 3127) take a column of their own with no swatch.
+    legend_column_w = 0.0
+    if legend_pos in ("Right", "EndsWithSeries"):
+        swatch_w = _LEGEND_LABEL_OFFSET_X if legend_pos == "Right" else 0.0
+        legend_column_w = _r2(_LEGEND_COLUMN_GAP + swatch_w + widest_of(legend_texts))
     # The ``Bottom`` band's height — one line plus its padding, reserved BELOW
     # everything the bottom margin's autosize already accounts for (the x-axis
     # title's line included), so the two computations never contend for the same
@@ -3735,6 +4543,10 @@ class _PlotArea:
     centre_x: Callable[[int], float]
     boundary_x: Callable[[int], float]
     tilt_degrees: float
+    #: The labels before they were cut to fit: a day's times thinned to those that fit,
+    #: with ``""`` for a tick that carries none; and the days beneath them (Phase 3127).
+    x_labels_authored: list[str]
+    x_days: list[tuple[float, str]]
     x_label_texts: list[str]
     plot_y0: float
     plot_y1: float
@@ -3757,7 +4569,6 @@ def _plot_area(
     """Stage 6 (``plotArea``): the plot rectangle, the category label tilt and the scales."""
     categories = data.categories
     n = data.n
-    is_scatter = x_axis.is_scatter
     is_temporal = x_axis.is_temporal
     x_nice_lo = x_axis.x_nice_lo
     x_nice_hi = x_axis.x_nice_hi
@@ -3778,12 +4589,16 @@ def _plot_area(
     #
     # Phase 3126 — a right axis's band sits between the plot and that column, or, with
     # no column, takes the place of the margin it is wider than.
-    if legend_box.legend_pos == "Right":
+    # Names at the lines' ends stand outside the plot, or inside its right edge where a
+    # second axis is drawn on it (Phase 3127).
+    ends = legend_box.legend_pos == "EndsWithSeries"
+    if legend_box.legend_pos == "Right" or (ends and v_axis.right is None):
         plot_x1 = frm.canvas.width - _MARGIN_RIGHT - frm.y2_band - legend_column_w
     else:
         plot_x1 = frm.canvas.width - max(_MARGIN_RIGHT, frm.y2_band)
     plot_w = plot_x1 - plot_x0
-    band_w = plot_w / float(n) if n > 0 else plot_w
+    marks_w = plot_w - legend_column_w - _AXIS_LABEL_PADDING if ends and v_axis.right is not None else plot_w
+    band_w = marks_w / float(n) if n > 0 else marks_w
 
     def centre_x(i: int) -> float:
         return _r2(plot_x0 + band_w * (float(i) + 0.5))
@@ -3802,7 +4617,7 @@ def _plot_area(
     # numeric x ticks (short by construction, left horizontal). Both of those must
     # contribute NO drop, or their bottom margin — and with it the pie's centre —
     # would move for a decision they never take.
-    draws_category_labels = not is_scatter and not is_temporal and spec.kind != "Pie"
+    draws_category_labels = not x_axis.is_numeric_x and not is_temporal and not data.is_pie
     # Phase 882 — a TEMPORAL axis labels its TICKS, and the ladder applies to
     # them: same three rungs, same footprint formula, measured against the TICK
     # PITCH instead of the band pitch. A date label is not short by construction
@@ -3830,9 +4645,51 @@ def _plot_area(
         min_gap = span
         for a, b in zip(x_ticks[:-1], x_ticks[1:], strict=True):
             min_gap = min(min_gap, b - a)
-        x_label_pitch = plot_w * min_gap / span
+        x_label_pitch = marks_w * min_gap / span
+
+    def x_scale_raw(v: float) -> float:
+        """The x-scale before rounding. Split out by Phase 882 so the bar arms can
+        derive an UNROUNDED slot origin from it: rounding a centre and then
+        subtracting half a width would round twice, and the band arms' goldens pin
+        the single-rounding form."""
+        return plot_x0 + (v - x_nice_lo) / (x_nice_hi - x_nice_lo) * marks_w
+
+    def clock_rows(
+        time_text: Callable[[float], str], day_text: Callable[[float], str]
+    ) -> tuple[list[str], list[tuple[float, str]]]:
+        """An axis ticked by the clock is labelled in two rows: the time under each tick,
+        and under the first of each day its day. Where the times or the days would meet,
+        every second tick is labelled, or every third, and so on: an instant's label is
+        never tilted or cut (Phase 3127)."""
+
+        def day_place(text: str, at: float) -> float:
+            half = _text_width(tick_size, text) / 2.0
+            return _r2(min(frm.canvas.width - half, max(half, x_scale_raw(at))))
+
+        def apart(row: list[tuple[float, str]]) -> bool:
+            return all(
+                (_text_width(tick_size, text_a) + _text_width(tick_size, text_b)) / 2.0 + _AXIS_LABEL_PADDING <= bx - ax
+                for (ax, text_a), (bx, text_b) in zip(row, row[1:], strict=False)
+            )
+
+        stride = 1
+        while True:
+            labelled = x_ticks[::stride]
+            days = [
+                (day_place(day_text(at), at), day_text(at))
+                for k, at in enumerate(labelled)
+                if k == 0 or day_text(labelled[k - 1]) != day_text(at)
+            ]
+            if stride >= len(x_ticks) or (apart([(x_scale_raw(at), time_text(at)) for at in labelled]) and apart(days)):
+                return [time_text(at) if k % stride == 0 else "" for k, at in enumerate(x_ticks)], days
+            stride += 1
+
+    x_times: list[str] | None = None
+    x_days: list[tuple[float, str]] = []
+    if x_axis.x_clock is not None:
+        x_times, x_days = clock_rows(*x_axis.x_clock)
     # The labels the ladder decides on, AS AUTHORED (see below).
-    x_labels_as_authored = temporal_tick_texts if is_temporal else categories
+    x_labels_authored = x_times if x_times is not None else temporal_tick_texts if is_temporal else categories
 
     # A rotated label's footprint ALONG the axis is w·cos θ + h·sin θ. At 0° that
     # is the bare width (cos 0 = 1, sin 0 = 0, both exact on every IEEE-754 host,
@@ -3847,16 +4704,16 @@ def _plot_area(
     # does not, vertical when 30° no longer packs either. Deciding on the widest
     # label rather than per-label is what keeps an axis from mixing angles.
     #
-    # Decided on the labels AS AUTHORED (``x_labels_as_authored``, not the
+    # Decided on the labels AS AUTHORED (``x_labels_authored``, not the
     # truncated ``x_label_texts``): the truncation budget below is a function of
     # the angle, so reading truncated text here would be circular as well as
     # wrong.
-    widest_x_label = widest_of(x_labels_as_authored)
+    widest_x_label = widest_of(x_labels_authored)
 
     def packs_at(deg: float) -> bool:
         return along_axis_footprint(deg, widest_x_label) <= x_label_pitch
 
-    if not draws_x_axis_labels or n == 0 or _LABEL_TILT_DEGREES <= 0.0:
+    if not draws_x_axis_labels or n == 0 or _LABEL_TILT_DEGREES <= 0.0 or x_times is not None:
         # A zero angle is FLAT-ALWAYS, not "the ladder with a flat rung": a host
         # that zeroed it named the one rotation the ladder may use, so escalating
         # past it to vertical would override an explicit choice with a computed
@@ -3884,13 +4741,14 @@ def _plot_area(
     # ceiling. Empty on the arms that draw none, so their bottom margin is unmoved
     # (Scatter's short numeric ticks are emitted separately, flat).
     x_label_texts = (
-        [_truncate_to_width(tick_size, category_text_budget, c) for c in x_labels_as_authored]
+        [_truncate_to_width(tick_size, category_text_budget, c) for c in x_labels_authored]
         if draws_x_axis_labels
         else []
     )
     required_bottom = (
         _CATEGORY_LABEL_OFFSET_Y
         + sin_tilt * widest_of(x_label_texts)
+        + (line_height if x_times is not None else 0.0)
         + _AXIS_LABEL_PADDING
         + line_height
         + _AXIS_TITLE_BOTTOM_OFFSET
@@ -3905,17 +4763,11 @@ def _plot_area(
     plot_h = plot_y1 - plot_y0
 
     def scale_over(axis: _ValueAxis) -> Callable[[float], float]:
-        lo, hi = axis.nice_lo, axis.nice_hi
-        return lambda v: _r2(plot_y1 - (v - lo) / (hi - lo) * plot_h)
+        place = axis.place
+        lo, hi = place(axis.nice_lo), place(axis.nice_hi)
+        return lambda v: _r2(plot_y1 - (place(v) - lo) / (hi - lo) * plot_h)
 
     y_scale = scale_over(v_axis)
-
-    def x_scale_raw(v: float) -> float:
-        """The x-scale before rounding. Split out by Phase 882 so the bar arms can
-        derive an UNROUNDED slot origin from it: rounding a centre and then
-        subtracting half a width would round twice, and the band arms' goldens pin
-        the single-rounding form."""
-        return plot_x0 + (v - x_nice_lo) / (x_nice_hi - x_nice_lo) * plot_w
 
     def x_scale(v: float) -> float:
         return _r2(x_scale_raw(v))
@@ -3927,6 +4779,8 @@ def _plot_area(
         centre_x=centre_x,
         boundary_x=boundary_x,
         tilt_degrees=tilt_degrees,
+        x_labels_authored=x_labels_authored,
+        x_days=x_days,
         x_label_texts=x_label_texts,
         plot_y0=plot_y0,
         plot_y1=plot_y1,
@@ -3969,7 +4823,6 @@ def _axis_chrome(
     nice_hi = v_axis.nice_hi
     ticks = v_axis.ticks
     y_unit_label = v_axis.y_unit_label
-    is_scatter = x_axis.is_scatter
     is_temporal = x_axis.is_temporal
     is_continuous_x = x_axis.is_continuous_x
     x_ticks = x_axis.x_ticks
@@ -4018,7 +4871,7 @@ def _axis_chrome(
     # noise.
     zero_line: list[Value] = (
         [_line(_r2(plot_x0), y_scale(0.0), _r2(plot_x1), y_scale(0.0), axis_stroke_style)]
-        if nice_lo < 0.0 < nice_hi
+        if nice_lo < 0.0 < nice_hi and v_axis.shared_zero
         else []
     )
     axes: list[Value] = [
@@ -4115,7 +4968,7 @@ def _axis_chrome(
         if tilt_degrees > 0.0
         else _text_style(_LABEL_OPACITY, "Middle", tick_size, "Normal")
     )
-    if is_scatter:
+    if x_axis.is_numeric_x and x_axis.x_clock is None:
         x_labels: list[Value] = [
             _label(
                 x_scale(t),
@@ -4134,7 +4987,10 @@ def _axis_chrome(
                 x_label_style,
             )
             for t, text in zip(x_ticks, x_label_texts, strict=True)
+            if text != ""
         ]
+        days_y = _r2(plot_y1 + _CATEGORY_LABEL_OFFSET_Y + frm.line_height)
+        x_labels += [_label(x, days_y, _literal(day), x_label_style) for x, day in plot.x_days]
     else:
         x_labels = [
             _label(centre_x(i), _r2(plot_y1 + _CATEGORY_LABEL_OFFSET_Y), _literal(c), x_label_style)
@@ -4187,7 +5043,7 @@ def _axis_chrome(
                 # ``legend_band_h`` is 0 on every other arm, so the pre-880
                 # baseline is unchanged.
                 _r2(frm.canvas.height - legend_band_h - _AXIS_TITLE_BOTTOM_OFFSET),
-                bound_text(tick_size, plot_w, x_title),
+                bound_text(tick_size, plot_w, x_title, frm.x_title_suffix),
                 _text_style(None, "Middle", tick_size, "Normal"),
             )
         )
@@ -4200,7 +5056,7 @@ def _axis_chrome(
             _label(
                 _r2(_Y_AXIS_TITLE_OFFSET_X),
                 _r2((plot_y0 + plot_y1) / 2.0),
-                bound_text(tick_size, plot_h, y_title),
+                bound_text(tick_size, plot_h, y_title, frm.y_title_suffix),
                 _text_style(None, "Middle", tick_size, "Normal", _r2(-_Y_AXIS_TITLE_DEGREES)),
             )
         )
@@ -4223,7 +5079,7 @@ def _axis_chrome(
             _label(
                 _r2(outer_x - _Y_AXIS_TITLE_OFFSET_X),
                 _r2((plot_y0 + plot_y1) / 2.0),
-                bound_text(tick_size, plot_h, frm.y2_title),
+                bound_text(tick_size, plot_h, frm.y2_title, frm.y2_title_suffix),
                 _text_style(None, "Middle", tick_size, "Normal", _r2(_Y_AXIS_TITLE_DEGREES)),
             )
         )
@@ -4284,6 +5140,7 @@ def _series_marks(
 ) -> _SeriesMarks:
     """Stage 8 (``seriesMarks``): the bar slot geometry and every kind's series shapes."""
     categories = data.categories
+    names = data.names
     n = data.n
     withheld = data.withheld
     series = data.series
@@ -4345,8 +5202,15 @@ def _series_marks(
     one_stack = len(slots) == 1 and plotted[slots[0][0]].stacked
     slot_sub_w = bar_group_w / float(len(slots)) if slots else bar_group_w
     slot_w = _r2(min(slot_sub_w * 0.9, _BAR_MAX_THICKNESS))
+    # A histogram's bar (Phase 3127) is its bin, less the sliver that parts it from the next.
+    bins = data.bins
+    if bins:
+        bin_w = x_scale_raw(bins[0][1]) - x_scale_raw(bins[0][0])
+        slot_w = _r2(max(1.0, bin_w - _HISTOGRAM_BAR_GAP))
 
     def slot_x(i: int, slot: int) -> float:
+        if bins:
+            return _r2(x_scale_raw(bins[i][0]) + _HISTOGRAM_BAR_GAP / 2.0)
         if one_stack:
             return _r2(slot_origin_x(i) + (band_w - slot_w) / 2.0)
         # Centre the (possibly capped) bar in its own sub-slot, so a cap takes
@@ -4361,16 +5225,25 @@ def _series_marks(
     # spans — a grouped bar's own slot, a stacked bar's slot split between its
     # series, or one square per series side by side on the point arms. It carries
     # the datum's OWN mark identity, so a click on it resolves the withheld row.
-    zero_y = y_scale(0.0)
+    def baseline_on(axis: _ValueAxis, at: Callable[[float], float]) -> float:
+        """What a mark of the axis stands on: zero, or the plot's lower edge where the axis
+        does not reach it (Phase 3127)."""
+        reaches_zero = axis.nice_lo <= 0.0 <= axis.nice_hi
+        logarithm = axis.scale is not None and axis.scale.get("$type") == "Log10"
+        return at(0.0) if reaches_zero and not logarithm else _r2(plot.plot_y1)
 
-    def withheld_mark(x: float, y: float, w: float, s: _PlottedSeries, category_key: str) -> Obj:
+    zero_y = baseline_on(v_axis, y_scale)
+
+    def withheld_mark(
+        x: float, y: float, w: float, s: _PlottedSeries, category_key: str, name: str | None = None
+    ) -> Obj:
         return _rectangle(
             _r2(x),
             _r2(y - _WITHHELD_MARK_SIZE / 2.0),
             _r2(w),
             _WITHHELD_MARK_SIZE,
             None,
-            _withheld_tip(_with_mark(_withheld_style(), f"{s.field}|{category_key}"), s.words, category_key),
+            _withheld_tip(_with_mark(_withheld_style(), f"{s.field}|{category_key}"), s.words, name or category_key),
         )
 
     # The series with no bar slot, whose placeholders stand at the point.
@@ -4426,11 +5299,10 @@ def _series_marks(
             _line(_r2(cx - half), y_hi, _r2(cx + half), y_hi, ink),
         ]
 
-    def boundary(
-        j: int, ends: Sequence[tuple[float, float] | None], end: int, first: int, last: int
-    ) -> list[tuple[float, float]]:
+    def edge_of(j: int, ends: Sequence[tuple[float, float] | None], end: int, first: int, last: int) -> _Trace:
         """One end of a run of spans on their series' axis, in row order."""
-        return [(x_centre(i), scale_of(j)(_interval_end(ends[i], end))) for i in range(first, last + 1)]
+        points = [(x_centre(i), scale_of(j)(_interval_end(ends[i], end))) for i in range(first, last + 1)]
+        return _trace_through(spec.curve, points)
 
     def interval_bands() -> list[Value]:
         out: list[Value] = []
@@ -4443,8 +5315,7 @@ def _series_marks(
             )
             ends = intervals[j]
             for first, last in _present_runs(n, _present_in(ends)):
-                points = boundary(j, ends, 1, first, last) + boundary(j, ends, 0, first, last)[::-1]
-                out.append(_polygon(points, style))
+                out.append(_trace_band(edge_of(j, ends, 1, first, last), edge_of(j, ends, 0, first, last), style))
         return out
 
     # ── Bars (Phase 637, 875; by slot since Phase 3126) ──
@@ -4465,7 +5336,8 @@ def _series_marks(
                 for k, j in enumerate(members):
                     s = plotted[j]
                     if withheld[i]:
-                        out.append(withheld_mark(bx + float(k) * share_w, zero_y, share_w, s, categories[i]))
+                        base = baseline_on(axis_of(j), scale_of(j))
+                        out.append(withheld_mark(bx + float(k) * share_w, base, share_w, s, categories[i], names[i]))
                         continue
                     span = spans[j][i]
                     if span is None:
@@ -4485,15 +5357,19 @@ def _series_marks(
                             _r2(max(0.0, abs(y1 - y0) - gap)),
                             None,
                             axis_of(j).datum_tip(
-                                _with_fact(style, data.facts[j][i]), s.words, categories[i], data.shown[j][i] or 0.0
+                                _with_fact(style, data.facts[j][i]), s.words, names[i], data.shown[j][i] or 0.0
                             ),
                         )
                     )
         return out
 
-    def series_line(j: int, points: list[tuple[float, float]]) -> Value:
+    def drawn_runs(j: int) -> list[tuple[int, int]]:
+        """The runs of present values long enough to join; a lone one is a marker (Phase 3127)."""
+        return [(first, last) for first, last in _present_runs(n, _present_in(spans[j])) if last > first]
+
+    def series_line(j: int, edge: _Trace) -> Value:
         s = plotted[j]
-        return _polyline(points, series_tip(_with_mark(s.line_style(_colour_for(j)), s.field), s.words))
+        return _trace_line(edge, series_tip(_with_mark(s.line_style(_colour_for(j)), s.field), s.words))
 
     # ── Areas (Phase 637) ──
     #
@@ -4507,24 +5383,41 @@ def _series_marks(
             if s.kind != "Area":
                 continue
             wash = series_tip(_with_mark(s.wash_style(_colour_for(j)), s.field), s.words)
-            for first, last in _present_runs(n, _present_in(spans[j])):
-                edge = boundary(j, spans[j], 1, first, last)
+            for first, last in drawn_runs(j):
+                edge = edge_of(j, spans[j], 1, first, last)
                 if s.stacked:
-                    band = edge + boundary(j, spans[j], 0, first, last)[::-1]
+                    band = _trace_band(edge, edge_of(j, spans[j], 0, first, last), wash)
                 else:
-                    band = [(x_centre(first), zero_y), *edge, (x_centre(last), zero_y)]
-                out += [_polygon(band, wash), series_line(j, edge)]
+                    band = _trace_band_on(baseline_on(axis_of(j), scale_of(j)), edge, wash)
+                out += [band, series_line(j, edge)]
         return out
 
     def lines() -> list[Value]:
         """One polyline per run of present values (Phase 2809): a gap BREAKS the line
         rather than dropping it to zero."""
         return [
-            series_line(j, boundary(j, spans[j], 1, first, last))
+            series_line(j, edge_of(j, spans[j], 1, first, last))
             for j, s in enumerate(plotted)
             if s.kind == "Line"
-            for first, last in _present_runs(n, _present_in(spans[j]))
+            for first, last in drawn_runs(j)
         ]
+
+    def markers() -> list[Value]:
+        """A point on each drawn value of a line or an area where the chart asks for them,
+        and always on one with no neighbour, which no line reaches (Phase 3127)."""
+        out: list[Value] = []
+        for j, s in enumerate(plotted):
+            if s.kind == "Bar":
+                continue
+            for first, last in _present_runs(n, _present_in(spans[j])):
+                if first != last and not spec.markers:
+                    continue
+                for i in range(first, last + 1):
+                    style = _with_mark(s.fill_style(_colour_for(j)), f"{s.field}|{categories[i]}")
+                    tip = axis_of(j).datum_tip(style, s.words, categories[i], data.shown[j][i] or 0.0)
+                    y = scale_of(j)(_interval_end(spans[j][i], 1))
+                    out.append(_circle(x_centre(i), y, _SCATTER_POINT_RADIUS, tip))
+        return out
 
     # ── Series geometry ──
     series_shapes: list[Value] = []
@@ -4537,7 +5430,8 @@ def _series_marks(
         # one series.
         if spec.series is None:
             series_shapes += interval_bands()
-        series_shapes += areas() + bars() + lines() + withheld_strips(x_centre, lambda i: categories[i])
+        series_shapes += areas() + bars() + lines() + markers()
+        series_shapes += withheld_strips(x_centre, lambda i: categories[i])
         if spec.series is not None:
             series_shapes += interval_bands()
         # Phase 2654 — the error bars, after every bar.
@@ -4545,6 +5439,8 @@ def _series_marks(
             for j in members:
                 for i in range(n):
                     series_shapes += error_bar(j, slot_x(i, slot) + slot_w / 2.0, i)
+    elif spec.kind == "Histogram":
+        series_shapes += bars()
     elif spec.kind == "Scatter":
         # Fixed-radius point marks per datum (Phase 636). A missing x or y cell
         # draws NO point (Phase 2809, D38) — a point at 0.0 would be a datum the
@@ -4624,7 +5520,7 @@ def _series_marks(
     return _SeriesMarks(
         x_centre=x_centre,
         one_stack=one_stack,
-        slot_pitch=band_w if one_stack else slot_sub_w,
+        slot_pitch=slot_w if bins else band_w if one_stack else slot_sub_w,
         slot_w=slot_w,
         slot_x=slot_x,
         series_shapes=series_shapes,
@@ -4632,6 +5528,61 @@ def _series_marks(
 
 
 #: The box a drawn label occupies: ``(x0, y0, x1, y1)``.
+
+
+def _series_ends(
+    data: _SeriesData,
+    v_axis: _ValueAxis,
+    frm: _Frame,
+    legend_box: _LegendLayout,
+    plot: _PlotArea,
+    marks: _SeriesMarks,
+) -> list[Value] | None:
+    """Each series' name beside its last drawn point, in its colour (Phase 3127, D91): as
+    near that height as a line of text apart from the others allows, and joined to the point
+    by a leader where it was moved. ``None`` where the names do not all fit: they go to the
+    legend instead, all of them, and none is cut or left out."""
+    n = data.n
+    pitch = frm.line_height
+    ends: list[tuple[float, int, float]] = []
+    for j, s in enumerate(data.plotted):
+        scale = plot.y2_scale if s.secondary and v_axis.right is not None else plot.y_scale
+        last = next((i for i in range(n - 1, -1, -1) if data.spans[j][i] is not None), None)
+        if last is not None:
+            ends.append((scale(_interval_end(data.spans[j][last], 1)), j, marks.x_centre(last)))
+    ends.sort()
+    cut = any(name != text for (_, name), text in zip(legend_box.legend_entries, legend_box.legend_texts, strict=True))
+    if cut or len(ends) < data.m or len(ends) * pitch > plot.plot_h:
+        return None
+
+    label_x = _r2(max(x for _, _, x in ends) + _LEGEND_COLUMN_GAP)
+    # Least squares under "one line apart": neighbours that would meet share their mean.
+    pools: list[tuple[float, int]] = []
+    for k, (y, _, _) in enumerate(ends):
+        total, size = y - k * pitch, 1
+        while pools and pools[-1][0] / pools[-1][1] > total / size:
+            above = pools.pop()
+            total, size = above[0] + total, above[1] + size
+        pools.append((total, size))
+    places = [total / size for total, size in pools for _ in range(size)]
+    top = plot.plot_y0 + pitch / 2.0
+    lowest = plot.plot_y1 - pitch / 2.0 - (len(ends) - 1) * pitch
+
+    out: list[Value] = []
+    for k, (at_y, j, at_x) in enumerate(ends):
+        y = _r2(max(top, min(lowest, places[k])) + k * pitch)
+        colour = _colour_for(j)
+        if abs(y - at_y) > pitch / 2.0 or at_x + _LEGEND_COLUMN_GAP < label_x:
+            stroke = _style_stroke(colour, 1.0)
+            leader = Obj(stroke.tag, {**stroke.fields, "opacity": _static(_SERIES_END_LEADER_OPACITY)})
+            x_from = _r2(at_x + _DATA_LABEL_PADDING + _SCATTER_POINT_RADIUS)
+            out.append(_line(x_from, at_y, _r2(label_x - _SCATTER_POINT_RADIUS), y, leader))
+        text = _text_style(None, "Start", _TICK_FONT_SIZE, "Normal")
+        style = Obj(text.tag, {**text.fields, **_style_fill(colour).fields})
+        out.append(_label(label_x, _r2(y + 4.0), legend_box.legend_labels[j], style))
+    return out
+
+
 _LabelBox = tuple[float, float, float, float]
 
 
@@ -5032,14 +5983,11 @@ def _data_labels(
     # Phase 3126 — on a chart that draws more than one kind of mark, or measures against
     # two axes, a label yields in the same way to every line, and an END label to every bar
     # and every cap label too.
-    mixed = len({s.kind for s in plotted}) > 1 or any(s.secondary for s in plotted)
+    # Phase 3127 — and to a line that has its name at its end, whose labels are beside it.
+    names_at_ends = legend_pos == "EndsWithSeries"
+    mixed = names_at_ends or len({s.kind for s in plotted}) > 1 or any(s.secondary for s in plotted)
     drawn_shapes = [sh for sh in marks.series_shapes if isinstance(sh, Obj)] if mixed or data.slots else []
-    segments: list[tuple[tuple[float, float], tuple[float, float]]] = []
-    if mixed:
-        for sh in drawn_shapes:
-            if sh.tag == "Polyline":
-                points = _points_of(sh)
-                segments += [(min(p, q), max(p, q)) for p, q in zip(points, points[1:], strict=False)]
+    segments = [(min(p, q), max(p, q)) for sh in drawn_shapes for p, q in _trace_pieces(sh)] if mixed else []
 
     def crossed(box: _LabelBox) -> bool:
         """Whether a line or an area edge runs through the box: its height at the two ends
@@ -5143,7 +6091,7 @@ def _data_labels(
         # beyond it lies the legend column, and running into it is the collision
         # the gate refuses. On the left it runs to the plot's left edge.
         right_x = px + _DATA_LABEL_END_OFFSET_X
-        right_room = max(0.0, plot_x1 - right_x - _DATA_LABEL_PADDING)
+        right_room = 0.0 if names_at_ends else max(0.0, plot_x1 - right_x - _DATA_LABEL_PADDING)
         if widest <= right_room:
             anchor, label_x, max_width = "Start", right_x, right_room
         else:
@@ -5271,7 +6219,7 @@ def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, 
         column_swatch_x = plot_x1 + frm.y2_band + _LEGEND_COLUMN_GAP
         for j in range(len(legend_entries)):
             legend.extend(legend_row(column_swatch_x, plot_y0 + _LEGEND_ROW_PITCH_Y * float(j), j))
-    elif legend_pos != "None":
+    elif legend_pos in ("Top", "Bottom"):
         # Phase 878 — the TOP band sits BELOW the subtitle, so it moves down by
         # the line the subtitle took; ``subtitle_band`` is 0 without one,
         # leaving the pre-878 constants exactly where they were. The BOTTOM band
@@ -5384,7 +6332,12 @@ def _accessible_summary_of(
         # The extent clause follows the X AXIS's own kind, not the chart's: a
         # band axis states its first and last category, a continuous axis its
         # domain endpoints through that axis's own tick formatter.
-        if is_continuous_x:
+        if spec.kind == "Histogram":
+            extent_clause = "no bins"
+            if n > 0:
+                head = "1 bin: " if n == 1 else f"{n} bins: "
+                extent_clause = f"{head}{_format_num(data.bins[0][0])} to {_format_num(data.bins[-1][1])}"
+        elif is_continuous_x:
             if n == 0:
                 extent_clause = "no points"
             else:
@@ -5400,6 +6353,21 @@ def _accessible_summary_of(
             extent_clause = f"{n} categories: {first} to {last}"
 
         clauses = [_summary_kind_words(spec.kind, data.normalized, plotted), series_clause, extent_clause]
+        # Phase 3127 — a value axis that is not a plain one from zero, in words.
+        for name, scale in (
+            ("Value axis", v_axis.scale),
+            ("Right axis", None if v_axis.right is None else v_axis.right.scale),
+        ):
+            if scale is None:
+                continue
+            match scale.get("$type"):
+                case "FitData":
+                    clauses.append(f"{name} does not start at zero")
+                case "Log10":
+                    clauses.append(f"{name} is logarithmic")
+                case _:
+                    within = _format_num(_linear_threshold(scale))
+                    clauses.append(f"{name} is symmetric logarithmic, linear within {within} of zero")
 
         # The unit suffix is hoisted out of the peak clause (Phase 1494) because
         # the annotation clauses below print numbers on the same axis and must
@@ -5434,7 +6402,7 @@ def _accessible_summary_of(
                 return []
             bi, bj, bv = best
             peak_series = _clamp_text(_SUMMARY_MAX_NAME_CHARS, plotted[bj].words)
-            peak_category = _clamp_text(_SUMMARY_MAX_NAME_CHARS, categories[bi])
+            peak_category = _clamp_text(_SUMMARY_MAX_NAME_CHARS, data.names[bi])
             value = f"{axis.y_tick_text(bv)}{unit_suffix_of(axis.y_unit_label)}"
             return [f"Peak {peak_series} at {peak_category}, {value}"]
 
@@ -5594,27 +6562,30 @@ def _lower_series(
             x_nice_hi=shared.x_axis.x_nice_hi,
             x_ticks=shared.x_axis.x_ticks,
             x_tick_text=shared.x_axis.x_tick_text,
+            x_clock=shared.x_axis.x_clock,
         )
     frm = _frame(spec, data, v_axis, x_axis, canvas)
     if _horizontal_applies(spec):
         return _lower_horizontal_bar(spec, data, v_axis, x_axis, frm, layout_clauses)
-    legend_box = _legend_layout(spec, data, frm)
-    plot = _plot_area(spec, data, v_axis, x_axis, frm, legend_box)
+
+    def laid_out(ends_admitted: bool) -> tuple[_LegendLayout, _PlotArea, _SeriesMarks]:
+        box = _legend_layout(spec, data, frm, ends_admitted)
+        area = _plot_area(spec, data, v_axis, x_axis, frm, box)
+        return box, area, _series_marks(spec, data, v_axis, x_axis, frm, area)
+
+    # Names at the lines' ends are tried first where they are asked for (Phase 3127), and
+    # where they do not all fit the chart is laid out again with a legend.
+    legend_box, plot, marks = laid_out(True)
+    name_shapes: list[Value] | None = []
+    if legend_box.legend_pos == "EndsWithSeries":
+        name_shapes = _series_ends(data, v_axis, frm, legend_box, plot, marks)
+        if name_shapes is None:
+            legend_box, plot, marks = laid_out(False)
     chrome = _axis_chrome(spec, data, v_axis, x_axis, frm, legend_box, plot)
-    marks = _series_marks(spec, data, v_axis, x_axis, frm, plot)
     annotations = _annotation_marks(data, x_axis, frm, plot)
     labels = _data_labels(spec, data, v_axis, frm, legend_box, plot, marks, annotations)
     titles = _legend_and_titles(spec, frm, legend_box, plot)
-    categories = data.categories
-    n = data.n
-    datum_tip = v_axis.datum_tip
-    plot_x0 = frm.plot_x0
-    pie_values = frm.pie_values
     pie_refused = frm.pie_refused
-    pie_fractions = frm.pie_fractions
-    plot_x1 = plot.plot_x1
-    plot_y0 = plot.plot_y0
-    plot_y1 = plot.plot_y1
     gridlines = chrome.gridlines
     x_gridlines = chrome.x_gridlines
     zero_line = chrome.zero_line
@@ -5623,6 +6594,7 @@ def _lower_series(
     y_tick_labels = chrome.y_tick_labels
     x_labels = chrome.x_labels
     axis_titles = chrome.axis_titles
+    shapes: list[Value]
     series_shapes = marks.series_shapes
     reference_line_shapes = annotations.reference_line_shapes
     range_band_shapes = annotations.range_band_shapes
@@ -5637,25 +6609,11 @@ def _lower_series(
     # the zero baseline, axes, tick marks, y-tick + x labels, axis titles,
     # series, legend, chart title. Since Phase 880 BOTH arms take the same
     # ``legend`` in the same slot — geometry, then legend, then titles.
-    if spec.kind == "Pie":
-        shapes: list[Value] = (
-            _pie_shapes(
-                data,
-                categories,
-                n,
-                pie_refused,
-                pie_fractions,
-                plot_x0,
-                plot_x1,
-                plot_y0,
-                plot_y1,
-                [0.0 if v is None else v for v in pie_values],
-                datum_tip,
-            )
-            + legend
-            + title_shapes
-            + subtitle_shapes
-        )
+    if pie_refused:
+        # A refused one is its refusal's words and nothing else (Phase 3127).
+        shapes = _refusal_shapes(spec.title, _pie_refusal_words(spec, data, frm))
+    elif data.is_pie:
+        shapes = _pie_shapes(spec, data, v_axis, frm, plot) + legend + title_shapes + subtitle_shapes
     else:
         shapes = (
             # Phase 1492 (§4l rung 1) — the RANGE BANDS, first of everything:
@@ -5677,6 +6635,7 @@ def _lower_series(
             + x_labels
             + axis_titles
             + series_shapes
+            + (name_shapes or [])
             # Phase 881 — the values sit ON the series, so they are painted
             # straight after it and before the legend.
             + data_label_shapes
@@ -5709,17 +6668,20 @@ def _lower_series(
         kind_fields["description"] = _literal(accessible_summary)
     return _Lowered(
         Obj("Drawing", kind_fields),
-        lambda: _vertical_measures(
-            spec,
-            data,
-            v_axis,
-            x_axis,
-            frm,
-            legend_box,
-            plot,
-            series_shapes,
-            data_label_shapes,
-            annotation_label_shapes,
+        lambda: dataclasses.replace(
+            _vertical_measures(
+                spec,
+                data,
+                v_axis,
+                x_axis,
+                frm,
+                legend_box,
+                plot,
+                series_shapes,
+                data_label_shapes,
+                annotation_label_shapes,
+            ),
+            unplaced_series_labels=len(legend_box.legend_entries) if name_shapes is None else 0,
         ),
     )
 
@@ -5936,6 +6898,8 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
         centre_x=centre_y,
         boundary_x=boundary_y,
         tilt_degrees=0.0,
+        x_labels_authored=data.categories,
+        x_days=[],
         x_label_texts=category_texts,
         plot_y0=plot_y0,
         plot_y1=plot_y1,
@@ -6212,20 +7176,70 @@ def _lower_faceted(  # noqa: PLR0914
     )
 
 
-def _pie_shapes(  # noqa: PLR0914
-    data: _SeriesData,
-    categories: list[str],
-    n: int,
-    refused: bool,
-    fractions: list[float],
-    plot_x0: float,
-    plot_x1: float,
-    plot_y0: float,
-    plot_y1: float,
-    values: list[float],
-    datum_tip: Callable[[Obj, str, str, float], Obj],
+def _pie_refusal_words(spec: ChartSpec, data: _SeriesData, frm: _Frame) -> str:
+    """Why a pie's or a donut's slices cannot be drawn (Phase 3127), in words that hold for
+    a withheld value too: neither its number nor its sign is said."""
+    negatives = sum(v is not None and v < 0.0 for v in frm.pie_values)
+    if data.m != 1:
+        why = f"a {spec.kind.lower()} draws one value column and this one has {data.m}."
+    elif negatives > 0:
+        values = "value" if negatives == 1 else "values"
+        why = f"{negatives} negative {values}; a slice is a share of a total, which has no meaning below zero."
+    elif data.n == 0:
+        why = "there are no rows to draw."
+    else:
+        why = "no value that can be shown is above zero, so there are no slices to draw."
+    return f"Chart not rendered: {why}"
+
+
+def _donut_centre(
+    centre_label: Value,
+    value_format: Mapping[str, object] | None,
+    total: float | None,
+    cx: float,
+    cy: float,
+    inner: float,
 ) -> list[Value]:
-    """The Pie arm (Phase 638) — polar, cubic-approximated wedges.
+    """A ``Donut``'s total and what it is called, in its hole (Phase 3127, D91). The total is
+    exact where it fits, then in three figures, then smaller; the label is cut to the hole
+    and keeps its whole text as its title. ``None`` is a total one of whose slices is
+    withheld: subtracting the others from it would give the slice away, so it says so
+    instead."""
+    label_size = _TICK_FONT_SIZE
+    label_y = cy - label_size * 0.6
+    value_y = cy + _CENTRE_VALUE_FONT_SIZE * 0.8
+
+    def room(height: float) -> float:
+        chord = math.sqrt(max(0.0, inner * inner - height * height))
+        return max(0.0, 2.0 * (chord - _AXIS_LABEL_PADDING))
+
+    value_room = room(value_y - cy)
+    exact = figure = _WITHHELD_WORD
+    if total is not None:
+        exact = figure = _exact_value_text(value_format, math.floor(total * 1000000.0 + 0.5) / 1000000.0)
+        if _text_width(_CENTRE_VALUE_FONT_SIZE, exact) > value_room:
+            figure = _decade_tick_text(value_format, True, total)
+    shrunk = math.floor(_CENTRE_VALUE_FONT_SIZE * value_room / _text_width(_CENTRE_VALUE_FONT_SIZE, figure))
+    size = _r2(max(label_size, min(_CENTRE_VALUE_FONT_SIZE, shrunk)))
+    text = figure if _text_width(size, figure) <= value_room else _ELLIPSIS
+    value_style = _text_style(None, "Middle", size, "Loud")
+    label_room = room(cy - label_y + label_size * 0.8)
+    label_style = _text_style(_LABEL_OPACITY, "Middle", label_size, "Normal")
+    words = _literal_text_of(centre_label)
+    if words is not None:
+        if _text_width(label_size, words) > label_room:
+            label_style = _with_tip(label_style, words)
+        centre_label = _literal(_truncate_to_width(label_size, label_room, words))
+    return [
+        _label(cx, _r2(label_y), centre_label, label_style),
+        _label(cx, _r2(value_y), _literal(text), value_style if text == exact else _with_tip(value_style, exact)),
+    ]
+
+
+def _pie_shapes(  # noqa: PLR0914
+    spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, frm: _Frame, plot: _PlotArea
+) -> list[Value]:
+    """The Pie arm (Phase 638), and the ``Donut`` (Phase 3127) cut from it — polar, cubic-approximated wedges.
 
     Bounded v1: exactly ONE series (multi-series pie is a grounded-validation
     refusal upstream, never a silent first-series truncation) and non-negative
@@ -6240,20 +7254,19 @@ def _pie_shapes(  # noqa: PLR0914
     right-hand column the cartesian arms have now converged on, so it is emitted
     by the shared legend in :func:`lower` (from the shared entry list, which
     carries the shares) and honours ``legend_position`` like any other arm. The
-    refusal guard and the shares themselves are computed by the caller, above
+    refusal and the shares themselves are computed by the caller, above
     the margins, because the legend's width is layout input."""
-    if refused:
-        return []
-
-    cx = _r2((plot_x0 + plot_x1) / 2.0)
-    cy = _r2((plot_y0 + plot_y1) / 2.0)
+    categories = data.categories
+    fractions = frm.pie_fractions
+    cx = _r2((frm.plot_x0 + plot.plot_x1) / 2.0)
+    cy = _r2((plot.plot_y0 + plot.plot_y1) / 2.0)
     radius = 130.0
 
-    def pt(a: float) -> Obj:
+    def pt(radius: float, a: float) -> Obj:
         return _pt(_r2(cx + radius * math.cos(a)), _r2(cy + radius * math.sin(a)))
 
-    def arc_cubics(a0: float, a1: float) -> list[Obj]:
-        segments = max(1, int(math.ceil((a1 - a0) / (math.pi / 2.0) - 1e-9)))
+    def arc_cubics(radius: float, a0: float, a1: float) -> list[Obj]:
+        segments = max(1, int(math.ceil(abs(a1 - a0) / (math.pi / 2.0) - 1e-9)))
         out: list[Obj] = []
         for s in range(segments):
             t0 = a0 + (a1 - a0) * float(s) / float(segments)
@@ -6265,8 +7278,37 @@ def _pie_shapes(  # noqa: PLR0914
             c2y = _r2(cy + radius * (math.sin(t1) - k * math.cos(t1)))
             c1 = _pt(c1x, c1y)
             c2 = _pt(c2x, c2y)
-            out.append(Obj("CubicTo", {"control1": c1, "control2": c2, "to": pt(t1)}))
+            out.append(Obj("CubicTo", {"control1": c1, "control2": c2, "to": pt(radius, t1)}))
         return out
+
+    inner: float | None = None
+    if spec.kind == "Donut":
+        inner = radius * (_DONUT_INNER_RATIO if spec.inner_radius is None else spec.inner_radius)
+
+    def wedge(a0: float, a1: float) -> list[Obj]:
+        if inner is None:
+            start = [Obj("MoveTo", {"to": _pt(cx, cy)}), Obj("LineTo", {"to": pt(radius, a0)})]
+            return [*start, *arc_cubics(radius, a0, a1), Obj("Close", {})]
+        return [
+            Obj("MoveTo", {"to": pt(radius, a0)}),
+            *arc_cubics(radius, a0, a1),
+            Obj("LineTo", {"to": pt(inner, a1)}),
+            *arc_cubics(inner, a1, a0),
+            Obj("Close", {}),
+        ]
+
+    def ring(inner: float, a0: float) -> list[Obj]:
+        """A lone slice's whole ring: the rim one way round and the hole the other, so that
+        either fill rule leaves the hole open."""
+        a1 = a0 + 2.0 * math.pi
+        return [
+            Obj("MoveTo", {"to": pt(radius, a0)}),
+            *arc_cubics(radius, a0, a1),
+            Obj("Close", {}),
+            Obj("MoveTo", {"to": pt(inner, a1)}),
+            *arc_cubics(inner, a1, a0),
+            Obj("Close", {}),
+        ]
 
     starts = [0.0]
     acc = 0.0
@@ -6282,7 +7324,7 @@ def _pie_shapes(  # noqa: PLR0914
 
     pie = data.plotted[0]
     segs: list[Value] = []
-    for i in range(n):
+    for i in range(data.n):
         f = fractions[i]
         if f > 0.0:
             colour = _colour_for(i)
@@ -6291,11 +7333,15 @@ def _pie_shapes(  # noqa: PLR0914
             # here would leave the magnitude behind the slice the one number
             # still unreachable.
             slice_style = _with_mark(_style_fill(colour), f"{pie.field}|{categories[i]}")
-            mark_style = datum_tip(_with_fact(slice_style, data.facts[0][i]), pie.words, categories[i], values[i])
+            mark_style = v_axis.datum_tip(
+                _with_fact(slice_style, data.facts[0][i]), pie.words, categories[i], frm.pie_values[i] or 0.0
+            )
             if f >= 1.0 - 1e-9:
                 # A lone 100% category is a circle — there is no neighbour to
                 # separate from, so no padding.
-                segs.append(_circle(cx, cy, radius, mark_style))
+                segs.append(
+                    _circle(cx, cy, radius, mark_style) if inner is None else _curve(ring(inner, top), mark_style)
+                )
             else:
                 a0 = top + 2.0 * math.pi * starts[i] + half_gap
                 a1 = top + 2.0 * math.pi * starts[i + 1] - half_gap
@@ -6304,15 +7350,12 @@ def _pie_shapes(  # noqa: PLR0914
                 # wrong way round the circle, which is a wrong picture, not a
                 # small one.
                 if a1 > a0:
-                    cmds = [
-                        Obj("MoveTo", {"to": _pt(cx, cy)}),
-                        Obj("LineTo", {"to": pt(a0)}),
-                        *arc_cubics(a0, a1),
-                        Obj("Close", {}),
-                    ]
-                    segs.append(_curve(cmds, mark_style))
+                    segs.append(_curve(wedge(a0, a1), mark_style))
 
-    return segs
+    if inner is None or spec.centre_label is None:
+        return segs
+    total = None if any(data.withheld) else sum(v for v in frm.pie_values if v is not None)
+    return segs + _donut_centre(spec.centre_label, spec.value_format, total, cx, cy, inner)
 
 
 def lower_node(node_id: str, spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Node:
@@ -6485,7 +7528,7 @@ def _table_cell(fmt: Mapping[str, object] | None, withheld: bool, value: float |
     datum's own precision), or empty when the value is missing."""
     if withheld:
         return _WITHHELD_WORD
-    return "" if value is None else _format_value(fmt, 1.0, False, value, value)
+    return "" if value is None else _exact_value_text(fmt, value)
 
 
 def _table_caption(spec: ChartSpec, normalized: bool, plotted: Sequence[_PlottedSeries]) -> Value:
@@ -6506,6 +7549,10 @@ def _series_table(spec: ChartSpec, admitted: list[Mapping[str, object]]) -> Char
     columns: list[tuple[str, Callable[[int], str]]] = [(spec.x_field, lambda i: _string_of(rows[i], spec.x_field))]
     # Phase 2843 (D86) — a faceted chart's facet column follows the x column: it
     # says which panel each row was drawn in.
+    # A histogram's row is a bin, so both its bounds lead (Phase 3127).
+    bin_end = spec.bin_end_field
+    if bin_end is not None:
+        columns.append((bin_end, lambda i: _string_of(rows[i], bin_end)))
     facet_field = _facet_applies(spec)
     if facet_field is not None:
         columns.append((facet_field, lambda i: _string_of(rows[i], facet_field)))
@@ -6591,14 +7638,8 @@ def table_model(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> ChartT
         return None
     if spec.kind == "Heatmap":
         return _heatmap_table(spec, rows)
-    spec = _settled_spec(spec)
-    if spec.series is None and not spec.y_fields:
-        spec = dataclasses.replace(spec, y_fields=tuple(derived_series_fields(spec.x_field, rows)))
+    spec = _named_spec(_settled_spec(spec), rows)
     if len(spec.y_fields) > MAX_SERIES:
         return None
-    # Phase 2843 (D86) — a chart past the facet cap is drawn as the refusal.
-    facet_field = _facet_applies(spec)
-    if facet_field is not None and len(_facet_keys_of(facet_field, rows)) > MAX_FACETS:
-        return None
-    # Phase 3126 — so is a chart of shares holding a negative value.
-    return None if _negative_shares(spec, rows) > 0 else _series_table(spec, rows)
+    # What the lowering refuses is drawn as the refusal and has no table.
+    return _series_table(spec, rows) if _refusal_of(spec, rows) is None else None

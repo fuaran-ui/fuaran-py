@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from fuaran_ui import decode_node, validate_node
 from fuaran_ui.model import Arr, Node, Obj
 
@@ -166,8 +168,18 @@ def test_temporal_narrows_the_scatter_x_numeric_arm() -> None:
     assert [f.code for f in validate_node(_chart_node(kind="Scatter", x_field="day", schema=dated))] == ["FUARAN087"]
 
 
-def test_pie_needs_exactly_one_series() -> None:
-    findings = validate_node(_chart_node(kind="Pie", y_fields=["revenue", "cost"]))
+def test_an_instant_axis_reads_dates_and_a_histogram_reads_numbers() -> None:
+    # Phase 3127 — an Instant axis is a time axis, so FUARAN097 grounds it as it does a
+    # Temporal one; a bin starts at a number, whatever the chart declares its x to mean.
+    timed = [("at", "timestamp_ms"), ("revenue", "float")]
+    assert validate_node(_chart_node(kind="Scatter", x_field="at", schema=timed, x_scale="Instant")) == []
+    assert [f.code for f in validate_node(_chart_node(kind="Line", x_scale="Instant"))] == ["FUARAN097"]
+    assert [f.code for f in validate_node(_chart_node(kind="Histogram"))] == ["FUARAN087"]
+
+
+@pytest.mark.parametrize("kind", ["Pie", "Donut"])
+def test_pie_needs_exactly_one_series(kind: str) -> None:
+    findings = validate_node(_chart_node(kind=kind, y_fields=["revenue", "cost"]))
     assert "FUARAN088" in [f.code for f in findings]
 
 

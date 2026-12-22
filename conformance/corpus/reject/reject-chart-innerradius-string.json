@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"Chart","innerRadius":"60%","kind":"Donut","source":{"$type":"Static","value":[]},"xField":"q","yFields":["v"]},"state":{},"style":{"emphasis":"Normal","tone":"Default","weight":"Standard"}}

@@ -337,6 +337,17 @@ def test_fuaran140_refuses_a_date_that_names_no_calendar_day() -> None:
     ]
 
 
+def test_an_instant_axis_places_an_address_by_its_time_of_day() -> None:
+    """Phase 3127 — two instants of one day have an order, which a Temporal axis discards."""
+    rows = [{"quarter": "2026-01-05T09:00Z", "revenue": 1}]
+    late, early = t.AnnotationDate("2026-01-05T17:00Z"), t.AnnotationDate("2026-01-05T09:00Z")
+    backwards = [t.RangeBand(t.XRange(late, early))]
+    assert _codes(x_scale="Instant", rows=rows, annotations=backwards) == ["FUARAN141"]
+    assert _codes(x_scale="Temporal", rows=rows, annotations=backwards) == []
+    unread = [t.EventMarker(t.AnnotationDate("2026-01-05 09:00"))]
+    assert _codes(x_scale="Instant", rows=rows, annotations=unread) == ["FUARAN140"]
+
+
 def test_fuaran141_refuses_a_backwards_value_band() -> None:
     assert _codes(annotations=[t.RangeBand(t.ValueRange(260, 200))]) == ["FUARAN141"]
 

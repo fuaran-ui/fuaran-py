@@ -14,7 +14,7 @@ import math
 from dataclasses import dataclass
 from typing import TypeGuard, cast
 
-from ..charts import _string_of, _try_parse_day
+from ..charts import _string_of, _try_parse_day, _try_parse_instant
 from ..emission_grammar import find_src_doc_unsafe_reason, is_fuaran_custom_property_name, is_safe_theme_scope_value
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import Position, Slot, slots
@@ -799,14 +799,17 @@ def _check_chart_annotations(kind: Obj, path: str, findings: list[Finding]) -> N
     # so there is no axis form for an address to match or mismatch, and a code
     # that fired on one would report the absence of a space rather than a defect.
     chart_kind = kind.fields.get("kind")
-    if chart_kind == "Pie":
+    if chart_kind in ("Pie", "Donut"):
         return
 
-    temporal_x = kind.fields.get("xScale") == "Temporal"
+    # A continuous axis of dates, or of instants (Phase 3127): the first discards an
+    # address's time of day and the second keeps it.
+    temporal_x = kind.fields.get("xScale") in ("Temporal", "Instant")
+    place_of = _try_parse_instant if kind.fields.get("xScale") == "Instant" else _try_parse_day
     # The x is a BAND axis on exactly the arms the lowering draws bands on: not
-    # Scatter, whose x is a continuous numeric measure, and not a temporal
+    # Scatter or Histogram, whose x is a continuous numeric measure, and not a temporal
     # declaration, whose x is a continuous calendar.
-    band_x = not temporal_x and chart_kind != "Scatter"
+    band_x = not temporal_x and chart_kind not in ("Scatter", "Histogram")
     axis_form = "temporal" if temporal_x else ("band (category)" if band_x else "continuous numeric")
 
     static_keys = _static_x_keys(kind)
@@ -856,7 +859,7 @@ def _check_chart_annotations(kind: Obj, path: str, findings: list[Finding]) -> N
             # Both facts are reported when both hold: a date that does not parse
             # AND sits under a band axis has two separate repairs, and naming one
             # would leave the author fixing it twice.
-            if _try_parse_day(iso) is None:
+            if place_of(iso) is None:
                 findings.append(
                     Finding(
                         "FUARAN140",
@@ -889,7 +892,7 @@ def _check_chart_annotations(kind: Obj, path: str, findings: list[Finding]) -> N
                 return False
             return static_keys.index(ka) > static_keys.index(kb)
         if a.tag == "Date" and b.tag == "Date" and temporal_x:
-            da, db = _try_parse_day(address_text(a)), _try_parse_day(address_text(b))
+            da, db = place_of(address_text(a)), place_of(address_text(b))
             return da is not None and db is not None and da > db
         return False
 
@@ -993,18 +996,18 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
 
     # FUARAN088 (Error) — pie needs exactly one series (the Phase 638 lowering
     # refuses multi-series geometry rather than truncating).
-    if chart_kind == "Pie" and len(y_fields) != 1:
+    if chart_kind in ("Pie", "Donut") and len(y_fields) != 1:
         findings.append(
             Finding(
                 "FUARAN088",
                 f"{path}.yFields",
-                f"a Pie chart carries {len(y_fields)} series — the lowering refuses other than exactly one "
+                f"a {chart_kind} chart carries {len(y_fields)} series — the lowering refuses other than exactly one "
                 "(plot one share column, or switch kind)",
             )
         )
 
     # FUARAN089 (Warning) — `stacked` is dead intent outside Bar/Area.
-    if kind.fields.get("stacked") is True and chart_kind in ("Line", "Scatter", "Pie"):
+    if kind.fields.get("stacked") is True and chart_kind in ("Line", "Scatter", "Pie", "Donut", "Histogram"):
         findings.append(
             Finding(
                 "FUARAN089",
@@ -1070,7 +1073,7 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
     # Pie is NOT excluded here even though the lowering neutralises the
     # declaration: a dead declaration on a pie is still a claim about the column,
     # and the reference raises it wherever the x field is grounded.
-    temporal_x = kind.fields.get("xScale") == "Temporal"
+    temporal_x = kind.fields.get("xScale") in ("Temporal", "Instant")
 
     x_field = kind.fields.get("xField")
     if isinstance(x_field, str):
@@ -1091,7 +1094,8 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
         # than "not numeric", and FUARAN097 above is the rule that governs it.
         # Without the narrowing a correctly-authored time-series scatter would
         # raise a mismatch about the very column it declared.
-        ground(x_field, require_numeric=chart_kind == "Scatter" and not temporal_x)
+        # A bin starts at a number, whatever the chart declares its x to mean (Phase 3127).
+        ground(x_field, require_numeric=chart_kind == "Histogram" or (chart_kind == "Scatter" and not temporal_x))
     # On a Heatmap, yFields[0] is the categorical row field and only yFields[1]
     # is the numeric value field: ground both (FUARAN086), require numeric only
     # outside Heatmap's row slot (FUARAN087).

@@ -4,7 +4,9 @@
 // decoder and writes the reference SERVER renderer's HTML for it, rendered with
 // no host sources, twice: under the default render policy (the chart table
 // offered) to <dir>/<name>.reference.txt, and with the chart table turned off
-// to <dir>/<name>.off.txt. Both are UTF-8 with no BOM and no trailing newline.
+// to <dir>/<name>.off.txt. The layout is named, since the reference draws a chart
+// twice, wide and compact, where none is, and this tier draws the wide one alone.
+// Both are UTF-8 with no BOM and no trailing newline.
 //
 // Regenerate (from a fuaran-dotnet checkout at the reference revision):
 //
@@ -32,8 +34,14 @@ let decodeNode =
   (load "Fuaran.UI.Ops").GetType("Fuaran.UI.Ops.JsonDecode").GetMethod("decodeNodeObj")
 
 let renderModule = (load "Fuaran.UI.Renderer.Server").GetType("Fuaran.UI.Renderer.Server.Render")
-let render = renderModule.GetMethod("render")
-let renderWithPolicy = renderModule.GetMethod("renderWithPolicy")
+let renderWithPolicyAt = renderModule.GetMethod("renderWithPolicyAt")
+
+let wide =
+  (load "Fuaran.UI.Charts").GetTypes()
+  |> Array.find (fun t -> t.Name = "ChartLayout" && FSharpType.IsUnion t)
+  |> FSharpType.GetUnionCases
+  |> Array.find (fun c -> c.Name = "Wide")
+  |> fun c -> FSharpValue.MakeUnion(c, [||])
 
 let emptyRegistry =
   (load "Fuaran.UI.Renderer.Server").GetType("Fuaran.UI.Renderer.Server.Registry").GetProperty("empty").GetValue(null)
@@ -43,13 +51,13 @@ let core = load "Fuaran.UI.Renderer.Core"
 let noSources =
   core.GetType("Fuaran.UI.Renderer.BindingResolver").GetProperty("empty").GetValue(null)
 
+let defaults =
+  core.GetTypes()
+  |> Array.find (fun t -> t.FullName.EndsWith "RenderPolicyModule")
+  |> fun m -> m.GetProperty("defaults").GetValue(null)
+
 // `{ RenderPolicy.defaults with ChartTable = ChartTablePolicy.Off }`, by reflection.
 let offPolicy =
-  let defaults =
-    core.GetTypes()
-    |> Array.find (fun t -> t.FullName.EndsWith "RenderPolicyModule")
-    |> fun m -> m.GetProperty("defaults").GetValue(null)
-
   let recordType = defaults.GetType()
   let fields = FSharpType.GetRecordFields recordType
   let values = FSharpValue.GetRecordFields defaults
@@ -70,6 +78,7 @@ for file in Directory.GetFiles(dir, "*.json") |> Array.sort do
     failwithf "%s: decode failed: %A" file (resultType.GetProperty("ErrorValue").GetValue(result))
 
   let node = resultType.GetProperty("ResultValue").GetValue(result)
+  let render policy = renderWithPolicyAt.Invoke(null, [| policy; wide; emptyRegistry; noSources; node |]) :?> string
   let stem = Path.Combine(dir, Path.GetFileNameWithoutExtension file)
-  write (stem + ".reference.txt") (render.Invoke(null, [| noSources; node |]) :?> string)
-  write (stem + ".off.txt") (renderWithPolicy.Invoke(null, [| offPolicy; emptyRegistry; noSources; node |]) :?> string)
+  write (stem + ".reference.txt") (render defaults)
+  write (stem + ".off.txt") (render offPolicy)

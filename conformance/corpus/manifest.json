@@ -2290,6 +2290,15 @@
       "description": "Visualisation/Chart (Phase 881 — dataLabels: values written onto the picture)"
     },
     {
+      "id": "chart-donut",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-donut.json",
+      "expectedFile": "nodes/chart-donut.json",
+      "description": "Visualisation/Chart (Phase 3127 — Donut: innerRadius and centreLabel)"
+    },
+    {
       "id": "chart-exportable-1",
       "kind": "node-round-trip",
       "since": "0.124.0",
@@ -2297,6 +2306,15 @@
       "inputFile": "nodes/chart-exportable-1.json",
       "expectedFile": "nodes/chart-exportable-1.json",
       "description": "Visualisation/Chart (Phase 2768 exportable, the only new member)"
+    },
+    {
+      "id": "chart-histogram",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-histogram.json",
+      "expectedFile": "nodes/chart-histogram.json",
+      "description": "Visualisation/Chart (Phase 3127 — Histogram: binEndField)"
     },
     {
       "id": "chart-legend-position",
@@ -2317,6 +2335,15 @@
       "description": "Visualisation/Chart (Phase 3126 — normalized: stacks drawn as shares)"
     },
     {
+      "id": "chart-scales-and-curve",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-scales-and-curve.json",
+      "expectedFile": "nodes/chart-scales-and-curve.json",
+      "description": "Visualisation/Chart (Phase 3127 — yScale, y2Scale, Instant, curve, markers and EndsWithSeries)"
+    },
+    {
       "id": "chart-series",
       "kind": "node-round-trip",
       "since": "0.125.0",
@@ -2333,6 +2360,15 @@
       "inputFile": "nodes/chart-state-rows.json",
       "expectedFile": "nodes/chart-state-rows.json",
       "description": "Visualisation/Chart (Phase 663/665 — chart on the editable grid's state key)"
+    },
+    {
+      "id": "chart-symlog",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-symlog.json",
+      "expectedFile": "nodes/chart-symlog.json",
+      "description": "Visualisation/Chart (Phase 3127 — a symmetric logarithmic scale and its threshold, and a linear curve)"
     },
     {
       "id": "chart-temporal-x",
@@ -6555,6 +6591,26 @@
       "description": "chart range band whose pair runs from its upper value to its lower one — a band names an interval, and swapping the ends silently would draw one the author did not describe (Phase 1492)"
     },
     {
+      "id": "reject-chart-curve-unknown",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-curve-unknown.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.curve",
+      "description": "A Chart curve no line has (Phase 3127)"
+    },
+    {
+      "id": "reject-chart-innerradius-string",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-innerradius-string.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.innerRadius",
+      "description": "A Donut innerRadius written as a percentage, not as a share of the radius (Phase 3127)"
+    },
+    {
       "id": "reject-chart-series-missing-field",
       "kind": "reject",
       "since": "0.125.0",
@@ -6573,6 +6629,36 @@
       "expectedErrorCode": "UNKNOWN_DU_CASE",
       "expectedPath": "$.kind.series[1].kind",
       "description": "A Chart series drawn as a Scatter, which is a chart's kind and no series' (Phase 3126)"
+    },
+    {
+      "id": "reject-chart-symlog-missing-threshold",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-symlog-missing-threshold.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.yScale.linearThreshold",
+      "description": "A SymLog with no linearThreshold, which is the part of the axis it draws to scale (Phase 3127)"
+    },
+    {
+      "id": "reject-chart-yscale-string",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-yscale-string.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.yScale",
+      "description": "A Chart yScale spelled as a bare STRING. SymLog has a member of its own, so every scale is a tagged object (Phase 3127)"
+    },
+    {
+      "id": "reject-chart-yscale-unknown-case",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-yscale-unknown-case.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.yScale.$type",
+      "description": "A Chart yScale no axis has: a logarithm is to base ten (Phase 3127)"
     },
     {
       "id": "reject-choose-missing-whentrue",

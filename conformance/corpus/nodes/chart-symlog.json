@@ -1,0 +1,1 @@
+{"id":"chart-symlog","kind":{"$type":"Chart","curve":"linear","kind":"Line","source":{"$type":"Query","name":"ledger"},"xField":"day","yFields":["balance"],"yScale":{"$type":"SymLog","linearThreshold":0.5}}}

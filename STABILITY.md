@@ -68,6 +68,31 @@ corpus, not by this file.
 - `conformance/corpus` (the bundled snapshot, `idl.json` and `schema.json`) is re-synced to the corpus commit that adds
   the vectors, and `conformance/host-capability-manifest.json` claims the constructs.
 
+### additive & wire-shape change — scales, instants, curves, a donut and a histogram (Phase 3127, D91)
+
+- `fuaran_ui.schema.types`: `ChartYScale` (`IncludeZeroScale`, `FitDataScale`, `Log10Scale`, `SymLogScale`), and on
+  `Chart` the members `y_scale`, `y2_scale`, `curve`, `markers`, `inner_radius`, `centre_label` and `bin_end_field`. The
+  chart kinds gain `Donut` and `Histogram`, the x scales `Instant`, the legend positions `EndsWithSeries`. All seven
+  members are omitted from the wire at their defaults, so every chart authored before them encodes byte-for-byte as it
+  did. The decoder refuses an unknown case and a `SymLog` with no `linearThreshold`.
+- `fuaran_ui.ui`: `fuaran.chart(...)` gains the same keywords.
+- `fuaran_ui.charts`: `ChartSpec` gains the seven members. The lowering follows the specification's rules (§3.6.48),
+  byte-identical to the reference on every `chart-lowering/forms/` vector (the drawing, the diagnostics and the table).
+  `ChartRefusal` gains the codes `non-positive-on-log`, `not-an-instant` and `bin-*`, and the layout diagnostics the
+  finding `series-labels-unplaced`. `LEGEND_POSITIONS`, `X_SCALES` and `LOWERED_KINDS` gain the new names.
+- **Three things change in charts that use none of this (behavioural).** A point with no neighbour is marked: a line
+  through it has no length, so it was a value the chart held and did not show. A refused chart shows its reason, wrapped
+  under its title, where it was an empty box to a reader who can see it; the accessible text is unchanged, and a pie
+  whose slices cannot be drawn now says why too. And a tick on an axis stepped finer than a hundredth is no longer
+  rounded to two decimals.
+- `fuaran_ui.renderer`: the chart members reach the lowering, and `render_markdown` tabulates where a histogram's bins
+  end beside where they start.
+- `fuaran_ui.validator`: `FUARAN087` reads a histogram's x as a number; `FUARAN097` and `FUARAN137`–`FUARAN141` read an
+  `Instant` axis as dates with their time of day; `FUARAN088` and `FUARAN089` cover a `Donut`, and `FUARAN089` a
+  `Histogram`.
+- `conformance/corpus` (the bundled snapshot, `idl.json` and `schema.json`) is re-synced to the corpus commit that adds
+  the vectors, and `conformance/host-capability-manifest.json` claims the constructs.
+
 ### behavioural — a withheld row's values stay out of the Markdown table
 
 - `fuaran_ui.renderer`: `render_markdown` under `MarkdownOptions(charts="table")` honours a chart's `withheldField`

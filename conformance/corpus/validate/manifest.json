@@ -887,6 +887,58 @@
           "path": "$"
         }
       ]
+    },
+    {
+      "id": "validate-chart-log-scale-under-bars",
+      "description": "A Chart whose bars stand on a logarithmic axis (FUARAN212): a bar is as long as its value only from zero, which that axis does not have. The finding is on the chart, at $.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Bar\",\"source\":{\"$type\":\"Static\",\"value\":[{\"away\":2,\"home\":1,\"month\":\"Jan\"}]},\"xField\":\"month\",\"yFields\":[\"home\"],\"yScale\":{\"$type\":\"Log10\"}}}",
+      "expected": [
+        {
+          "code": "FUARAN212",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-chart-log-scale-holding-zero",
+      "description": "A Chart that draws a zero on a logarithmic axis (FUARAN212). The row is static, so it is refused before it is drawn.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Line\",\"source\":{\"$type\":\"Static\",\"value\":[{\"home\":3,\"month\":\"Jan\"},{\"home\":0,\"month\":\"Feb\"}]},\"xField\":\"month\",\"yFields\":[\"home\"],\"yScale\":{\"$type\":\"Log10\"}}}",
+      "expected": [
+        {
+          "code": "FUARAN212",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-histogram-overlapping-bins",
+      "description": "A Histogram whose second bin starts inside its first (FUARAN213): the values they share would be counted twice.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"binEndField\":\"to\",\"kind\":\"Histogram\",\"source\":{\"$type\":\"Static\",\"value\":[{\"from\":0,\"people\":4,\"to\":10},{\"from\":5,\"people\":9,\"to\":15}]},\"xField\":\"from\",\"yFields\":[\"people\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN213",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-donut-without-a-hole",
+      "description": "A Donut whose hole is as wide as the ring (FUARAN214), which leaves nothing to draw.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"innerRadius\":1,\"kind\":\"Donut\",\"source\":{\"$type\":\"Static\",\"value\":[{\"amount\":3,\"channel\":\"Search\"}]},\"xField\":\"channel\",\"yFields\":[\"amount\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN214",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
     }
   ]
 }

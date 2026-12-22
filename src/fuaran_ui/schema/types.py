@@ -61,6 +61,7 @@ ChartDataLabels = _g.ChartDataLabels
 #: pre-emit validator grounds the declaration against the column type where the
 #: schema is statically known (FUARAN097).
 ChartXScale = _g.ChartXScale
+CurveMethod = _g.CurveMethod
 ChartSeriesKind = _g.ChartSeriesKind
 ChartSeriesAxis = _g.ChartSeriesAxis
 ChartSeriesRole = _g.ChartSeriesRole
@@ -3131,6 +3132,49 @@ means and the lowering picks the colours. No colour crosses the wire. Read by a
 ``Heatmap`` only; any other kind carrying it is refused pre-emit (FUARAN169)."""
 
 
+@dataclass(frozen=True)
+class IncludeZeroScale:
+    """Phase 3127 (D91) — a value axis from zero, which is what absence means too."""
+
+    def to_wire(self) -> Value:
+        return _obj("IncludeZero", {})
+
+
+@dataclass(frozen=True)
+class FitDataScale:
+    """Phase 3127 (D91) — a value axis fitted to its data, which need not reach zero.
+    The chart says so in words. For lines and scatter points alone (FUARAN212)."""
+
+    def to_wire(self) -> Value:
+        return _obj("FitData", {})
+
+
+@dataclass(frozen=True)
+class Log10Scale:
+    """Phase 3127 (D91) — a value axis of decades. A value at or below zero has no place
+    on it: the chart is refused by name, never drawn without the value."""
+
+    def to_wire(self) -> Value:
+        return _obj("Log10", {})
+
+
+@dataclass(frozen=True)
+class SymLogScale:
+    """Phase 3127 (D91) — decades either side of zero, and linear within
+    ``linear_threshold`` of it, which is finite and above zero."""
+
+    linear_threshold: float
+
+    def to_wire(self) -> Value:
+        return _obj("SymLog", {"linearThreshold": self.linear_threshold})
+
+
+ChartYScale = IncludeZeroScale | FitDataScale | Log10Scale | SymLogScale
+"""Phase 3127 (D91) — what a value axis is scaled by. Any but the first needs every mark
+read against the axis to be a line, or the chart to be a Scatter: a bar's length and an
+area's height are their value only on a linear axis from zero (FUARAN212)."""
+
+
 # ── The row feed (WIRE_FORMAT.md §5 "Row payloads") ────────────────────────
 #
 # Phase 1960 — "The two encode refusals". A row cell holding an ``int`` outside
@@ -3285,19 +3329,35 @@ class Chart:
     y2_title: TextSource | None = None
     y2_format: Format | None = None
     fact_field: str | None = None
+    #: Phase 3127 (D91) — the analytical forms: what each value axis is scaled by; how a
+    #: line or an area runs between its points, and whether each point is marked (omitted
+    #: when false); a Donut's hole as a share of its radius, and the name of the total
+    #: written in it; and the column holding where each of a Histogram's bins ends.
+    y_scale: ChartYScale | None = None
+    y2_scale: ChartYScale | None = None
+    curve: CurveMethod | None = None
+    markers: bool = False
+    inner_radius: float | None = None
+    centre_label: TextSource | None = None
+    bin_end_field: str | None = None
 
     def to_wire(self) -> Obj:
         return _obj(
             "Chart",
             {
                 "annotations": list(self.annotations) if self.annotations is not None else None,
+                "binEndField": self.bin_end_field,
+                "centreLabel": self.centre_label,
+                "curve": self.curve,
                 "dataLabels": self.data_labels,
                 "exportable": True if self.exportable else None,
                 "facetField": self.facet_field,
                 "factField": self.fact_field,
+                "innerRadius": self.inner_radius,
                 "interval": self.interval,
                 "kind": self.kind,
                 "legendPosition": self.legend_position,
+                "markers": True if self.markers else None,
                 "normalized": True if self.normalized else None,
                 "onPointClick": CLOSURE if self.on_point_click else None,
                 "orientation": None if self.orientation == "Vertical" else self.orientation,
@@ -3318,8 +3378,10 @@ class Chart:
                 "xScale": self.x_scale,
                 "xTitle": self.x_title,
                 "y2Format": self.y2_format,
+                "y2Scale": self.y2_scale,
                 "y2Title": self.y2_title,
                 "yFields": list(self.y_fields),
+                "yScale": self.y_scale,
                 "yTitle": self.y_title,
             },
         )

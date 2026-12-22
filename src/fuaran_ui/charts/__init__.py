@@ -6551,20 +6551,25 @@ def _series_table(spec: ChartSpec, admitted: list[Mapping[str, object]]) -> Char
     )
 
 
+def _heatmap_cell_rows[RowT: Mapping[str, object]](
+    x_field: str, row_field: str, rows: Sequence[RowT]
+) -> list[tuple[str, str, RowT]]:
+    """A heatmap's cells as ``(x, row, source row)``, in data order: the first row of
+    an (x, row) pair is the cell, and a later row of the pair is never read."""
+    cells: dict[tuple[str, str], RowT] = {}
+    for r in rows:
+        cells.setdefault((_string_of(r, x_field), _string_of(r, row_field)), r)
+    return [(x, y, r) for (x, y), r in cells.items()]
+
+
 def _heatmap_table(spec: ChartSpec, rows: list[Mapping[str, object]]) -> ChartTable | None:
     row_field = spec.y_fields[0] if spec.y_fields else ""
     value_field = spec.y_fields[1] if len(spec.y_fields) >= 2 else ""
-    keyed = [(_string_of(r, spec.x_field), _string_of(r, row_field), r) for r in rows]
-    x_keys = dict.fromkeys(k[0] for k in keyed)
-    row_keys = dict.fromkeys(k[1] for k in keyed)
-    if len(x_keys) * len(row_keys) > MAX_HEATMAP_CELLS:
+    keyed = _heatmap_cell_rows(spec.x_field, row_field, rows)
+    if len({x for x, _, _ in keyed}) * len({y for _, y, _ in keyed}) > MAX_HEATMAP_CELLS:
         return None
-    seen: set[tuple[str, str]] = set()
     cells: list[tuple[str, ...]] = []
     for x, y, r in keyed:
-        if (x, y) in seen:
-            continue
-        seen.add((x, y))
         withheld = _is_withheld_row(spec.withheld_field, r)
         cells.append((x, y, _table_cell(spec.value_format, withheld, _present_value_of(r, value_field))))
     return ChartTable(

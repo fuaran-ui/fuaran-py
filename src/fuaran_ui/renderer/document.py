@@ -745,8 +745,19 @@ class _MarkdownRenderer:
         (Phase 2872), through the lowering's own rule. More than ``MAX_SERIES`` of them is
         the refusal drawing and no data table, so it is ``None`` here too: never a table
         silently cut to the cap.
+
+        A row the chart's ``withheldField`` marks WITHHELD keeps its category and prints
+        the data table's own word in place of every value (WIRE_FORMAT §3.6.36). A heatmap
+        row's categories are its x and its row field, and a chart that can withhold prints
+        one row per cell, by the lowering's rule that a later row of a pair is never read.
         """
-        from ..charts import MAX_SERIES, derived_series_fields
+        from ..charts import (
+            _WITHHELD_WORD,
+            MAX_SERIES,
+            _heatmap_cell_rows,
+            _is_withheld_row,
+            derived_series_fields,
+        )
 
         resolved = resolve_source(fields.get("source"), self.sources)
         if not isinstance(resolved, Arr) or not resolved.items:
@@ -767,7 +778,19 @@ class _MarkdownRenderer:
             if len(y_fields) > MAX_SERIES:
                 return None
         names = [x_field, *y_fields]
-        rows = [[escape_cell(_cell_text(row.fields.get(name))) for name in names] for row in objects]
+        records = [row.fields for row in objects]
+        withheld_src = fields.get("withheldField")
+        withheld_field = withheld_src if isinstance(withheld_src, str) else None
+        categories = {x_field}
+        if withheld_field is not None and fields.get("kind") == "Heatmap":
+            row_field = next((y for y in y_fields_raw.items if isinstance(y, str)), "")
+            categories.add(row_field)
+            records = [r for _, _, r in _heatmap_cell_rows(x_field, row_field, records)]
+
+        def cell(record: dict[str, Value], withheld: bool, name: str) -> str:
+            return _WITHHELD_WORD if withheld and name not in categories else escape_cell(_cell_text(record.get(name)))
+
+        rows = [[cell(r, _is_withheld_row(withheld_field, r), name) for name in names] for r in records]
         table = self._gfm_table([escape_cell(n) for n in names], rows)
         title = fields.get("title")
         caption = self._text(title) if title is not None else ""

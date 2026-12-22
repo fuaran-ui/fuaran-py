@@ -68,6 +68,15 @@ corpus, not by this file.
 - `conformance/corpus` (the bundled snapshot, `idl.json` and `schema.json`) is re-synced to the corpus commit that adds
   the vectors, and `conformance/host-capability-manifest.json` claims the constructs.
 
+### behavioural — a withheld row's values stay out of the Markdown table
+
+- `fuaran_ui.renderer`: `render_markdown` under `MarkdownOptions(charts="table")` honours a chart's `withheldField`
+  (§3.6.36). A row whose flag is the boolean `true` keeps its category (a heatmap row its x and its row key) and prints
+  `withheld` in place of every value, as the HTML data table does; a heatmap that names the member prints one row per
+  cell, the first row of a pair. Until now the table printed the suppressed values, and 0.14.0 does so too: a document
+  already written from such a chart carries them. A chart with no `withheldField` prints the same bytes as before, and
+  no other projection moves.
+
 ## 0.14.0
 
 ### breaking in appearance — the reference stylesheet's new look: a style is painted once, and no automatic frame (Phase 3205)

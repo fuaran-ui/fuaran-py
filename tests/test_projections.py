@@ -28,10 +28,12 @@ from fuaran_ui.renderer import (
     EmailOptions,
     MarkdownOptions,
     lint,
+    project_speech,
     render_email,
     render_email_document,
     render_html,
     render_markdown,
+    speech_plain_text,
 )
 from fuaran_ui.renderer import document as doc
 from fuaran_ui.renderer import email as digest
@@ -42,6 +44,7 @@ from fuaran_ui.renderer.projection import (
     missing_kinds,
     unknown_kinds,
 )
+from fuaran_ui.schema.types import ChartInterval, ChartSeriesSpec, ChartSort
 from fuaran_ui.ui import binding, node
 from fuaran_ui.ui import fuaran as F
 
@@ -380,6 +383,134 @@ def test_a_chart_deriving_more_series_than_the_cap_offers_no_table() -> None:
     at_cap = [{"region": r, **{f"s{i:02d}": i for i in range(MAX_SERIES)}} for r in ("EMEA", "APAC")]
     md = render_markdown(_series_chart(at_cap, []), options=MarkdownOptions(charts="table"))
     assert f"| s{MAX_SERIES - 1:02d} |" in md
+
+
+# ── A withheld row's values reach no reader (WIRE_FORMAT §3.6.36) ───────────
+
+#: The value a disclosure gate suppressed: no projection may print it.
+_SECRET = 918273
+
+_WITHHELD_ROWS = [
+    {"region": "EMEA", "units": 3, "cost": 1.5, "suppressed": False},
+    {"region": "APAC", "units": _SECRET, "cost": _SECRET + 1, "suppressed": True},
+]
+
+
+def _withheld_table(rows: list[dict], **chart) -> str:
+    chart = {"kind": "Bar", "x_field": "region", "withheld_field": "suppressed", **chart}
+    tree = _decoded(node.bare(F.chart("c", source=binding.static(rows), title="Mix", **chart)))
+    return render_markdown(tree, options=MarkdownOptions(charts="table"))
+
+
+@pytest.mark.parametrize(
+    ("named", "header"),
+    [
+        pytest.param({"y_fields": ["units", "cost"]}, "| region | units | cost |", id="yFields"),
+        pytest.param(
+            {"series": [ChartSeriesSpec("units"), ChartSeriesSpec("cost", kind="Line")]},
+            "| region | units | cost |",
+            id="series",
+        ),
+        pytest.param({"y_fields": []}, "| region | cost | units |", id="derived"),
+    ],
+)
+def test_a_withheld_row_keeps_its_category_and_prints_no_value(named: dict, header: str) -> None:
+    md = _withheld_table(_WITHHELD_ROWS, **named)
+    assert header in md
+    assert "| APAC | withheld | withheld |" in md
+    assert str(_SECRET)[:5] not in md
+    assert "1.5" in md  # a released row keeps its values
+
+
+def test_a_withheld_heatmap_cell_keeps_both_its_keys_and_the_first_row_of_a_pair_wins() -> None:
+    rows = [
+        {"region": "EMEA", "quarter": "Q1", "units": 3, "suppressed": False},
+        {"region": "APAC", "quarter": "Q1", "units": _SECRET, "suppressed": True},
+        # The pair is withheld already: a later row of it is never read.
+        {"region": "APAC", "quarter": "Q1", "units": _SECRET, "suppressed": False},
+        # The pair is released already: a later withheld row does not change it.
+        {"region": "EMEA", "quarter": "Q1", "units": _SECRET, "suppressed": True},
+    ]
+    md = _withheld_table(rows, kind="Heatmap", y_fields=["quarter", "units"])
+    body = [line for line in md.splitlines() if line.startswith("|")][2:]
+    assert body == ["| EMEA | Q1 | 3 |", "| APAC | Q1 | withheld |"]
+
+
+@pytest.mark.parametrize("flag", ["true", 1, None, False])
+def test_only_the_boolean_true_withholds_a_row(flag: object) -> None:
+    rows = [{"region": "APAC", "units": 41, "suppressed": flag}]
+    md = _withheld_table(rows, y_fields=["units"])
+    assert "| APAC | 41 |" in md
+    assert "withheld" not in md
+
+
+def _withheld_probe(secret: float, kind: str, extra: dict) -> Node:
+    """A chart whose one withheld row holds ``secret`` in every column a mark could read."""
+
+    def row(i: int, value: float, withheld: bool) -> dict:
+        return {"x": i, "cat": f"c{i}", "row": "r", "a": value, "b": value, "lo": value - 1, "hi": value + 1} | {
+            "size": value,
+            "suppressed": withheld,
+        }
+
+    rows = [row(1, 10, False), row(2, secret, True), row(3, 30, False)]
+    y_fields = {"Heatmap": ["row", "a"], "Pie": ["a"]}.get(kind, ["a", "b"])
+    chart = {"y_fields": y_fields, "x_field": "x" if kind == "Scatter" else "cat", "data_labels": "Ends"} | extra
+    if "series" in chart:
+        del chart["y_fields"]
+    return _decoded(
+        node.bare(
+            F.chart(
+                "c",
+                source=binding.static(rows),
+                kind=kind,
+                title="Mix",
+                withheld_field="suppressed",
+                exportable=True,
+                **chart,
+            )
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "extra"),
+    [
+        *[pytest.param(k, {}, id=k) for k in ("Bar", "Line", "Area", "Scatter", "Pie", "Heatmap")],
+        pytest.param("Bar", {"stacked": True}, id="stacked"),
+        pytest.param("Bar", {"stacked": True, "normalized": True}, id="normalized"),
+        pytest.param("Bar", {"orientation": "Horizontal"}, id="horizontal"),
+        pytest.param("Bar", {"facet_field": "row"}, id="facets"),
+        pytest.param("Bar", {"y_fields": []}, id="derived"),
+        pytest.param("Bar", {"sort_by": ChartSort("a", "desc")}, id="sorted"),
+        pytest.param("Line", {"y_fields": ["a"], "interval": ChartInterval("lo", "hi")}, id="interval"),
+        pytest.param("Scatter", {"size_field": "size"}, id="sized"),
+        pytest.param(
+            "Bar",
+            {"series": [ChartSeriesSpec("a"), ChartSeriesSpec("b", kind="Line", axis="Secondary")]},
+            id="series",
+        ),
+    ],
+)
+def test_no_projection_depends_on_a_withheld_value(kind: str, extra: dict) -> None:
+    """The strongest form of the rule: change what was withheld and no output moves, so
+    neither a cell, a label, a mark's geometry nor an axis can say anything about it."""
+
+    def outputs(secret: float) -> list[str]:
+        tree = _withheld_probe(secret, kind, extra)
+        return [
+            render_html(tree),
+            render_markdown(tree, options=MarkdownOptions(charts="svg")),
+            render_markdown(tree, options=MarkdownOptions(charts="table")),
+            render_email(tree),
+            speech_plain_text(project_speech(tree)[0]),
+        ]
+
+    first, second = outputs(_SECRET), outputs(-4.25)
+    assert "<svg" in first[0] and "<table" in first[0]
+    assert "<svg" in first[1]
+    assert "withheld" in first[2]
+    assert first == second
 
 
 def test_table_mode_output_survives_the_section_14_renderer() -> None:

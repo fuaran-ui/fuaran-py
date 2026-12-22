@@ -102,8 +102,7 @@ corpus, not by this file.
   draws a chart as it would without them, and does not read a window that is in state.
 - The reference stylesheet copy gains the classes a live page explores a chart by, and its vocabulary fingerprint moves to
   `fv1:8629c6758f8a9b6e`.
-- `conformance/corpus` is re-synced to the corpus commit that adds the vectors, and
-  `conformance/host-capability-manifest.json` claims the constructs.
+- `conformance/corpus` is re-synced to the corpus commit that adds the vectors.
 
 ### behavioural — a withheld row's values stay out of the Markdown table
 

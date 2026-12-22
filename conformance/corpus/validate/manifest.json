@@ -939,6 +939,45 @@
           "path": "$"
         }
       ]
+    },
+    {
+      "id": "validate-chart-navigator-without-a-key",
+      "description": "A Chart with a navigator and no viewportStateKey (FUARAN215): the navigator moves a window, and there is no key to hold one.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Line\",\"showNavigator\":true,\"source\":{\"$type\":\"Static\",\"value\":[{\"home\":3,\"month\":\"Jan\"}]},\"xField\":\"month\",\"yFields\":[\"home\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN215",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-chart-one-key-for-window-and-selection",
+      "description": "A Chart that holds its window and its selection under one key (FUARAN215), so selecting would zoom.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"brushStateKey\":\"view\",\"kind\":\"Line\",\"source\":{\"$type\":\"Static\",\"value\":[{\"home\":3,\"month\":\"Jan\"}]},\"viewportStateKey\":\"view\",\"xField\":\"month\",\"yFields\":[\"home\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN215",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-pie-with-a-window",
+      "description": "A Pie that declares viewportStateKey (FUARAN172). It has no x axis to draw a part of.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Pie\",\"source\":{\"$type\":\"Static\",\"value\":[{\"amount\":3,\"channel\":\"Search\"}]},\"viewportStateKey\":\"view\",\"xField\":\"channel\",\"yFields\":[\"amount\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN172",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
     }
   ]
 }

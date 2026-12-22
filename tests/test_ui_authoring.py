@@ -1530,6 +1530,19 @@ def _authored() -> dict[str, t.UiNode]:
                 exportable=True,
             )
         ),
+        "chart-exploration": node.bare(
+            fuaran.chart(
+                "chart-exploration",
+                source=binding.query("traffic"),
+                x_field="day",
+                y_fields=["sessions"],
+                kind="Line",
+                x_scale="Temporal",
+                viewport_state_key="traffic.window",
+                brush_state_key="traffic.selection",
+                show_navigator=True,
+            )
+        ),
         "chart-legend-position": node.bare(
             fuaran.chart(
                 "chart-legend-position",

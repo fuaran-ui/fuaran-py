@@ -1,0 +1,1 @@
+{"id":"chart-exploration","kind":{"$type":"Chart","brushStateKey":"traffic.selection","kind":"Line","showNavigator":true,"source":{"$type":"Query","name":"traffic"},"viewportStateKey":"traffic.window","xField":"day","xScale":"Temporal","yFields":["sessions"]}}

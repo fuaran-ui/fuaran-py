@@ -2299,6 +2299,15 @@
       "description": "Visualisation/Chart (Phase 3127 — Donut: innerRadius and centreLabel)"
     },
     {
+      "id": "chart-exploration",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-exploration.json",
+      "expectedFile": "nodes/chart-exploration.json",
+      "description": "Visualisation/Chart (Phase 3128 — viewportStateKey, brushStateKey and showNavigator)"
+    },
+    {
       "id": "chart-exportable-1",
       "kind": "node-round-trip",
       "since": "0.124.0",
@@ -6631,6 +6640,16 @@
       "description": "A Chart series drawn as a Scatter, which is a chart's kind and no series' (Phase 3126)"
     },
     {
+      "id": "reject-chart-shownavigator-string",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-shownavigator-string.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.showNavigator",
+      "description": "A Chart showNavigator spelled as a STRING (Phase 3128)"
+    },
+    {
       "id": "reject-chart-symlog-missing-threshold",
       "kind": "reject",
       "since": "0.125.0",
@@ -6639,6 +6658,16 @@
       "expectedErrorCode": "MISSING_FIELD",
       "expectedPath": "$.kind.yScale.linearThreshold",
       "description": "A SymLog with no linearThreshold, which is the part of the axis it draws to scale (Phase 3127)"
+    },
+    {
+      "id": "reject-chart-viewportstatekey-window",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-viewportstatekey-window.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.viewportStateKey",
+      "description": "A Chart viewportStateKey holding a window rather than the name of the State key that holds one (Phase 3128)"
     },
     {
       "id": "reject-chart-yscale-string",

@@ -1536,6 +1536,9 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         inner_radius: float | None = None,
         centre_label: t.TextInput | None = None,
         bin_end_field: str | None = None,
+        viewport_state_key: str | None = None,
+        brush_state_key: str | None = None,
+        show_navigator: bool = False,
     ) -> UiNode:
         """Every slot past ``stacked`` is ABSENT (or at its omitted default) by default, so a chart
         authored before they existed encodes byte-for-byte as it did.
@@ -1550,6 +1553,10 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         points; ``curve`` and ``markers`` say how a line or an area is drawn; ``inner_radius``
         and ``centre_label`` are a ``Donut``'s; ``bin_end_field`` is where each of a
         ``Histogram``'s bins ends, as ``x_field`` is where it starts.
+
+        ``viewport_state_key`` and ``brush_state_key`` (Phase 3128) name the ``State`` a live
+        page keeps a reader's zoom and selection in, and ``show_navigator`` draws the whole
+        axis under a chart that zooms. This package's own pages draw the whole axis.
         """
         spec = t.Chart(
             source,
@@ -1588,6 +1595,9 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             inner_radius=inner_radius,
             centre_label=_text(centre_label) if centre_label is not None else None,
             bin_end_field=bin_end_field,
+            viewport_state_key=viewport_state_key,
+            brush_state_key=brush_state_key,
+            show_navigator=show_navigator,
         )
         return _node(id, spec, accessibility.chart)
 

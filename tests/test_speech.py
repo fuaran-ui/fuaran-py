@@ -233,6 +233,7 @@ AWAITING_REFERENCE: dict[str, str] = {
     "chart-histogram": "ChartKind.Histogram, which the pinned reference predates (Phase 3127)",
     "chart-scales-and-curve": "Chart.yScale and curve, which the pinned reference predates (Phase 3127)",
     "chart-symlog": "Chart.yScale and curve, which the pinned reference predates (Phase 3127)",
+    "chart-exploration": "Chart.viewportStateKey, which the pinned reference predates (Phase 3128)",
     "drawing-dash-and-fact": "DrawStyle.strokeDash and factId, which the pinned reference predates (Phase 3126)",
 }
 

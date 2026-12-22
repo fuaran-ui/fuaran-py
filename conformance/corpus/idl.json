@@ -2149,6 +2149,46 @@
         },
         {
           "annotations": {
+            "doc": "The State key a reader's zoom is held under: the window's ends at `<key>.from` and `<key>.to`, each a number, an instant as the x column writes it, or a category. The chart is drawn over that window, and over its whole axis while either end is absent or names no place on it. Charts naming one key share a window and a crosshair. Not for a pie, a donut, a heatmap, a faceted or a horizontal chart (FUARAN172, FUARAN207)."
+          },
+          "name": "viewportStateKey",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The State key a reader's selection along the x axis is held under, for the rest of the page to filter by: `<key>.from` and `<key>.to` as `viewportStateKey` has them, with `<key>.values` listing the categories inside it on a category axis and `<key>.yFrom` and `<key>.yTo` bounding the values on a `Scatter`. Clearing it removes them. Refused where `viewportStateKey` is."
+          },
+          "name": "brushStateKey",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Draw the whole axis small below the plot, with the zoomed window on it to move and resize. Needs `viewportStateKey` (FUARAN215). Omitted means `false`."
+          },
+          "name": "showNavigator",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "bool",
+              "value": false
+            }
+          },
+          "type": {
+            "$type": "bool"
+          }
+        },
+        {
+          "annotations": {
             "doc": "An in-process handler called with the clicked point's row; it travels on the wire only as a `\"<closure>\"` sentinel."
           },
           "name": "onPointClick",

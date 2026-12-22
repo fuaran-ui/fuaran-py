@@ -93,6 +93,18 @@ corpus, not by this file.
 - `conformance/corpus` (the bundled snapshot, `idl.json` and `schema.json`) is re-synced to the corpus commit that adds
   the vectors, and `conformance/host-capability-manifest.json` claims the constructs.
 
+### additive & wire-shape change — a chart names the state a reader's zoom and selection are kept in (Phase 3128, D92)
+
+- `fuaran_ui.schema.types`: `Chart` gains `viewport_state_key`, `brush_state_key` and `show_navigator`, and
+  `fuaran.chart(...)` the same keywords. All three are omitted from the wire at their defaults, so every chart authored
+  before them encodes byte-for-byte as it did.
+- **This host draws the whole axis.** A live page acts on the three members; a page `fuaran_ui` renders is static, so it
+  draws a chart as it would without them, and does not read a window that is in state.
+- The reference stylesheet copy gains the classes a live page explores a chart by, and its vocabulary fingerprint moves to
+  `fv1:8629c6758f8a9b6e`.
+- `conformance/corpus` is re-synced to the corpus commit that adds the vectors, and
+  `conformance/host-capability-manifest.json` claims the constructs.
+
 ### behavioural — a withheld row's values stay out of the Markdown table
 
 - `fuaran_ui.renderer`: `render_markdown` under `MarkdownOptions(charts="table")` honours a chart's `withheldField`

@@ -758,6 +758,11 @@ instants to the millisecond, in UTC. Data-bearing shapes carry a derivation-base
 suite certifies **every** golden pair byte-for-byte, including canonical-float
 formatting of pie arc control points and stacked cumulative sums.
 
+**A chart here is drawn whole.** `viewport_state_key`, `brush_state_key` and
+`show_navigator` name the state a live page keeps a reader's zoom and selection in.
+They are authored and encoded here, and nothing in the lowering reads them: a page this
+package renders shows the whole axis, whatever window is in state.
+
 **Data-addressed annotations** are lowered too — `ChartSpec.annotations` carries a
 closed union of a horizontal `ReferenceLine` at a value, a vertical `EventMarker`
 at an x address (a category key or an ISO-8601 date), and a shaded `RangeBand`

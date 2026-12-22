@@ -10992,6 +10992,15 @@
         "binEndField": {
           "type": "string"
         },
+        "viewportStateKey": {
+          "type": "string"
+        },
+        "brushStateKey": {
+          "type": "string"
+        },
+        "showNavigator": {
+          "type": "boolean"
+        },
         "onPointClick": {
           "const": "<closure>"
         }

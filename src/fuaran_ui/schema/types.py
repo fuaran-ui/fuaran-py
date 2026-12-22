@@ -3340,6 +3340,14 @@ class Chart:
     inner_radius: float | None = None
     centre_label: TextSource | None = None
     bin_end_field: str | None = None
+    #: Phase 3128 (D92) — the ``State`` keys the drawn stretch of the x axis is held under,
+    #: which charts naming one share, and those a reader's selection is held under, for a
+    #: ``Transform``'s parameters to read; and whether the whole axis is drawn small under
+    #: the plot (omitted when false; it needs the first). They are acted on where the page
+    #: is live: this host's pages are static, and draw the whole axis.
+    viewport_state_key: str | None = None
+    brush_state_key: str | None = None
+    show_navigator: bool = False
 
     def to_wire(self) -> Obj:
         return _obj(
@@ -3347,6 +3355,7 @@ class Chart:
             {
                 "annotations": list(self.annotations) if self.annotations is not None else None,
                 "binEndField": self.bin_end_field,
+                "brushStateKey": self.brush_state_key,
                 "centreLabel": self.centre_label,
                 "curve": self.curve,
                 "dataLabels": self.data_labels,
@@ -3364,6 +3373,7 @@ class Chart:
                 "pathField": self.path_field,
                 "scale": self.scale,
                 "series": list(self.series) if self.series is not None else None,
+                "showNavigator": True if self.show_navigator else None,
                 "sizeField": self.size_field,
                 "sortBy": self.sort_by,
                 "source": _row_feed(self.source),
@@ -3373,6 +3383,7 @@ class Chart:
                 "subtitle": self.subtitle,
                 "title": self.title,
                 "valueFormat": self.value_format,
+                "viewportStateKey": self.viewport_state_key,
                 "withheldField": self.withheld_field,
                 "xField": self.x_field,
                 "xScale": self.x_scale,

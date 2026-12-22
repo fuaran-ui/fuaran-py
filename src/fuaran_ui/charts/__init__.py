@@ -440,7 +440,7 @@ def _decade_of(x: float) -> int:
     """The greatest whole ``k`` with ``10^k <= x``, for a finite ``x`` above zero."""
     k, p = 0, 1.0
     if x >= 1.0:
-        while p * 10.0 <= x:
+        while p * 10.0 <= x and k < 400:
             p *= 10.0
             k += 1
     else:

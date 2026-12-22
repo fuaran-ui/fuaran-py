@@ -35,6 +35,7 @@ from fuaran_ui.charts import (
     _choose_temporal_step,
     _civil_from_days,
     _days_from_civil,
+    _decade_of,
     _is_leap_year,
     _nominal_days,
     _temporal_domain,
@@ -1738,3 +1739,10 @@ def test_a_stated_series_reaches_the_page_as_a_dash_and_a_fact_id() -> None:
     decoded = decode_node(json.dumps({"id": "c", "kind": chart}))
     assert decoded.value is not None
     assert "Q2" in render_markdown(decoded.value)
+
+
+def test_the_search_for_a_decade_ends_past_the_greatest_double() -> None:
+    """Two finite values can stand further apart than a double can say, and a power of ten
+    that has overflowed is never above infinity: the search must stop by itself."""
+    assert _decade_of(float("inf")) == 400
+    assert _decade_of(1e308) == 308

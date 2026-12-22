@@ -235,6 +235,7 @@ AWAITING_REFERENCE: dict[str, str] = {
     "chart-symlog": "Chart.yScale and curve, which the pinned reference predates (Phase 3127)",
     "chart-exploration": "Chart.viewportStateKey, which the pinned reference predates (Phase 3128)",
     "drawing-dash-and-fact": "DrawStyle.strokeDash and factId, which the pinned reference predates (Phase 3126)",
+    "date-range-chart-grid-one-key": "a parameter's field, which the pinned reference predates (Phase 3255)",
 }
 
 # Pre-D78 reference builds (0.98.0) gated Box.heading speech on role == 'Card' and

@@ -2,7 +2,7 @@
   "$manifest": "fuaran.host-capability/1",
   "host": "fuaran-py",
   "hostVersion": "0.14.0",
-  "corpusAuthority": "3fcad035537620893d6139a8b108a5db3ef5d531",
+  "corpusAuthority": "e3ec026977d60efccb0af980cf50c049303f1e61",
   "generator": "fuaran_ui.conformance.host_capability",
   "families": {
     "kinds": {
@@ -155,6 +155,7 @@
     "teleport-reject": {
       "pending": "the teleport module is unit-tested by hand; its suite does not yet run the corpus teleport/ fixtures"
     },
+    "transform-params": "covered",
     "validate": "covered"
   },
   "tokens": [

@@ -292,11 +292,18 @@ app = quick.dashboard(
 Ids are derived exactly as `quick`'s are, so a re-run of an unchanged cell is still
 byte-identical and still patchable.
 
-**A range declares two parameters, not one.** A `Transform` parameter resolves to a
-single scalar and the expression algebra has no projection from a pair to its ends, so a
-parameter bound to a pair-valued slot is a *list* parameter and can only test membership.
-Two scalar slots is the shape that can be compared against; the constructor still renders
-one labelled pair of inputs.
+**A range declares two parameters, not one**, each an end with a control of its own, and a
+pipeline reads it as two comparisons. To read the ends of ONE pair instead, as the wire's
+own range control and a chart's window write it, name the member each parameter takes:
+
+```python
+window = t.State("window", None)
+frame(rows).filter(col("day") >= param("since")).filter(col("day") <= param("until")).bind(
+    ParamDecl("since", window, field="from"), ParamDecl("until", window, field="to")
+)
+```
+
+An end nobody has given leaves its parameter unbound, so it filters nothing.
 
 **An unseeded slot is an absent constraint, not a zero.** The parameter is unbound, so
 the filter step reading it is pruned and that end is open — which is what makes

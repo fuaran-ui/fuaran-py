@@ -244,11 +244,9 @@ def range(  # noqa: A001 — the control's name; `builtins.range` is not what a 
               .filter(col("revenue") <= param("revenue_max"))
               .bind(control.range("revenue", low=0, high=20000)))
 
-    Two slots rather than one pair-valued slot, because a ``Transform`` parameter
-    resolves to a single scalar and the expression algebra has no projection from a pair
-    to its ends: a parameter bound to a pair is a LIST parameter, which can only test
-    membership. The pair-valued control the wire also has would render more prettily and
-    compute nothing.
+    Two slots, one an end, each with a control of its own. To share ONE pair with a
+    chart's window, use the wire's own range control and declare each parameter with the
+    member it reads: ``ParamDecl("low", slot, field="min")``.
 
     An unseeded end is an open one — its parameter is unbound, so its filter step prunes.
     """

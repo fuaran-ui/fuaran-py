@@ -104,6 +104,21 @@ corpus, not by this file.
   `fv1:8629c6758f8a9b6e`.
 - `conformance/corpus` is re-synced to the corpus commit that adds the vectors.
 
+### additive & wire-shape change — a parameter reads one member of its source (Phase 3255, D93)
+
+- An entry of a `Transform`'s or an `Expr`'s `params` gains the optional member `field`, a non-empty text (§3.3): the
+  parameter takes that one member of the object its `from` holds. It is omitted when absent, so every document written
+  before it decodes, encodes and evaluates as it did. The decoder refuses an empty one (`WRONG_TYPE`).
+- `fuaran_ui.compute`: a source nobody has written, and a member that is absent or null, leave the parameter unbound, so
+  its filter step is pruned. A member that is a list is a list parameter. A value that is no object, and a member that
+  is one, are errors that name the parameter and the field. `resolve_param_binding` gains an optional fourth argument,
+  `field`.
+- `fuaran_ui.ui`: `ParamDecl(name, source, field="from")`. One name declared from one slot under two fields is refused.
+- A chart's window and its selection are one value under the declared key, the pair a range control writes. This host
+  still draws the whole axis.
+- `conformance/corpus` is re-synced to the corpus commit that adds the vectors, and
+  `conformance/host-capability-manifest.json` declares the `transform-params` family covered.
+
 ### behavioural — a withheld row's values stay out of the Markdown table
 
 - `fuaran_ui.renderer`: `render_markdown` under `MarkdownOptions(charts="table")` honours a chart's `withheldField`

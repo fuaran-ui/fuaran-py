@@ -346,6 +346,8 @@ CORPUS_FAMILIES: Mapping[str, str | Mapping[str, str]] = {
     "contract-card-reject": {"pending": _NO_CARD_CODEC},
     "teleport-decode": {"pending": _TELEPORT_UNRUN},
     "teleport-reject": {"pending": _TELEPORT_UNRUN},
+    # tests/test_transform_params_corpus.py — every vector, through the renderer's own resolution (Phase 3255).
+    "transform-params": "covered",
     "apply/duplicateIdsApply": "covered",
     "apply/limitsApply": "covered",
     "apply/styleNormaliseApply": "covered",

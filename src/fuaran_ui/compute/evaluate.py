@@ -62,7 +62,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from ..canonical import encode_value
 from ..dataframe import (
@@ -177,8 +177,9 @@ class ParamNonScalar:
 type ParamResolution = ParamResolved | ParamResolvedList | ParamUnbound | ParamNonScalar
 
 
-def _non_scalar(name: str) -> ParamNonScalar:
-    return ParamNonScalar(f"Transform param '{name}' resolved to a non-scalar value")
+def _param_words(name: str, field: str | None) -> str:
+    """A parameter as an error names it."""
+    return f"Transform param '{name}'" if field is None else f"Transform param '{name}' field '{field}'"
 
 
 def _scalar_cell(value: object) -> Cell | None:
@@ -222,7 +223,7 @@ def _list_cells(value: object) -> list[Cell] | None:
     return cells
 
 
-def _scalar_to_cell(name: str, value: object) -> ParamResolution:
+def _scalar_to_cell(whose: str, value: object) -> ParamResolution:
     """A resolved param source as a param resolution: a scalar cell, a LIST of scalar
     cells (Phase 610), *unbound*, or the loud non-scalar failure.
 
@@ -234,7 +235,7 @@ def _scalar_to_cell(name: str, value: object) -> ParamResolution:
         return ParamResolved(cell)
     cells = _list_cells(value)
     if cells is None:
-        return _non_scalar(name)
+        return ParamNonScalar(f"{whose} resolved to a non-scalar value")
     if not cells:
         return ParamUnbound()
     return ParamResolvedList(cells)
@@ -244,63 +245,68 @@ def _scalar_to_cell(name: str, value: object) -> ParamResolution:
 type ComputeState = dict[str, object]
 
 
-def _declared_default(name: str, binding: Obj) -> ParamResolution:
-    """The binding's declared ``defaultValue`` as a cell, or :class:`ParamUnbound`
-    when it declares none. Resolution-time defaulting IS the pre-selection
-    mechanism — ``Selection`` (0.2.9), ``Filter`` (0.2.0), ``State`` — so a param
-    sourced from an unwritten-but-defaulted binding is **bound**, never pruned.
-    A declared default that is itself structured is a non-scalar error, exactly
-    as a written one would be."""
-    if "defaultValue" not in binding.fields:
-        return ParamUnbound()
-    return _scalar_to_cell(name, binding.fields["defaultValue"])
+class _Unset:
+    """Nobody has written the source, and it declares no default."""
 
 
-def _project_selection(name: str, raw: object, field: Value) -> ParamResolution:
-    """Project a written selection to its scalar. A declared ``field`` (0.2.10)
-    names the column to read off the stored ROW — a grid's row-click writes the
-    whole row, and a param slot is scalar. A field-less selection is already the
-    scalar value; when it is NOT (the row itself landed in the slot) that is the
-    non-scalar error, not a silent NULL."""
-    if isinstance(field, str):
-        if isinstance(raw, Obj):
-            return _scalar_to_cell(name, raw.fields.get(field))
-        if isinstance(raw, dict):
-            return _scalar_to_cell(name, raw.get(field))
-    return _scalar_to_cell(name, raw)
+_UNSET = _Unset()
 
 
-def resolve_param_binding(name: str, binding: Value, state: ComputeState) -> ParamResolution:
+def _member(value: object, name: str) -> object:
+    """One member of an object a store or a tree holds; ``None`` when it has no such member,
+    and :data:`_UNSET` when the value is no object."""
+    if isinstance(value, Obj):
+        return value.fields.get(name)
+    if isinstance(value, dict):
+        return cast("dict[str, object]", value).get(name)
+    return _UNSET
+
+
+def _source_value(binding: Value, state: ComputeState) -> object:
+    """What a parameter's ``from`` binding holds, or :data:`_UNSET`.
+
+    The written host value wins, and an unwritten binding falls back to its own declared
+    ``defaultValue``. ``Selection`` keys on ``nodeId`` (the binding's identity key — the
+    accessor sentinel is off the wire since 0.2.0), ``Filter`` on ``name``, ``State`` on
+    ``key``. A ``Selection``'s own ``field`` (0.2.10) names the column to read off the
+    stored ROW — a grid's row-click writes the whole row — and leaves a value that is not
+    a row as it is."""
+    if not isinstance(binding, Obj):
+        return _UNSET
+    if binding.tag == "Static":
+        return binding.fields.get("value")
+    slot = {"Filter": "name", "Selection": "nodeId", "State": "key"}.get(binding.tag or "")
+    if slot is None:
+        return _UNSET
+    key = binding.fields.get(slot)
+    if isinstance(key, str) and key in state:
+        held = state[key]
+        column = binding.fields.get("field") if binding.tag == "Selection" else None
+        projected = _member(held, column) if isinstance(column, str) else _UNSET
+        return held if projected is _UNSET else projected
+    return binding.fields.get("defaultValue", _UNSET)
+
+
+def resolve_param_binding(name: str, binding: Value, state: ComputeState, field: str | None = None) -> ParamResolution:
     """Resolve parameter ``name``'s ``from`` binding against the host ``state`` store.
 
-    Mirrors the reference hosts' ``resolve`` + scalar projection: the written host
-    value wins, and an unwritten binding falls back to its own declared
-    ``defaultValue`` before it is called :class:`ParamUnbound` (the filter-pruning
-    trigger). ``Selection`` keys on ``nodeId`` (the binding's identity key — the
-    accessor sentinel is off the wire since 0.2.0), ``Filter`` / ``Query`` on
-    ``name``, ``State`` on ``key``. A source that resolves to a structured value
-    is :class:`ParamNonScalar`, never a silently-boxed NULL cell."""
-    if not isinstance(binding, Obj):
+    Mirrors the reference hosts' ``resolve`` + scalar projection: an unwritten binding
+    that declares no default is :class:`ParamUnbound` (the filter-pruning trigger), and a
+    source that resolves to a structured value is :class:`ParamNonScalar`, never a
+    silently-boxed NULL cell.
+
+    ``field`` (WIRE_FORMAT 3.3, Phase 3255) names the one member of the value the
+    parameter takes. No such member, and a null in either place, leave the parameter
+    unbound; a value that is no object is the loud error."""
+    whose = _param_words(name, field)
+    value = _source_value(binding, state)
+    if field is not None and value is not None and value is not _UNSET:
+        value = _member(value, field)
+        if value is _UNSET:
+            return ParamNonScalar(f"{whose} reads a value that is not an object")
+    if value is _UNSET or (field is not None and value is None):
         return ParamUnbound()
-    if binding.tag == "Static":
-        return _scalar_to_cell(name, binding.fields.get("value"))
-    if binding.tag == "Filter":
-        filter_name = binding.fields.get("name")
-        if isinstance(filter_name, str) and filter_name in state:
-            return _scalar_to_cell(name, state[filter_name])
-        return _declared_default(name, binding)
-    if binding.tag == "Selection":
-        node_id = binding.fields.get("nodeId")
-        if isinstance(node_id, str) and node_id in state:
-            return _project_selection(name, state[node_id], binding.fields.get("field"))
-        return _declared_default(name, binding)
-    if binding.tag == "State":
-        key = binding.fields.get("key")
-        if isinstance(key, str):
-            if key in state:
-                return _scalar_to_cell(name, state[key])
-            return _declared_default(name, binding)
-    return ParamUnbound()
+    return _scalar_to_cell(whose, value)
 
 
 # ── param names / substitution / pruning ─────────────────────────────────────
@@ -640,7 +646,10 @@ def evaluate_transform(transform: Obj, state: ComputeState) -> ComputeResult:
             if isinstance(entry, Obj):
                 name = entry.fields.get("name")
                 if isinstance(name, str):
-                    resolution = resolve_param_binding(name, entry.fields.get("from"), state)
+                    member = entry.fields.get("field")
+                    resolution = resolve_param_binding(
+                        name, entry.fields.get("from"), state, member if isinstance(member, str) else None
+                    )
                     if resolution.kind == "nonScalar":
                         return ComputeErr(EvalError("TYPE_ERROR", resolution.detail))
                     if resolution.kind == "resolved":

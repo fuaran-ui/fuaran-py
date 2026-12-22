@@ -2149,7 +2149,7 @@
         },
         {
           "annotations": {
-            "doc": "The State key a reader's zoom is held under: the window's ends at `<key>.from` and `<key>.to`, each a number, an instant as the x column writes it, or a category. The chart is drawn over that window, and over its whole axis while either end is absent or names no place on it. Charts naming one key share a window and a crosshair. Not for a pie, a donut, a heatmap, a faceted or a horizontal chart (FUARAN172, FUARAN207)."
+            "doc": "The State key a reader's zoom is held under, as one object: `{from, to}` where the x axis holds dates, times or categories, `{min, max}` where it holds numbers, both ends inside the window. A `DateTimeRange` or `Range` control over the same key moves the chart, and the chart moves it. The whole axis is drawn while an end is absent or names no place on it. Charts naming one key share a window and a crosshair. Not for a pie, a donut, a heatmap, a faceted or a horizontal chart (FUARAN172, FUARAN207)."
           },
           "name": "viewportStateKey",
           "optionality": {
@@ -2161,7 +2161,7 @@
         },
         {
           "annotations": {
-            "doc": "The State key a reader's selection along the x axis is held under, for the rest of the page to filter by: `<key>.from` and `<key>.to` as `viewportStateKey` has them, with `<key>.values` listing the categories inside it on a category axis and `<key>.yFrom` and `<key>.yTo` bounding the values on a `Scatter`. Clearing it removes them. Refused where `viewportStateKey` is."
+            "doc": "The State key a reader's selection along the x axis is held under, for the rest of the page to filter by: one object, as `viewportStateKey` has it, with `values` listing the categories inside it on a category axis and `yMin` and `yMax` bounding the values on a `Scatter`. A `Transform` parameter reads one member of it by its `field`. Clearing it removes the key, so a filter over it shows every row again. Refused where `viewportStateKey` is."
           },
           "name": "brushStateKey",
           "optionality": {
@@ -8765,6 +8765,18 @@
           "name": "name",
           "optionality": {
             "$type": "required"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The one member of the source's value the parameter takes, such as `from` or `to` of a date range kept under one key. While the source is unset, or holds no such member, the parameter is unset and its filter step is skipped. A name, not a path; never empty. Omitted means the whole value."
+          },
+          "name": "field",
+          "optionality": {
+            "$type": "optional"
           },
           "type": {
             "$type": "str"

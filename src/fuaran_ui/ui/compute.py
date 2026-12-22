@@ -345,17 +345,26 @@ class ParamDecl:
     ``source`` is an ordinary :class:`~fuaran_ui.schema.types.Binding` — a control's
     ``State`` slot, a filter, or a literal — so a parameter is bound to the same
     vocabulary everything else in the tree reads from, and nothing new is minted for it.
+
+    ``field`` names the one member of that slot's value the parameter takes: ``from`` of
+    the pair a date range control holds. Without it the parameter takes the whole value.
     """
 
     name: str
     source: object  # a `schema.types` Binding — anything that lowers via `to_wire()`
+    field: str | None = None
 
     def to_wire(self) -> WireValue:
         lowered = self.source
         to_wire = getattr(lowered, "to_wire", None)
         if not callable(to_wire):
             raise TypeError(f"param {self.name!r}: source must be a Binding, got {type(self.source).__name__}")
-        return Obj(None, {"from": to_wire(), "name": self.name})
+        if self.field == "":
+            raise ValueError(f"param {self.name!r}: field names a member, so it is never empty")
+        fields: dict[str, WireValue] = {"from": to_wire(), "name": self.name}
+        if self.field is not None:
+            fields["field"] = self.field
+        return Obj(None, fields)
 
 
 @dataclass(frozen=True)
@@ -583,7 +592,7 @@ class Frame:
                 if existing is None:
                     declared[decl.name] = decl
                     added.append(decl)
-                elif existing.source != decl.source:
+                elif existing != decl:
                     raise UnboundParamError(
                         f"parameter {decl.name!r} is already declared from a different slot; "
                         "one parameter names one slot, so rename one of the controls."

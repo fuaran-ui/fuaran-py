@@ -2060,7 +2060,13 @@ def _decode_expr_params(raw_params: object, path: str) -> list[Value]:
         # The entry's own index, never its name (WIRE_FORMAT 29.3): the canonical list is an
         # array, so a defect inside the binding is located at `params[i].from`.
         binding = _decode_binding(from_raw, f"{path}.params[{i}].from")
-        entries.append(Obj(None, _keep_undeclared(el_obj, {"from": binding, "name": name}, _PARAM_MEMBERS)))
+        fields: dict[str, Value] = {"from": binding, "name": name}
+        if "field" in el_obj:
+            member = _expect_string(el_obj["field"], f"{path}.params[{i}].field")
+            if not member:
+                _fail(WRONG_TYPE, f"{path}.params[{i}].field", "expected a non-empty member name")
+            fields["field"] = member
+        entries.append(Obj(None, _keep_undeclared(el_obj, fields, _PARAM_MEMBERS)))
     return entries
 
 

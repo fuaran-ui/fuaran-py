@@ -2488,6 +2488,15 @@
       "description": "Layout/Dashboard (empty)"
     },
     {
+      "id": "date-range-chart-grid-one-key",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/date-range-chart-grid-one-key.json",
+      "expectedFile": "nodes/date-range-chart-grid-one-key.json",
+      "description": "Visualisation/Grid (Phase 3255 — a DateTimeRange control, a chart window and a filtered grid over one key, params with `field`)"
+    },
+    {
       "id": "discl-1",
       "kind": "node-round-trip",
       "since": "0.3.0",
@@ -6890,6 +6899,16 @@
       "description": "a `col` reference inside a Binding.Expr — an Expr evaluates against its params alone and has no row for a column name to read, so the reference can never resolve. The remedy is a different BINDING, not a different spelling: Binding.Transform supplies the frame `col` reads from. Refused at decode rather than left to fail once per render on every host (Phase 1534)"
     },
     {
+      "id": "reject-expr-param-field-not-text",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-expr-param-field-not-text.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.value.params[0].field",
+      "description": "WIRE_FORMAT §3.3 — an Expr param whose `field` is a list. It is one member's name: no path, and no list of steps."
+    },
+    {
       "id": "reject-expr-unbound-param",
       "kind": "reject",
       "since": "0.77.0",
@@ -8492,6 +8511,16 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.source.source",
       "description": "Phase 2484 — `2.5` in a declared `int` column: refused, never truncated to `2`; §7.1's integer-slot rule, applied to a column value (WIRE_FORMAT §3.6.28)"
+    },
+    {
+      "id": "reject-transform-param-empty-field",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-transform-param-empty-field.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.source.params[0].field",
+      "description": "WIRE_FORMAT §3.3 — a Transform param whose `field` is the empty string. A present `field` names one member of the source's value, so it is never empty."
     },
     {
       "id": "reject-transform-param-from-missing-name",

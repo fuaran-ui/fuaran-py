@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"Metric","label":"Span","value":{"$type":"Expr","expr":{"$type":"param","name":"low"},"params":[{"field":["min"],"from":{"$type":"State","key":"range"},"name":"low"}]}}}

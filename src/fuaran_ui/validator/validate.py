@@ -1001,7 +1001,7 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
             Finding(
                 "FUARAN088",
                 f"{path}.yFields",
-                f"a {chart_kind} chart carries {len(y_fields)} series — the lowering refuses other than exactly one "
+                f"a {chart_kind} chart carries {len(y_fields)} series — a pie or a donut is drawn from exactly one "
                 "(plot one share column, or switch kind)",
             )
         )

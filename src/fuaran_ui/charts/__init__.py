@@ -8082,7 +8082,8 @@ def try_lower_sparkline_node(node_id: str, series: Sequence[float] | None) -> No
 #    or a path order as a plain number, a withheld value as "withheld" and a
 #    missing one as an empty cell. Never a zero for a value that is not there.
 #  * THE COST CAPS APPLY, as the reference host's admission applies them: a chart
-#    the caps refuse offers no table, nor does a chart with no rows; and a table
+#    of too many rows or series offers no table, nor does a chart with no rows; a
+#    chart refused for what its rows hold still does (Phase 3130); and a table
 #    longer than ``TABLE_ROW_LIMIT`` holds its first that many rows and says how
 #    many there were (``row_count``).
 
@@ -8197,12 +8198,10 @@ def _heatmap_cell_rows[RowT: Mapping[str, object]](
     return [(x, y, r) for (x, y), r in cells.items()]
 
 
-def _heatmap_table(spec: ChartSpec, rows: list[Mapping[str, object]]) -> ChartTable | None:
+def _heatmap_table(spec: ChartSpec, rows: list[Mapping[str, object]]) -> ChartTable:
     row_field = spec.y_fields[0] if spec.y_fields else ""
     value_field = spec.y_fields[1] if len(spec.y_fields) >= 2 else ""
     keyed = _heatmap_cell_rows(spec.x_field, row_field, rows)
-    if len({x for x, _, _ in keyed}) * len({y for _, y, _ in keyed}) > MAX_HEATMAP_CELLS:
-        return None
     cells: list[tuple[str, ...]] = []
     for x, y, r in keyed:
         withheld = _is_withheld_row(spec.withheld_field, r)
@@ -8217,9 +8216,11 @@ def _heatmap_table(spec: ChartSpec, rows: list[Mapping[str, object]]) -> ChartTa
 
 def table_model(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> ChartTable | None:
     """The data-table alternative of a chart: the values its marks are drawn from,
-    or ``None`` when there are none to read, because the reference host's cost caps
-    refuse the chart (it is drawn as the refusal) or it has no rows. A chart naming
-    no series tabulates the series it reads off its rows (Phase 2568).
+    or ``None`` when there are none to read, because the chart has no rows or has more of
+    them, or more series, than the reference host's cost caps read. A chart that is refused
+    for what its rows hold has its table all the same (Phase 3130, D95): the picture would
+    mislead, and the values do not. A chart naming no series tabulates the series it reads
+    off its rows (Phase 2568).
     """
     rows = list(rows)
     if not rows or len(rows) > _MAX_POINTS:
@@ -8229,5 +8230,4 @@ def table_model(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> ChartT
     spec = _named_spec(_settled_spec(spec), rows)
     if len(spec.y_fields) > MAX_SERIES:
         return None
-    # What the lowering refuses is drawn as the refusal and has no table.
-    return _series_table(spec, rows) if _refusal_of(spec, rows) is None else None
+    return _series_table(spec, rows)

@@ -1324,7 +1324,9 @@ def test_a_horizontal_bar_drops_event_markers_and_range_bands() -> None:
 def test_a_faceted_chart_past_the_cap_is_refused() -> None:
     spec, rows = _spec_and_rows(_layout_input("scatter-facets-refused"))
     assert "Chart not rendered: 13 facets exceeds the limit of 12." in encode_node(lower_node("c", spec, rows))
-    assert table_model(spec, rows) is None
+    # The picture would be unreadable; its values are not (Phase 3130).
+    table = table_model(spec, rows)
+    assert table is not None and table.row_count == len(rows)
 
 
 @_layout_available

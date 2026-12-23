@@ -137,6 +137,27 @@ corpus, not by this file.
   `fv1:787c6c83dac42d77`.
 - `conformance/corpus` is re-synced to the corpus commit that adds the vectors.
 
+### additive & wire-shape change — box plots, range bars, treemaps and flow diagrams (Phase 3130, D95)
+
+- `fuaran_ui.schema.types`: the chart kinds gain `BoxPlot`, `RangeBar`, `Treemap` and `Sankey`, each reading `y_fields` by
+  position; `ChartYScale` gains `TemporalScale` and `InstantScale`, for a `RangeBar` whose ends are dates; and `Chart`
+  gains `outlier_field` and `group_field`, omitted from the wire when absent, so every chart authored before them encodes
+  byte-for-byte as it did. `fuaran.chart(...)` gains the two keywords.
+- `fuaran_ui.charts`: the four are drawn by the specification's rules (§3.6.51), byte-identical to the reference on every
+  `chart-lowering/marks/` vector (the drawing, the diagnostics and the table). `ChartRefusal` gains the codes
+  `mark-shape`, `too-many-flows` and `too-many-flow-nodes`. `MARK_KINDS`, `mark_names`, `mark_values`,
+  `mark_field_problem`, `ends_on_time` and `ink_on` are new, with the modules `charts.mark_rows`, `charts.geometry` and
+  `charts.marks`.
+- **Two things change in charts that use none of this (behavioural).** A bar on a date or an instant axis stands inside the
+  plot: the axis is inset by half a bar at each end, where the first and the last overran it and covered the axis's
+  labels. And a chart refused for what its rows hold, or for having too many panels or cells, keeps its data table: only
+  one with too many rows or too many series has none.
+- `fuaran_ui.renderer`: `render_markdown` tabulates the columns each kind reads.
+- `fuaran_ui.validator`: `FUARAN218`, columns or rows a kind cannot draw; `FUARAN086`, `FUARAN087` and `FUARAN089` cover the
+  four.
+- The reference stylesheet copy's vocabulary fingerprint moves to `fv1:b695b99cefe81265`.
+- `conformance/corpus` is re-synced to the corpus commit that adds the vectors.
+
 ### behavioural — a withheld row's values stay out of the Markdown table
 
 - `fuaran_ui.renderer`: `render_markdown` under `MarkdownOptions(charts="table")` honours a chart's `withheldField`

@@ -15,14 +15,18 @@ from dataclasses import dataclass
 from typing import TypeGuard, cast
 
 from ..charts import (
+    MARK_KINDS,
     ChartSpec,
     _string_of,
     _try_parse_day,
     _try_parse_instant,
     chart_spec_of,
+    ends_on_time,
     handle_problem,
+    mark_field_problem,
     scale_problem,
 )
+from ..charts.mark_rows import mark_rows_problem
 from ..emission_grammar import find_src_doc_unsafe_reason, is_fuaran_custom_property_name, is_safe_theme_scope_value
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import Position, Slot, slots
@@ -824,7 +828,7 @@ def _check_chart_annotations(kind: Obj, path: str, findings: list[Finding]) -> N
     # so there is no axis form for an address to match or mismatch, and a code
     # that fired on one would report the absence of a space rather than a defect.
     chart_kind = kind.fields.get("kind")
-    if chart_kind in ("Pie", "Donut"):
+    if chart_kind in ("Pie", "Donut", "Treemap", "Sankey"):
         return
 
     # A continuous axis of dates, or of instants (Phase 3127): the first discards an
@@ -958,14 +962,16 @@ def _static_x_keys(kind: Obj) -> list[str] | None:
     """The x labels the lowering will draw, when — and ONLY when — the rows are
     literally in the tree. A ``Ref``, a ``Query``, a ``State`` or a pipeline is an
     open window and the grounding stands down rather than guessing."""
-    source = kind.fields.get("source")
     x_field = kind.fields.get("xField")
-    if not (isinstance(source, Obj) and source.tag == "Static" and isinstance(x_field, str)):
-        return None
-    rows = source.fields.get("value")
-    if not isinstance(rows, Arr):
-        return None
-    return [_string_of(r.fields, x_field) for r in rows.items if isinstance(r, Obj)]
+    rows = _static_rows(kind)
+    return [_string_of(r, x_field) for r in rows] if rows is not None and isinstance(x_field, str) else None
+
+
+def _static_rows(kind: Obj) -> list[dict[str, Value]] | None:
+    """The chart's rows, where they are literally in the tree."""
+    source = kind.fields.get("source")
+    rows = source.fields.get("value") if isinstance(source, Obj) and source.tag == "Static" else None
+    return [r.fields for r in rows.items if isinstance(r, Obj)] if isinstance(rows, Arr) else None
 
 
 def _num_text(value: float) -> str:
@@ -1032,7 +1038,9 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
         )
 
     # FUARAN089 (Warning) — `stacked` is dead intent outside Bar/Area.
-    if kind.fields.get("stacked") is True and chart_kind in ("Line", "Scatter", "Pie", "Donut", "Histogram"):
+    if kind.fields.get("stacked") is True and (
+        chart_kind in MARK_KINDS or chart_kind in ("Line", "Scatter", "Pie", "Donut", "Histogram")
+    ):
         findings.append(
             Finding(
                 "FUARAN089",
@@ -1055,6 +1063,27 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
         if problem is not None:
             at = f"{path}.handles[{i}]"
             findings.append(Finding("FUARAN217", at, f"chart '{node.id}' handles[{i}] {problem} (Phase 3129)"))
+
+    # FUARAN218 (Phase 3130) — what a box plot, a range bar, a treemap or a flow diagram is
+    # given to draw: its columns, and its rows where they are in the tree.
+    def refuse_marks(at: str, problem: str) -> None:
+        findings.append(Finding("FUARAN218", at, f"chart '{node.id}' {problem} (Phase 3130)"))
+
+    marks = spec if spec is not None and spec.kind in MARK_KINDS else None
+    if marks is not None:
+        if ends_on_time(marks) and marks.value_format is not None:
+            refuse_marks(
+                f"{path}.valueFormat",
+                "declares valueFormat for ends that are dates, which the axis writes itself; drop valueFormat",
+            )
+        columns = mark_field_problem(marks)
+        rows = _static_rows(kind)
+        if columns is not None:
+            refuse_marks(f"{path}.yFields", columns)
+        elif rows is not None:
+            held = mark_rows_problem(marks, rows)
+            if held is not None:
+                refuse_marks(f"{path}.source", held)
 
     # FUARAN086/087 — grounding, only where the schema is statically known.
     source = kind.fields.get("source")
@@ -1130,11 +1159,18 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
         # raise a mismatch about the very column it declared.
         # A bin starts at a number, whatever the chart declares its x to mean (Phase 3127).
         ground(x_field, require_numeric=chart_kind == "Histogram" or (chart_kind == "Scatter" and not temporal_x))
-    # On a Heatmap, yFields[0] is the categorical row field and only yFields[1]
-    # is the numeric value field: ground both (FUARAN086), require numeric only
-    # outside Heatmap's row slot (FUARAN087).
+    # yFields[0] is a Heatmap's categorical row field and the node a Sankey's flow goes to:
+    # a name on both, grounded (FUARAN086) and not required to be a number (FUARAN087). A
+    # range bar's ends on an axis of dates are dates (Phase 3130).
+    dated = marks is not None and ends_on_time(marks)
     for i, yf in enumerate(series):
-        ground(yf, require_numeric=not (chart_kind == "Heatmap" and i == 0))
+        ground(yf, require_numeric=not (dated or (chart_kind in ("Heatmap", "Sankey") and i == 0)))
+        y_type = col_types.get(yf)
+        if dated and y_type is not None and y_type not in _DATED_COLUMN_TYPES:
+            refuse_marks(
+                f"{path}.yFields",
+                f"reads '{yf}' as dates, and that column holds {y_type}; name a date column, or drop yScale",
+            )
 
 
 # ── The declared-rule family (fuaran#864, FUARAN100 / FUARAN101) ─────────────

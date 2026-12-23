@@ -3248,10 +3248,29 @@ class SymLogScale:
         return _obj("SymLog", {"linearThreshold": self.linear_threshold})
 
 
-ChartYScale = IncludeZeroScale | FitDataScale | Log10Scale | SymLogScale
+@dataclass(frozen=True)
+class TemporalScale:
+    """Phase 3130 (D95) — a value axis of calendar days, for a ``RangeBar`` whose two ends
+    are ISO dates."""
+
+    def to_wire(self) -> Value:
+        return _obj("Temporal", {})
+
+
+@dataclass(frozen=True)
+class InstantScale:
+    """Phase 3130 (D95) — a value axis of instants in UTC, for a ``RangeBar`` whose two ends
+    are ISO timestamps."""
+
+    def to_wire(self) -> Value:
+        return _obj("Instant", {})
+
+
+ChartYScale = IncludeZeroScale | FitDataScale | Log10Scale | SymLogScale | TemporalScale | InstantScale
 """Phase 3127 (D91) — what a value axis is scaled by. Any but the first needs every mark
-read against the axis to be a line, or the chart to be a Scatter: a bar's length and an
-area's height are their value only on a linear axis from zero (FUARAN212)."""
+read against the axis to be a line, or the chart to be a Scatter, a BoxPlot or a RangeBar: a
+bar's length and an area's height are their value only on a linear axis from zero
+(FUARAN212). The last two are a RangeBar's alone."""
 
 
 # ── What a reader may drag (Phase 3129, D94, WIRE_FORMAT §3.6.50) ────────────
@@ -3495,6 +3514,10 @@ class Chart:
     inner_radius: float | None = None
     centre_label: TextSource | None = None
     bin_end_field: str | None = None
+    #: Phase 3130 (D95) — the column of a BoxPlot's outliers, one a row; and the column of
+    #: the group each of a Treemap's tiles stands in.
+    outlier_field: str | None = None
+    group_field: str | None = None
     #: Phase 3128 (D92) — the ``State`` keys the drawn stretch of the x axis is held under,
     #: which charts naming one share, and those a reader's selection is held under, for a
     #: ``Transform``'s parameters to read; and whether the whole axis is drawn small under
@@ -3520,6 +3543,7 @@ class Chart:
                 "exportable": True if self.exportable else None,
                 "facetField": self.facet_field,
                 "factField": self.fact_field,
+                "groupField": self.group_field,
                 "handles": list(self.handles) if self.handles else None,
                 "innerRadius": self.inner_radius,
                 "interval": self.interval,
@@ -3529,6 +3553,7 @@ class Chart:
                 "normalized": True if self.normalized else None,
                 "onPointClick": CLOSURE if self.on_point_click else None,
                 "orientation": None if self.orientation == "Vertical" else self.orientation,
+                "outlierField": self.outlier_field,
                 "pathField": self.path_field,
                 "scale": self.scale,
                 "series": list(self.series) if self.series is not None else None,

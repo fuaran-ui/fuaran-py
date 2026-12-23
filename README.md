@@ -749,8 +749,10 @@ and not the rule slot's.
 arms: **Bar** (grouped + stacked), **Line**, **Area** (overlaid + stacked
 bands), **Scatter** (linear numeric x-scale, point marks), **Pie** (polar,
 cubic-approximated wedges; single-series), **Donut** (the same with a hole, and
-its total in the hole where asked for), **Histogram** (rows already binned) and
-**Heatmap** (ramp-coloured cells). A line's or a scatter's value axis can be
+its total in the hole where asked for), **Histogram** (rows already binned),
+**Heatmap** (ramp-coloured cells), **BoxPlot** (five numbers a group, and its
+outliers), **RangeBar** (spans of numbers, dates or instants), **Treemap** (one
+optional level of groups) and **Sankey** (flows that run one way). A line's or a scatter's value axis can be
 fitted to its data, logarithmic or symmetric logarithmic, and an x axis can hold
 instants to the millisecond, in UTC. Data-bearing shapes carry a derivation-based
 `markId` (`series|category`, stable under row reorder) emitted as

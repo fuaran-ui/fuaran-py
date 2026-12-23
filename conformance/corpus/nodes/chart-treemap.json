@@ -1,0 +1,1 @@
+{"id":"chart-treemap","kind":{"$type":"Chart","dataLabels":"Ends","groupField":"range","kind":"Treemap","source":{"$type":"Query","name":"sales"},"xField":"product","yFields":["revenue"]}}

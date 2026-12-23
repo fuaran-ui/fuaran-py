@@ -1536,6 +1536,8 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         inner_radius: float | None = None,
         centre_label: t.TextInput | None = None,
         bin_end_field: str | None = None,
+        outlier_field: str | None = None,
+        group_field: str | None = None,
         viewport_state_key: str | None = None,
         brush_state_key: str | None = None,
         show_navigator: bool = False,
@@ -1554,6 +1556,20 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         points; ``curve`` and ``markers`` say how a line or an area is drawn; ``inner_radius``
         and ``centre_label`` are a ``Donut``'s; ``bin_end_field`` is where each of a
         ``Histogram``'s bins ends, as ``x_field`` is where it starts.
+
+        Four kinds read ``y_fields`` by position (Phase 3130)::
+
+            # The five numbers of each box, lowest to highest, and its outliers' column.
+            fuaran.chart("b", source=rows, kind="BoxPlot", x_field="team",
+                         y_fields=["min", "q1", "median", "q3", "max"], outlier_field="outlier")
+            # Each span's two ends; rows of one name share a lane, and equal ends are a milestone.
+            fuaran.chart("r", source=rows, kind="RangeBar", x_field="task", y_fields=["start", "end"],
+                         y_scale=t.TemporalScale(), orientation="Horizontal")
+            # One size a tile, and the group it stands in.
+            fuaran.chart("t", source=rows, kind="Treemap", x_field="product", y_fields=["sales"],
+                         group_field="region")
+            # Where each flow goes and how much of it there is, from the node in ``x_field``.
+            fuaran.chart("s", source=rows, kind="Sankey", x_field="from", y_fields=["to", "amount"])
 
         ``viewport_state_key`` and ``brush_state_key`` (Phase 3128) name the ``State`` a live
         page keeps a reader's zoom and selection in, and ``show_navigator`` draws the whole
@@ -1604,6 +1620,8 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             inner_radius=inner_radius,
             centre_label=_text(centre_label) if centre_label is not None else None,
             bin_end_field=bin_end_field,
+            outlier_field=outlier_field,
+            group_field=group_field,
             viewport_state_key=viewport_state_key,
             brush_state_key=brush_state_key,
             show_navigator=show_navigator,

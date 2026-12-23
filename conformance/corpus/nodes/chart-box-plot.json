@@ -1,0 +1,1 @@
+{"id":"chart-box-plot","kind":{"$type":"Chart","kind":"BoxPlot","orientation":"Horizontal","outlierField":"outlier","source":{"$type":"Query","name":"times"},"xField":"team","yFields":["low","q1","median","q3","high"],"yScale":{"$type":"FitData"}}}

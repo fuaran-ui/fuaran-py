@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "3dc5833179bc675b993aa1b6aaa3a40ed0963fb5a5548f40f4156be90aa5b53b"
+IDL_SHA256 = "49342820a694a567f77eefd79d12938859478005ecbfb58d2c853e91dddb841c"
 IDL_VERSION = 1
 
 
@@ -253,7 +253,20 @@ BoxRole = Literal["Group", "Section", "Main", "Navigation", "Aside", "Header", "
 CaptureSource = Literal["Camera", "Microphone"]
 ChannelDirection = Literal["OutOnly", "TwoWay"]
 ChartDataLabels = Literal["Off", "Ends"]
-ChartKind = Literal["Line", "Bar", "Area", "Pie", "Scatter", "Heatmap", "Donut", "Histogram"]
+ChartKind = Literal[
+    "Line",
+    "Bar",
+    "Area",
+    "Pie",
+    "Scatter",
+    "Heatmap",
+    "Donut",
+    "Histogram",
+    "BoxPlot",
+    "RangeBar",
+    "Treemap",
+    "Sankey",
+]
 ChartLegendPosition = Literal["Top", "Right", "Bottom", "None", "EndsWithSeries"]
 ChartSeriesAxis = Literal["Primary", "Secondary"]
 ChartSeriesKind = Literal["Bar", "Line", "Area"]
@@ -318,7 +331,20 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
     "CaptureSource": ("Camera", "Microphone"),
     "ChannelDirection": ("OutOnly", "TwoWay"),
     "ChartDataLabels": ("Off", "Ends"),
-    "ChartKind": ("Line", "Bar", "Area", "Pie", "Scatter", "Heatmap", "Donut", "Histogram"),
+    "ChartKind": (
+        "Line",
+        "Bar",
+        "Area",
+        "Pie",
+        "Scatter",
+        "Heatmap",
+        "Donut",
+        "Histogram",
+        "BoxPlot",
+        "RangeBar",
+        "Treemap",
+        "Sankey",
+    ),
     "ChartLegendPosition": ("Top", "Right", "Bottom", "None", "EndsWithSeries"),
     "ChartSeriesAxis": ("Primary", "Secondary"),
     "ChartSeriesKind": ("Bar", "Line", "Area"),
@@ -604,6 +630,8 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("brushStateKey", "optional", T_str),
         F("showNavigator", "omitDefault", T_bool, default=False),
         F("handles", "omitDefault", T_list_record_ChartHandle, default=[]),
+        F("outlierField", "optional", T_str),
+        F("groupField", "optional", T_str),
         F("onPointClick", "optional", T_fn),
     ),
     "CodeBlock": (
@@ -1242,7 +1270,7 @@ UNION_CASES: dict[str, tuple[str, ...]] = {
     "ChartAnnotationX": ("Category", "Date"),
     "ChartHandleMove": ("ReferenceLine", "ReferenceLineX", "EventMarker", "Point"),
     "ChartScale": ("Sequential", "Diverging"),
-    "ChartYScale": ("IncludeZero", "FitData", "Log10", "SymLog"),
+    "ChartYScale": ("IncludeZero", "FitData", "Log10", "SymLog", "Temporal", "Instant"),
     "ColumnWidth": ("Auto", "Fixed", "Flex"),
     "CurveCommand": ("MoveTo", "LineTo", "CubicTo", "QuadraticTo", "Close"),
     "DrawingScaleKind": ("Linear", "Log10", "SymLog", "Day", "Instant"),
@@ -1543,6 +1571,8 @@ UNION_CASE_FIELDS: dict[str, dict[str, tuple[F, ...]]] = {
         "FitData": (),
         "Log10": (),
         "SymLog": (F("linearThreshold", "required", T_float),),
+        "Temporal": (),
+        "Instant": (),
     },
     "ColumnWidth": {
         "Auto": (),

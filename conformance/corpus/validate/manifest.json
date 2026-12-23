@@ -1047,6 +1047,97 @@
           "path": "$"
         }
       ]
+    },
+    {
+      "id": "validate-box-plot-out-of-order",
+      "description": "A BoxPlot whose median lies below its first quartile (FUARAN218). Its five columns run from lowest to highest.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"BoxPlot\",\"source\":{\"$type\":\"Static\",\"value\":[{\"high\":14,\"low\":2,\"median\":3,\"q1\":4,\"q3\":9,\"team\":\"North\"}]},\"xField\":\"team\",\"yFields\":[\"low\",\"q1\",\"median\",\"q3\",\"high\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN218",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-range-bar-inverted",
+      "description": "A RangeBar with a span that ends before it starts (FUARAN218). It is refused by name, not turned round.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"RangeBar\",\"source\":{\"$type\":\"Static\",\"value\":[{\"end\":\"2026-03-09\",\"start\":\"2026-04-10\",\"task\":\"Build\"}]},\"xField\":\"task\",\"yFields\":[\"start\",\"end\"],\"yScale\":{\"$type\":\"Temporal\"}}}",
+      "expected": [
+        {
+          "code": "FUARAN218",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-treemap-negative",
+      "description": "A Treemap holding a value below zero (FUARAN218), which is no area.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Treemap\",\"source\":{\"$type\":\"Static\",\"value\":[{\"amount\":3,\"name\":\"a\"},{\"amount\":-1,\"name\":\"b\"}]},\"xField\":\"name\",\"yFields\":[\"amount\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN218",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-sankey-circle",
+      "description": "A Sankey whose flows run in a circle (FUARAN218). The finding names its nodes in the order they are gone round.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Sankey\",\"source\":{\"$type\":\"Static\",\"value\":[{\"amount\":1,\"from\":\"A\",\"to\":\"B\"},{\"amount\":1,\"from\":\"B\",\"to\":\"C\"},{\"amount\":1,\"from\":\"C\",\"to\":\"A\"}]},\"xField\":\"from\",\"yFields\":[\"to\",\"amount\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN218",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-sankey-one-column",
+      "description": "A Sankey that names a target and no value (FUARAN218). The columns are refused whatever its rows hold.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Sankey\",\"source\":{\"$type\":\"Query\",\"name\":\"flows\"},\"xField\":\"from\",\"yFields\":[\"to\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN218",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-treemap-with-a-window",
+      "description": "A Treemap that asks for a window over an x axis it does not have (FUARAN172).",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Treemap\",\"source\":{\"$type\":\"Query\",\"name\":\"sales\"},\"viewportStateKey\":\"win\",\"xField\":\"name\",\"yFields\":[\"amount\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN172",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-bar-with-outliers",
+      "description": "A Bar that names an outlier column, which only a BoxPlot reads (FUARAN172).",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Bar\",\"outlierField\":\"far\",\"source\":{\"$type\":\"Query\",\"name\":\"sales\"},\"xField\":\"name\",\"yFields\":[\"amount\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN172",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
     }
   ]
 }

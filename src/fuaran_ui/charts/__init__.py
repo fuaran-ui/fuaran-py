@@ -9,7 +9,8 @@ lowering rule + fixtures rather than bespoke per-host drawing.
 Lowered arms: ``Bar`` (grouped + stacked), ``Line``, ``Area`` (overlaid +
 stacked bands, Phase 637), ``Scatter`` (linear numeric x-scale, point marks,
 Phase 636), ``Pie`` (polar, cubic-approximated wedges, Phase 638), ``Heatmap``
-(Phase 2655), and ``Donut`` and ``Histogram`` (Phase 3127). Data-bearing
+(Phase 2655), ``Donut`` and ``Histogram`` (Phase 3127), and ``BoxPlot``,
+``RangeBar``, ``Treemap`` and ``Sankey`` (Phase 3130, :mod:`.marks`). Data-bearing
 shapes carry a derivation-based ``markId`` (Phase 642 — ``series|category``,
 stable under row reorder) that renders as ``data-fuaran-mark``.
 
@@ -85,6 +86,21 @@ def _colour_for(i: int) -> str:
     return _PALETTE[i % len(_PALETTE)]
 
 
+def ink_on(fill: str) -> str:
+    """The ink words are written in on a mark of ``fill``, a ``#rrggbb`` literal (Phase 3130,
+    D95): black or white, whichever stands out more. One of the two always clears WCAG's
+    4.5:1. The luminance is a cubic within a hundredth of sRGB's own curve, so that every
+    host reaches the same answer by adding and multiplying."""
+
+    def linear(at: int) -> float:
+        c = int(fill[at : at + 2], 16) / 255.0
+        return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878)
+
+    level = 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5) + 0.05
+    # Black's own level is 0.05 and white's 1.05.
+    return "#ffffff" if level * level < 1.05 * 0.05 else "#000000"
+
+
 # ── Surface-relative ink (theme-aware chart lowering, S4 / D8) ───────────────
 _INK = "currentColor"
 _AXIS_OPACITY = 0.8
@@ -96,6 +112,7 @@ _LABEL_OPACITY = 0.66
 _CHART_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 
 # Typography + label geometry (Phase 879 reads these).
+_TICK_LABEL_BASELINE_DY = 4.0  # the middle of a line of tick labels → its baseline
 _TICK_LABEL_GAP = 12.0  # y-axis spine → right edge of a tick label
 _TICK_FONT_SIZE = 13.0  # tick / category / axis-title / legend text
 _TEXT_LINE_HEIGHT_FACTOR = 1.2  # a line's height as a multiple of its font size
@@ -1189,6 +1206,11 @@ def _pad(width: int, v: int) -> str:
     return "0" * (width - len(s)) + s
 
 
+def _day_text(day: int) -> str:
+    """A day in words, as a daily tick writes it."""
+    return _temporal_label(_TemporalStep("Days", 1), day)
+
+
 def _temporal_label(step: _TemporalStep, day: int) -> str:
     """The tick label for ``day`` under ``step`` — the granularity-adaptive format
     (rule 4). ``yyyy`` past a year, ``mmm yy`` past 27 days, else ``dd mmm yy``."""
@@ -1268,7 +1290,7 @@ def _instant_time_text(step_ms: int, ms: int) -> str:
 
 def _instant_day_text(ms: int) -> str:
     """The day an instant falls on, as a daily tick writes it."""
-    return _temporal_label(_TemporalStep("Days", 1), ms // _DAY_MS)
+    return _day_text(ms // _DAY_MS)
 
 
 def _instant_label(step: _InstantStep, ms: int) -> str:
@@ -1276,6 +1298,11 @@ def _instant_label(step: _InstantStep, ms: int) -> str:
     if isinstance(step, _TemporalStep):
         return _temporal_label(step, ms // _DAY_MS)
     return f"{_instant_day_text(ms)} {_instant_time_text(step, ms)}"
+
+
+def _exact_instant_text(ms: int) -> str:
+    """An instant to the minute, or finer where it is."""
+    return _instant_label(next((step for step in (60000, 1000) if ms % step == 0), 1), ms)
 
 
 # ── DrawStyle builders (untagged style objects; only Some fields emitted) ─────
@@ -1302,12 +1329,18 @@ _AREA_FILL_OPACITY = 0.12
 
 # Mark-geometry constants (default chart style v2).
 _BAR_MAX_THICKNESS = 28.0  # hard pixel ceiling on a single bar's thickness
+_BAR_GROUP_WIDTH_FRACTION = 0.7  # the share of a category's band its bars take between them
 _STACK_SEGMENT_GAP = 2.0  # geometric gap between consecutive stacked-bar segments
 _WEDGE_GAP_DEGREES = 0.75  # geometric angular padding between pie wedges
 
 # Length of the small OUTSIDE tick marks on both axes: y-axis marks run left
 # from the spine, x-axis marks run down from it, so neither eats plot area.
 _TICK_MARK_LENGTH = 5.0
+
+
+def _bar_thickness(slot: float) -> float:
+    """How thick a bar is in its own slot."""
+    return _r2(min(slot * 0.9, _BAR_MAX_THICKNESS))
 
 
 def _style_fill_opacity(fill: str, opacity: float) -> Obj:
@@ -1390,6 +1423,18 @@ def _literal_text_of(source: Value) -> str | None:
         text = source.fields.get("text")
         return text if isinstance(text, str) else None
     return None
+
+
+def _bound_text(font_size: float, extent: float, t: Value, suffix: str = "") -> Value:
+    """Bound a title, and what is said after it, to the extent it runs along. Only a ``Literal`` can be
+    truncated — the text behind a ``Bound`` or ``I18n`` arm is not known here — and that is the honest
+    boundary: those pass through and may overrun, which is a visible fact rather than a silently wrong
+    measurement (the text contract, clause 4, identical on every host)."""
+    literal = _literal_text_of(t)
+    if literal is None:
+        return t
+    room = max(0.0, extent - _text_width(font_size, suffix))
+    return _literal(_truncate_to_width(font_size, room, literal) + suffix)
 
 
 # ── Shape builders (tagged ``$type`` objects) ────────────────────────────────
@@ -1585,13 +1630,20 @@ class ChartSpec:
     # (``{"$type": "Currency", "isoCode": "GBP"}``). A WIRE field: a semantic
     # declaration, not an appearance.
     value_format: Mapping[str, object] | None = None
+    #: Phase 3130 (D95) — the column of a BoxPlot's outliers, one a row; and the column of the
+    #: group each of a Treemap's tiles stands in.
+    outlier_field: str | None = None
+    group_field: str | None = None
     # Phase 876 — the axis-unit mode + gate. NOT wire fields: the chart style is
     # a lowering parameter, so a display-unit convention is the host's choice.
     axis_unit_mode: str = "Words"
     display_unit_min_exponent: int = DISPLAY_UNIT_MIN_EXPONENT
 
 
-LOWERED_KINDS = frozenset({"Bar", "Line", "Area", "Scatter", "Pie", "Heatmap", "Donut", "Histogram"})
+MARK_KINDS = frozenset({"BoxPlot", "RangeBar", "Treemap", "Sankey"})
+"""The kinds drawn from what their rows hold rather than a value a category (Phase 3130, D95)."""
+
+LOWERED_KINDS = MARK_KINDS | {"Bar", "Line", "Area", "Scatter", "Pie", "Heatmap", "Donut", "Histogram"}
 """The ``ChartKind``s this module lowers to a real ``Drawing`` (the render
 dispatch consults THIS, so the first-party render branch and the lowering's
 arm set can never drift apart). Every kind, since ``Heatmap`` gained its arm
@@ -1756,8 +1808,64 @@ def chart_spec_of(kind: str, fields: dict[str, Value]) -> ChartSpec | None:
         bin_end_field=bin_end_src if isinstance(bin_end_src, str) else None,
         viewport_state_key=str_field(Obj(None, fields), "viewportStateKey"),
         brush_state_key=str_field(Obj(None, fields), "brushStateKey"),
+        outlier_field=str_field(Obj(None, fields), "outlierField"),
+        group_field=str_field(Obj(None, fields), "groupField"),
         handles=[h for h in handles_src.items if isinstance(h, Obj)] if isinstance(handles_src, Arr) else (),
     )
+
+
+# ── Boxes, spans, tiles and flows (Phase 3130, D95, WIRE_FORMAT §3.6.51) ─────
+#
+# What a ``BoxPlot``, a ``RangeBar``, a ``Treemap`` and a ``Sankey`` name: each reads
+# ``y_fields`` by position. :mod:`.mark_rows` reads what their rows hold.
+
+
+def mark_names(spec: ChartSpec) -> tuple[str, ...]:
+    """The columns that say which mark a row is, in the order a table reads them: a withheld
+    row still says these."""
+    if spec.kind == "Treemap" and spec.group_field is not None:
+        return spec.group_field, spec.x_field
+    return (spec.x_field, *spec.y_fields[:1]) if spec.kind == "Sankey" else (spec.x_field,)
+
+
+def mark_values(spec: ChartSpec) -> tuple[str, ...]:
+    """The columns that hold what a mark is worth, in the same order."""
+    if spec.kind == "Sankey":
+        return tuple(spec.y_fields[1:])
+    outliers = (spec.outlier_field,) if spec.kind == "BoxPlot" and spec.outlier_field is not None else ()
+    return (*spec.y_fields, *outliers)
+
+
+def ends_on_time(spec: ChartSpec) -> bool:
+    """Whether a range bar's two ends are dates or instants: its value axis is declared so, as
+    an x axis is by ``x_scale``."""
+    return spec.kind == "RangeBar" and spec.y_scale is not None and spec.y_scale.get("$type") in ("Temporal", "Instant")
+
+
+_MARK_COLUMNS: Mapping[str, tuple[int, str]] = {
+    "BoxPlot": (
+        5,
+        "a box is five numbers, so name the columns of its lowest value, first quartile, median, "
+        "third quartile and highest, in that order",
+    ),
+    "RangeBar": (2, "a span has two ends, so name the columns of its start and its end, in that order"),
+    "Treemap": (1, "a tile has one size, so name the one column that holds its value"),
+    "Sankey": (
+        2,
+        "a flow has an end and a size, so name the columns of its target and its value, in that order",
+    ),
+}
+"""How many value columns each of the four reads, and what they are."""
+
+
+def mark_field_problem(spec: ChartSpec) -> str | None:
+    """What is wrong with the columns one of the four names, in words that follow "the
+    chart", or ``None``."""
+    reads = _MARK_COLUMNS.get(spec.kind)
+    named = len(spec.y_fields)
+    if reads is None or spec.series is not None or named == reads[0]:
+        return None
+    return f"names {named} value {'column' if named == 1 else 'columns'}; {reads[1]}"
 
 
 # ── Row field extraction ─────────────────────────────────────────────────────
@@ -1895,7 +2003,7 @@ def _is_time_scale(spec: ChartSpec) -> bool:
 def _draws_time_axis(spec: ChartSpec) -> bool:
     """Whether the chart draws its x column on such an axis: a slice has none, and a bin has
     its own."""
-    return spec.kind not in ("Pie", "Donut", "Histogram") and _is_time_scale(spec)
+    return spec.kind not in MARK_KINDS | {"Pie", "Donut", "Histogram"} and _is_time_scale(spec)
 
 
 def _time_place(spec: ChartSpec, iso: str) -> int | None:
@@ -1951,8 +2059,9 @@ def _on_logarithm(scale: Mapping[str, object] | None) -> bool:
 
 def _place_problem(spec: ChartSpec) -> str | None:
     """Why the chart has nothing a handle could move along."""
-    if spec.kind in ("Pie", "Donut", "Heatmap"):
-        return f"has nothing to move on a {spec.kind.lower()}"
+    words = {"BoxPlot": "box plot", "RangeBar": "range bar", "Sankey": "flow diagram"}
+    if spec.kind in MARK_KINDS or spec.kind in ("Pie", "Donut", "Heatmap"):
+        return f"has nothing to move on a {words.get(spec.kind, spec.kind.lower())}"
     if spec.facet_field is not None:
         return "cannot move on a faceted chart, which has an axis in every panel"
     return None
@@ -2166,7 +2275,9 @@ def _drawn_handles(
 
 def _sort_applies(spec: ChartSpec) -> tuple[str, str] | None:
     """The chart's ``sort_by`` when it is read: a Bar, Line, Area or Pie whose x is
-    not temporal (a temporal axis places each row at its date)."""
+    not temporal (a temporal axis places each row at its date), a BoxPlot or a RangeBar."""
+    if spec.kind in ("BoxPlot", "RangeBar"):
+        return spec.sort_by
     if _is_time_scale(spec) or spec.kind not in ("Bar", "Line", "Area", "Pie", "Donut"):
         return None
     return spec.sort_by
@@ -2276,6 +2387,12 @@ def _withheld_clause(k: int) -> list[str]:
     return [f"1 value {_WITHHELD_WORD}"] if k == 1 else [f"{k} values {_WITHHELD_WORD}"]
 
 
+def _fact_of(fact_field: str | None, row: Mapping[str, object]) -> str | None:
+    """Phase 3126 (D90) — the fact a row's mark was drawn from: its cell in ``fact_field`` as
+    text, and none where that is empty."""
+    return (_string_of(row, fact_field) or None) if fact_field is not None else None
+
+
 def _nan_if_none(v: float | None) -> float:
     return math.nan if v is None else v
 
@@ -2382,8 +2499,17 @@ def zero_based(spec: ChartSpec, secondary: bool) -> tuple[str, str] | None:
     point, so the axis may take any scale. The pair is the series' column, empty for one the
     chart does not name, and what it is."""
     if not _draws_series(spec):
-        what = {"Scatter": None, "Pie": "a slice", "Donut": "a slice", "Heatmap": "a cell"}.get(spec.kind, "a bar")
-        return None if what is None else ("", what)
+        # A box and a span stand where their ends are and measure nothing from zero (Phase 3130).
+        if spec.kind in ("Scatter", "BoxPlot", "RangeBar"):
+            return None
+        what = {
+            "Pie": "a slice",
+            "Donut": "a slice",
+            "Heatmap": "a cell",
+            "Treemap": "a tile",
+            "Sankey": "a flow",
+        }
+        return "", what.get(spec.kind, "a bar")
     if spec.normalized and not secondary:
         return "", "a share of a total"
     found = next(((f, mark) for f, mark, right in _stated_marks(spec) if right == secondary and mark != "Line"), None)
@@ -2409,6 +2535,9 @@ def _applied_scale(spec: ChartSpec, scale: Mapping[str, object] | None, secondar
         threshold = scale.get("linearThreshold")
         if not isinstance(threshold, (int, float)) or not 0.0 < threshold < math.inf:
             return None
+    # The one axis of values that may be of dates is a RangeBar's (Phase 3130, D95).
+    if scale.get("$type") in ("Temporal", "Instant") and (spec.kind != "RangeBar" or secondary):
+        return None
     return scale
 
 
@@ -2416,7 +2545,8 @@ def _settled_spec(spec: ChartSpec) -> ChartSpec:
     """:func:`_stated_series`, with Phase 3127's members (D91) kept only where they are
     drawn, and otherwise as if they had not been stated: a scale nothing on the axis can be
     read on (FUARAN212), a curve, markers or names at the ends where no mark is a line
-    (FUARAN172), and a hole or a centre that is not one (FUARAN214)."""
+    (FUARAN172), and a hole or a centre that is not one (FUARAN214). A RangeBar's axis fits
+    its spans where it states no scale (Phase 3130, D95)."""
     spec = _stated_series(spec)
     lines = draws_lines(spec)
     donut, histogram = spec.kind == "Donut", spec.kind == "Histogram"
@@ -2424,7 +2554,9 @@ def _settled_spec(spec: ChartSpec) -> ChartSpec:
     hole = spec.inner_radius
     return dataclasses.replace(
         spec,
-        y_scale=_applied_scale(spec, spec.y_scale, False),
+        y_scale=_applied_scale(
+            spec, {"$type": "FitData"} if spec.kind == "RangeBar" and spec.y_scale is None else spec.y_scale, False
+        ),
         y2_scale=_applied_scale(spec, spec.y2_scale, True),
         curve=spec.curve if lines else None,
         markers=spec.markers and lines,
@@ -2572,8 +2704,15 @@ def _summary_kind_words(kind: str, normalized: bool, plotted: Sequence[_PlottedS
 
     Phase 3126 — a chart whose series are of more than one kind names each, in the order
     they are painted, and a stack of shares says so."""
-    if kind == "Histogram":
-        return kind
+    own = {
+        "Histogram": "Histogram",
+        "BoxPlot": "Box plot",
+        "RangeBar": "Range bar chart",
+        "Treemap": "Treemap",
+        "Sankey": "Flow diagram",
+    }
+    if kind in own:
+        return own[kind]
     marks: list[str] = []
     if kind in ("Bar", "Line", "Area"):
         for mark in ("Area", "Bar", "Line"):
@@ -2586,6 +2725,25 @@ def _summary_kind_words(kind: str, normalized: bool, plotted: Sequence[_PlottedS
     if len(marks) == 1:
         return f"{_capitalise(marks[0])} chart"
     return f"Combined {', '.join(marks[:-1])} and {marks[-1]} chart"
+
+
+def _scale_clauses(axis: str, scale: Mapping[str, object] | None) -> list[str]:
+    """What a summary says of an axis scaled any other way than from zero (Phase 3127, D91). An
+    axis of dates says so in every value read off it."""
+    match None if scale is None else scale.get("$type"):
+        case "FitData":
+            return [f"{axis} does not start at zero"]
+        case "Log10":
+            return [f"{axis} is logarithmic"]
+        case "SymLog" if scale is not None:
+            within = _format_num(_linear_threshold(scale))
+            return [f"{axis} is symmetric logarithmic, linear within {within} of zero"]
+    return []
+
+
+def _summary_of(clauses: Sequence[str]) -> str:
+    """A summary: its clauses in order, bounded."""
+    return _clamp_text(_SUMMARY_MAX_CHARS, _SUMMARY_CLAUSE_SEPARATOR.join(clauses) + ".")
 
 
 # ── The lowering ─────────────────────────────────────────────────────────────
@@ -2617,7 +2775,6 @@ _SEQUENTIAL_RAMP: tuple[str, ...] = ("#e8f2f7", "#bcdae8", "#8ec2da", "#5caacb",
 _DIVERGING_RAMP: tuple[str, ...] = ("#2c92b9", "#7ab2cc", "#b9d2df", "#f2f2f0", "#ddcbb2", "#c9a26c", "#b47803")
 _RAMP_LABEL_INK = "#1a1a19"
 _HEATMAP_CELL_GAP = 2.0
-_HEATMAP_TICK_LABEL_BASELINE_DY = 4.0
 _GRID_STROKE_WIDTH = 1.0
 # The reference host's Phase-790 point budget, applied to the cell grid.
 MAX_HEATMAP_CELLS = 10_000
@@ -2779,19 +2936,19 @@ def _wire_record(record: Any) -> Obj:
 class _LayoutMeasures:
     """What one lowering measured of its own picture, before any threshold."""
 
-    #: The turn of the x labels, or ``None`` when none is drawn.
-    x_label_degrees: float | None
-    x_label_stride: int
-    truncated_category_labels: int
-    truncated_tick_labels: int
-    truncated_legend_labels: int
-    suppressed_data_labels: int
-    suppressed_annotation_labels: int
-    legend_placement: str
-    legend_band_overflow: tuple[float, float] | None
-    hidden_legend_entries: int
     #: The plot rectangle's area, in square canvas units.
     plot_units: float
+    #: The turn of the x labels, or ``None`` when none is drawn.
+    x_label_degrees: float | None = None
+    x_label_stride: int = 0
+    truncated_category_labels: int = 0
+    truncated_tick_labels: int = 0
+    truncated_legend_labels: int = 0
+    suppressed_data_labels: int = 0
+    suppressed_annotation_labels: int = 0
+    legend_placement: str = "None"
+    legend_band_overflow: tuple[float, float] | None = None
+    hidden_legend_entries: int = 0
     scatter_marks: int = 0
     scatter_cells: int = 0
     #: Phase 3127 — the names a chart asked for at its lines' ends and has in the legend
@@ -2879,10 +3036,6 @@ def _shared_measures(
             for j in range(len(legend_box.legend_texts))
         )
     return _LayoutMeasures(
-        x_label_degrees=None,
-        x_label_stride=0,
-        truncated_category_labels=0,
-        truncated_tick_labels=0,
         truncated_legend_labels=_truncated_count([t for _, t in legend_box.legend_entries], legend_box.legend_texts),
         suppressed_data_labels=_declared_data_labels(spec, data) - len(data_label_shapes),
         suppressed_annotation_labels=_declared_annotation_labels(data, x_axis) - len(annotation_label_shapes),
@@ -3022,6 +3175,30 @@ _Refusal = tuple[ChartRefusal, str]
 rendered: "."""
 
 
+def _on_canvas(
+    title: Value | None,
+    summary: str | None,
+    shapes: list[Value],
+    canvas: _Canvas | None = None,
+    handles: list[Value] | None = None,
+) -> Obj:
+    """A chart's drawing: ``shapes`` on the canvas, in the order they are painted, under the
+    chart's title and with ``summary`` as its description."""
+    canvas = canvas or _DEFAULT_CANVAS
+    kind_fields: dict[str, Value] = {
+        "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": canvas.width, "height": canvas.height}),
+        "shapes": Arr(shapes),
+        "style": Obj(None, {}),
+    }
+    if title is not None:
+        kind_fields["title"] = title
+    if summary is not None:
+        kind_fields["description"] = _literal(summary)
+    if handles:
+        kind_fields["handles"] = Arr(handles)
+    return Obj("Drawing", kind_fields)
+
+
 def _refusal_shapes(title: Value | None, words: str) -> list[Value]:
     """A refused chart's marks (Phase 3127, D91): its title, and under it the words of the
     refusal in the text ink, wrapped to the canvas. A refusal drawn as an empty box says
@@ -3050,15 +3227,7 @@ def _refused(spec: ChartSpec, refused: _Refusal) -> RefusedChart:
     the same numbers as data (Phase 3124)."""
     refusal, why = refused
     words = f"Chart not rendered: {why}"
-    kind_fields: dict[str, Value] = {
-        "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": _W, "height": _H}),
-        "shapes": Arr(_refusal_shapes(spec.title, words)),
-        "style": Obj(None, {}),
-    }
-    if spec.title is not None:
-        kind_fields["title"] = spec.title
-    kind_fields["description"] = _literal(words)
-    return RefusedChart(Obj("Drawing", kind_fields), refusal)
+    return RefusedChart(_on_canvas(spec.title, words, _refusal_shapes(spec.title, words)), refusal)
 
 
 # ── What a series chart is refused for (Phase 3127, D91, WIRE_FORMAT §3.6.48) ─
@@ -3238,8 +3407,8 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
         v = _present_value_of(r, value_field)
         if v is not None:
             cells[at] = v
-            fact = _string_of(r, spec.fact_field) if spec.fact_field is not None else ""
-            if fact != "":
+            fact = _fact_of(spec.fact_field, r)
+            if fact is not None:
                 facts[at] = fact
 
     tick_size = _TICK_FONT_SIZE
@@ -3255,10 +3424,6 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
         if declared is not None:
             return declared
         return None if fallback_field == "" else _literal(_capitalise(fallback_field))
-
-    def bound_text(font_size: float, extent: float, t: Value) -> Value:
-        text = _literal_text_of(t)
-        return _literal(_truncate_to_width(font_size, extent, text)) if text is not None else t
 
     x_title = axis_title_of(spec.x_title, spec.x_field)
     y_title = axis_title_of(spec.y_title, row_field)
@@ -3368,7 +3533,7 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
                     shapes.append(
                         _label(
                             _r2(centre_x(i)),
-                            _r2(centre_y(j) + _HEATMAP_TICK_LABEL_BASELINE_DY),
+                            _r2(centre_y(j) + _TICK_LABEL_BASELINE_DY),
                             _literal(text),
                             label_style,
                         )
@@ -3383,7 +3548,7 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
         shapes.append(
             _label(
                 _r2(plot_x0 - _TICK_LABEL_GAP),
-                _r2(centre_y(j) + _HEATMAP_TICK_LABEL_BASELINE_DY),
+                _r2(centre_y(j) + _TICK_LABEL_BASELINE_DY),
                 _literal(text),
                 chrome_label("End"),
             )
@@ -3404,7 +3569,7 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
             _label(
                 _r2((plot_x0 + plot_x1) / 2.0),
                 _r2(_H - _AXIS_TITLE_BOTTOM_OFFSET),
-                bound_text(tick_size, plot_w, x_title),
+                _bound_text(tick_size, plot_w, x_title),
                 _text_style(None, "Middle", tick_size, "Normal"),
             )
         )
@@ -3413,7 +3578,7 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
             _label(
                 _r2(_Y_AXIS_TITLE_OFFSET_X),
                 _r2((plot_y0 + plot_y1) / 2.0),
-                bound_text(tick_size, plot_h, y_title),
+                _bound_text(tick_size, plot_h, y_title),
                 _text_style(None, "Middle", tick_size, "Normal", rotation=_r2(-_Y_AXIS_TITLE_DEGREES)),
             )
         )
@@ -3436,7 +3601,7 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
             )
 
         def label_at(y: float, text: str) -> Obj:
-            return _label(label_x, _r2(y + _HEATMAP_TICK_LABEL_BASELINE_DY), _literal(text), chrome_label("Start"))
+            return _label(label_x, _r2(y + _TICK_LABEL_BASELINE_DY), _literal(text), chrome_label("Start"))
 
         shapes.append(label_at(plot_y0, value_text(high)))
         if midpoint is not None:
@@ -3446,7 +3611,7 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
         # paint as a swatch, worded ``withheld``, on the column labels' line below
         # the ramp. Chrome, so it carries no mark.
         if any_withheld:
-            key_y = plot_y1 + _CATEGORY_LABEL_OFFSET_Y - _HEATMAP_TICK_LABEL_BASELINE_DY
+            key_y = plot_y1 + _CATEGORY_LABEL_OFFSET_Y - _TICK_LABEL_BASELINE_DY
             shapes.append(
                 _rectangle(
                     swatch_x,
@@ -3459,24 +3624,8 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
             )
             shapes.append(label_at(key_y, _WITHHELD_WORD))
 
-    if spec.title is not None:
-        shapes.append(
-            _label(
-                _r2(plot_x0),
-                _TITLE_BASELINE_Y,
-                spec.title,
-                _text_style(None, "Start", _TITLE_FONT_SIZE, "Loud"),
-            )
-        )
-    if spec.subtitle is not None:
-        shapes.append(
-            _label(
-                _r2(plot_x0),
-                _SUBTITLE_BASELINE_Y,
-                bound_text(_SUBTITLE_FONT_SIZE, plot_w, spec.subtitle),
-                _text_style(_LABEL_OPACITY, "Start", _SUBTITLE_FONT_SIZE, "Normal"),
-            )
-        )
+    title_shapes, subtitle_shapes = _title_block(spec.title, spec.subtitle, plot_x0, plot_x1)
+    shapes += title_shapes + subtitle_shapes
 
     def name(s: str) -> str:
         return _clamp_text(_SUMMARY_MAX_NAME_CHARS, s)
@@ -3492,33 +3641,17 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
         clauses.append(f"{absent} cells empty")
     clauses.extend(_withheld_clause(len(withheld)))
 
-    kind_fields: dict[str, Value] = {
-        "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": _W, "height": _H}),
-        "shapes": Arr(shapes),
-        "style": Obj(None, {}),
-    }
-    if spec.title is not None:
-        kind_fields["title"] = spec.title
-    kind_fields["description"] = _literal(
-        _clamp_text(_SUMMARY_MAX_CHARS, _SUMMARY_CLAUSE_SEPARATOR.join(clauses) + ".")
-    )
-
     def measure() -> _LayoutMeasures:
         return _LayoutMeasures(
             x_label_degrees=0.0 if n > 0 else None,
             x_label_stride=min(1, n),
             truncated_category_labels=_truncated_count(x_keys, column_labels) + _truncated_count(row_keys, row_labels),
-            truncated_tick_labels=0,
-            truncated_legend_labels=0,
             suppressed_data_labels=suppressed_data_labels,
-            suppressed_annotation_labels=0,
             legend_placement="Right" if show_legend and len(ramp) > 0 else "None",
-            legend_band_overflow=None,
-            hidden_legend_entries=0,
             plot_units=_plot_units(plot_w, plot_h),
         )
 
-    return _Lowered(Obj("Drawing", kind_fields), measure)
+    return _Lowered(_on_canvas(spec.title, _summary_of(clauses), shapes), measure)
 
 
 def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:
@@ -3527,8 +3660,9 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:
     Returns the ``Drawing`` kind object (``$type = "Drawing"``); wrap it in a node
     with :func:`lower_node`. Lowered arms: ``Bar`` (grouped + stacked), ``Line``,
     ``Area`` (overlaid + stacked), ``Scatter`` (linear numeric x), ``Pie``
-    (polar, single-series), and ``Heatmap`` (Phase 2655 — a cell grid under a
-    declared scale, :func:`_lower_heatmap`). ``stacked`` on a kind where
+    (polar, single-series), ``Heatmap`` (Phase 2655 — a cell grid under a
+    declared scale, :func:`_lower_heatmap`), and ``BoxPlot``, ``RangeBar``, ``Treemap``
+    and ``Sankey`` (Phase 3130, :mod:`.marks`). ``stacked`` on a kind where
     stacking is meaningless is ignored.
     """
     return _lowering(spec, rows).drawing
@@ -3552,6 +3686,10 @@ def _lowering(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> _Lowered
     if spec.kind == "Heatmap":
         return _lower_heatmap(spec, rows)
     spec = _settled_spec(spec)
+    if spec.kind in MARK_KINDS:
+        from .marks import lower_marks
+
+        return lower_marks(spec, rows)
     # Phase 2568 — an empty ``y_fields`` reads the series off the rows, and then
     # lowers exactly as the chart naming those columns would; more derived series
     # than ``MAX_SERIES`` is the refusal drawing, never a truncation.
@@ -4048,6 +4186,11 @@ class _ValueAxis:
     shared_zero: bool = True
     #: The same again for the right axis, where a series is read against one.
     right: _ValueAxis | None = None
+    #: A value as every readout writes it: at its own precision, in its own unit.
+    tip_value_text: Callable[[float], str] = _format_num
+    #: Phase 3130 (D95) — how an axis of dates that runs ACROSS writes its ticks: each one's
+    #: own words, and those of the day it is in where they go in a row beneath.
+    dated: tuple[Callable[[float], str], Callable[[float], str] | None] | None = None
 
 
 _Domain = tuple[float, float, float, list[float]]
@@ -4303,6 +4446,7 @@ def _axis_over(
         series_tip=series_tip,
         scale=scale,
         place=_place_on(scale),
+        tip_value_text=tip_value_text,
     )
 
 
@@ -4570,7 +4714,6 @@ class _Frame:
     y_title: Value
     subtitle_band: float
     margin_top: float
-    bound_text: Callable[..., Value]
     #: Phase 3127 — what each title says of its axis after its own words, never cut.
     x_title_suffix: str
     y_title_suffix: str
@@ -4690,18 +4833,6 @@ def _frame(
     subtitle_band = _text_line_height(subtitle_size, _TEXT_LINE_HEIGHT_FACTOR) if spec.subtitle is not None else 0.0
     margin_top = _r2(canvas.margin_top + subtitle_band)
 
-    def bound_text(font_size: float, extent: float, t: Value, suffix: str = "") -> Value:
-        """Bound a title, and what is said after it, to the extent it runs along. Only a ``Literal`` can be
-        truncated — the text behind a ``Bound`` or ``I18n`` arm is not known
-        here — and that is the honest boundary: those pass through and may
-        overrun, which is a visible fact rather than a silently wrong
-        measurement (the text contract, clause 4, identical on every host)."""
-        literal = _literal_text_of(t)
-        if literal is None:
-            return t
-        room = max(0.0, extent - _text_width(font_size, suffix))
-        return _literal(_truncate_to_width(font_size, room, literal) + suffix)
-
     # ── Left margin ──
     # The truncation budget is derived from the CEILING — a constant — so the
     # truncation that feeds the margin never depends on the margin it decides.
@@ -4773,7 +4904,6 @@ def _frame(
         y_title=y_title,
         subtitle_band=subtitle_band,
         margin_top=margin_top,
-        bound_text=bound_text,
         x_title_suffix=" (UTC)" if is_instant and spec.x_title is not None else "",
         y_title_suffix=_scale_words(v_axis.scale),
         y2_title_suffix="" if right is None else _scale_words(right.scale),
@@ -5024,6 +5154,46 @@ class _PlotArea:
     x_scale: Callable[[float], float]
 
 
+def _spaced_ticks(
+    tick_size: float,
+    width: float,
+    place_at: Callable[[float], float],
+    ticks: Sequence[float],
+    text_of: Callable[[float], str],
+    day_of: Callable[[float], str] | None,
+) -> tuple[list[str], list[tuple[float, str]]]:
+    """Ticks' words along an axis that runs across: every tick that can carry its own and
+    stand clear of the next, by the smallest stride that lets them, the rest ``""``: an
+    unlabelled tick keeps its place. With ``day_of`` a second row under them names the day
+    where it changes, kept inside the canvas and clear of the next name too."""
+
+    def day_place(text: str, at: float) -> float:
+        half = _text_width(tick_size, text) / 2.0
+        return _r2(min(width - half, max(half, place_at(at))))
+
+    def apart(row: list[tuple[float, str]]) -> bool:
+        return all(
+            (_text_width(tick_size, text_a) + _text_width(tick_size, text_b)) / 2.0 + _AXIS_LABEL_PADDING <= bx - ax
+            for (ax, text_a), (bx, text_b) in zip(row, row[1:], strict=False)
+        )
+
+    stride = 1
+    while True:
+        labelled = ticks[::stride]
+        days = (
+            []
+            if day_of is None
+            else [
+                (day_place(day_of(at), at), day_of(at))
+                for k, at in enumerate(labelled)
+                if k == 0 or day_of(labelled[k - 1]) != day_of(at)
+            ]
+        )
+        if stride >= len(ticks) or (apart([(place_at(at), text_of(at)) for at in labelled]) and apart(days)):
+            return [text_of(at) if k % stride == 0 else "" for k, at in enumerate(ticks)], days
+        stride += 1
+
+
 def _plot_area(
     spec: ChartSpec,
     data: _SeriesData,
@@ -5126,40 +5296,12 @@ def _plot_area(
         the single-rounding form."""
         return plot_x0 + inset + (v - x_nice_lo) / (x_nice_hi - x_nice_lo) * scale_w
 
-    def clock_rows(
-        time_text: Callable[[float], str], day_text: Callable[[float], str]
-    ) -> tuple[list[str], list[tuple[float, str]]]:
-        """An axis ticked by the clock is labelled in two rows: the time under each tick,
-        and under the first of each day its day. Where the times or the days would meet,
-        every second tick is labelled, or every third, and so on: an instant's label is
-        never tilted or cut (Phase 3127)."""
-
-        def day_place(text: str, at: float) -> float:
-            half = _text_width(tick_size, text) / 2.0
-            return _r2(min(frm.canvas.width - half, max(half, x_scale_raw(at))))
-
-        def apart(row: list[tuple[float, str]]) -> bool:
-            return all(
-                (_text_width(tick_size, text_a) + _text_width(tick_size, text_b)) / 2.0 + _AXIS_LABEL_PADDING <= bx - ax
-                for (ax, text_a), (bx, text_b) in zip(row, row[1:], strict=False)
-            )
-
-        stride = 1
-        while True:
-            labelled = x_ticks[::stride]
-            days = [
-                (day_place(day_text(at), at), day_text(at))
-                for k, at in enumerate(labelled)
-                if k == 0 or day_text(labelled[k - 1]) != day_text(at)
-            ]
-            if stride >= len(x_ticks) or (apart([(x_scale_raw(at), time_text(at)) for at in labelled]) and apart(days)):
-                return [time_text(at) if k % stride == 0 else "" for k, at in enumerate(x_ticks)], days
-            stride += 1
-
     x_times: list[str] | None = None
     x_days: list[tuple[float, str]] = []
     if x_axis.x_clock is not None:
-        x_times, x_days = clock_rows(*x_axis.x_clock)
+        # Times within a day take two rows: the times, and under the first of each day the
+        # day's name, so no two midnights look alike (Phase 3127).
+        x_times, x_days = _spaced_ticks(tick_size, frm.canvas.width, x_scale_raw, x_ticks, *x_axis.x_clock)
     # The labels the ladder decides on, AS AUTHORED (see below).
     x_labels_authored = x_times if x_times is not None else temporal_tick_texts if is_temporal else categories
 
@@ -5277,6 +5419,19 @@ class _AxisChrome:
     x_labels: list[Value]
     axis_titles: list[Value]
 
+    def painted(self) -> list[Value]:
+        """The chrome beneath the marks, in the order it is painted."""
+        return (
+            self.gridlines
+            + self.x_gridlines
+            + self.zero_line
+            + self.axes
+            + self.tick_marks
+            + self.y_tick_labels
+            + self.x_labels
+            + self.axis_titles
+        )
+
 
 def _axis_chrome(
     spec: ChartSpec,
@@ -5302,7 +5457,6 @@ def _axis_chrome(
     tick_size = frm.tick_size
     x_title = frm.x_title
     y_title = frm.y_title
-    bound_text = frm.bound_text
     y_tick_label_text = frm.y_tick_label_text
     plot_x0 = frm.plot_x0
     legend_band_h = legend_box.legend_band_h
@@ -5515,7 +5669,7 @@ def _axis_chrome(
                 # ``legend_band_h`` is 0 on every other arm, so the pre-880
                 # baseline is unchanged.
                 _r2(frm.canvas.height - legend_band_h - _AXIS_TITLE_BOTTOM_OFFSET),
-                bound_text(tick_size, plot_w, x_title, frm.x_title_suffix),
+                _bound_text(tick_size, plot_w, x_title, frm.x_title_suffix),
                 _text_style(None, "Middle", tick_size, "Normal"),
             )
         )
@@ -5528,7 +5682,7 @@ def _axis_chrome(
             _label(
                 _r2(_Y_AXIS_TITLE_OFFSET_X),
                 _r2((plot_y0 + plot_y1) / 2.0),
-                bound_text(tick_size, plot_h, y_title, frm.y_title_suffix),
+                _bound_text(tick_size, plot_h, y_title, frm.y_title_suffix),
                 _text_style(None, "Middle", tick_size, "Normal", _r2(-_Y_AXIS_TITLE_DEGREES)),
             )
         )
@@ -5551,7 +5705,7 @@ def _axis_chrome(
             _label(
                 _r2(outer_x - _Y_AXIS_TITLE_OFFSET_X),
                 _r2((plot_y0 + plot_y1) / 2.0),
-                bound_text(tick_size, plot_h, frm.y2_title, frm.y2_title_suffix),
+                _bound_text(tick_size, plot_h, frm.y2_title, frm.y2_title_suffix),
                 _text_style(None, "Middle", tick_size, "Normal", _r2(_Y_AXIS_TITLE_DEGREES)),
             )
         )
@@ -5670,10 +5824,10 @@ def _series_marks(
     # about where the bar is. A category's bars stand in SLOTS (Phase 3126,
     # ``_SeriesData.slots``), the group's width split between them; a chart whose only slot
     # is a stack has no group to split.
-    bar_group_w = band_w * 0.7
+    bar_group_w = band_w * _BAR_GROUP_WIDTH_FRACTION
     one_stack = len(slots) == 1 and plotted[slots[0][0]].stacked
     slot_sub_w = bar_group_w / float(len(slots)) if slots else bar_group_w
-    slot_w = _r2(min(slot_sub_w * 0.9, _BAR_MAX_THICKNESS))
+    slot_w = _bar_thickness(slot_sub_w)
     # A histogram's bar (Phase 3127) is its bin, less the sliver that parts it from the next.
     bins = data.bins
     if bins:
@@ -6622,6 +6776,36 @@ def _data_labels(
     return _DataLabels(data_label_shapes=data_label_shapes)
 
 
+def _title_block(
+    title: Value | None, subtitle: Value | None, plot_x0: float, plot_x1: float, canvas: _Canvas = _DEFAULT_CANVAS
+) -> tuple[list[Value], list[Value]]:
+    """The visible title and, under it, the subtitle (Phase 878), over a plot from ``plot_x0``
+    to ``plot_x1``.
+
+    The subtitle is MUTED (label-role opacity, not full-strength ink) and SMALLER than the
+    title, sharing its x and its anchor, so the pair reads as one block. It draws
+    independently of the title: the top margin has already reserved the line either way."""
+    title_x, anchor = (_r2((plot_x0 + plot_x1) / 2.0), "Middle") if canvas.title_centred else (_r2(plot_x0), "Start")
+    title_shapes: list[Value] = (
+        []
+        if title is None
+        else [_label(title_x, canvas.title_baseline_y, title, _text_style(None, anchor, canvas.title_size, "Loud"))]
+    )
+    subtitle_shapes: list[Value] = (
+        []
+        if subtitle is None
+        else [
+            _label(
+                _r2(plot_x0),
+                _SUBTITLE_BASELINE_Y,
+                _bound_text(_SUBTITLE_FONT_SIZE, plot_x1 - plot_x0, subtitle),
+                _text_style(_LABEL_OPACITY, "Start", _SUBTITLE_FONT_SIZE, "Normal"),
+            )
+        ]
+    )
+    return title_shapes, subtitle_shapes
+
+
 @dataclass(frozen=True, slots=True)
 class _LegendAndTitles:
     """What the legend-and-titles stage hands to the assembly."""
@@ -6634,10 +6818,7 @@ class _LegendAndTitles:
 def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, plot: _PlotArea) -> _LegendAndTitles:
     """Stage 11 (``legendAndTitles``): the legend shapes and the title and subtitle."""
     tick_size = frm.tick_size
-    title_size = frm.title_size
-    subtitle_size = frm.subtitle_size
     subtitle_band = frm.subtitle_band
-    bound_text = frm.bound_text
     plot_x0 = frm.plot_x0
     legend_entries = legend_box.legend_entries
     legend_swatches = legend_box.legend_swatches
@@ -6645,7 +6826,6 @@ def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, 
     legend_labels = legend_box.legend_labels
     legend_band_h = legend_box.legend_band_h
     plot_x1 = plot.plot_x1
-    plot_w = plot.plot_w
     plot_y0 = plot.plot_y0
     # ── Legend (Phase 880) — one entry list, four placements ──
     #
@@ -6722,42 +6902,7 @@ def _legend_and_titles(spec: ChartSpec, frm: _Frame, legend_box: _LegendLayout, 
             legend.append(
                 _label(_r2(sx + _LEGEND_LABEL_OFFSET_X), _r2(baseline_y + down), legend_labels[j], legend_label_style)
             )
-    # ── Visible title (a Label — bigger + emphasised) ──
-    canvas = frm.canvas
-    title_shapes: list[Value] = []
-    if spec.title is not None:
-        if canvas.title_centred:
-            title_shapes.append(
-                _label(
-                    _r2((plot_x0 + plot.plot_x1) / 2.0),
-                    canvas.title_baseline_y,
-                    spec.title,
-                    _text_style(None, "Middle", title_size, "Loud"),
-                )
-            )
-        else:
-            title_shapes.append(
-                _label(
-                    _r2(plot_x0), canvas.title_baseline_y, spec.title, _text_style(None, "Start", title_size, "Loud")
-                )
-            )
-    # ── Subtitle (Phase 878) — the muted line under the title ──
-    #
-    # MUTED (label-role opacity, not full-strength ink) and SMALLER than the
-    # title, sharing its x and its anchor, so the pair reads as one block and the
-    # subtitle is unmistakably subordinate. It draws independently of the title:
-    # an author who sets one and not the other gets what they asked for, and the
-    # top margin has already reserved the line either way.
-    subtitle_shapes: list[Value] = []
-    if spec.subtitle is not None:
-        subtitle_shapes.append(
-            _label(
-                _r2(plot_x0),
-                _SUBTITLE_BASELINE_Y,
-                bound_text(subtitle_size, plot_w, spec.subtitle),
-                _text_style(_LABEL_OPACITY, "Start", subtitle_size, "Normal"),
-            )
-        )
+    title_shapes, subtitle_shapes = _title_block(spec.title, spec.subtitle, plot_x0, plot_x1, frm.canvas)
     return _LegendAndTitles(legend=legend, title_shapes=title_shapes, subtitle_shapes=subtitle_shapes)
 
 
@@ -6834,20 +6979,8 @@ def _accessible_summary_of(
 
         clauses = [_summary_kind_words(spec.kind, data.normalized, plotted), series_clause, extent_clause]
         # Phase 3127 — a value axis that is not a plain one from zero, in words.
-        for name, scale in (
-            ("Value axis", v_axis.scale),
-            ("Right axis", None if v_axis.right is None else v_axis.right.scale),
-        ):
-            if scale is None:
-                continue
-            match scale.get("$type"):
-                case "FitData":
-                    clauses.append(f"{name} does not start at zero")
-                case "Log10":
-                    clauses.append(f"{name} is logarithmic")
-                case _:
-                    within = _format_num(_linear_threshold(scale))
-                    clauses.append(f"{name} is symmetric logarithmic, linear within {within} of zero")
+        clauses += _scale_clauses("Value axis", v_axis.scale)
+        clauses += _scale_clauses("Right axis", None if v_axis.right is None else v_axis.right.scale)
 
         # The unit suffix is hoisted out of the peak clause (Phase 1494) because
         # the annotation clauses below print numbers on the same axis and must
@@ -7002,7 +7135,7 @@ def _accessible_summary_of(
         # Phase 2843 (D86) — the layout members' clauses.
         clauses.extend(layout_clauses)
 
-        accessible_summary = _clamp_text(_SUMMARY_MAX_CHARS, _SUMMARY_CLAUSE_SEPARATOR.join(clauses) + ".")
+        accessible_summary = _summary_of(clauses)
     return accessible_summary
 
 
@@ -7145,14 +7278,6 @@ def _lower_series(
     labels = _data_labels(spec, data, v_axis, frm, legend_box, plot, marks, annotations)
     titles = _legend_and_titles(spec, frm, legend_box, plot)
     pie_refused = frm.pie_refused
-    gridlines = chrome.gridlines
-    x_gridlines = chrome.x_gridlines
-    zero_line = chrome.zero_line
-    axes = chrome.axes
-    tick_marks = chrome.tick_marks
-    y_tick_labels = chrome.y_tick_labels
-    x_labels = chrome.x_labels
-    axis_titles = chrome.axis_titles
     shapes: list[Value]
     series_shapes = marks.series_shapes
     reference_line_shapes = annotations.reference_line_shapes
@@ -7185,14 +7310,7 @@ def _lower_series(
             # and chrome a band covered would go missing exactly where the band
             # drew attention.
             range_band_shapes
-            + gridlines
-            + x_gridlines
-            + zero_line
-            + axes
-            + tick_marks
-            + y_tick_labels
-            + x_labels
-            + axis_titles
+            + chrome.painted()
             + series_shapes
             + (name_shapes or [])
             # Phase 881 — the values sit ON the series, so they are painted
@@ -7216,15 +7334,6 @@ def _lower_series(
             + annotation_label_shapes
         )
     accessible_summary = _accessible_summary_of(spec, data, v_axis, x_axis, frm, layout_clauses)
-    kind_fields: dict[str, Value] = {
-        "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": canvas.width, "height": canvas.height}),
-        "shapes": Arr(shapes),
-        "style": Obj(None, {}),
-    }
-    if spec.title is not None:
-        kind_fields["title"] = spec.title
-    if accessible_summary is not None:
-        kind_fields["description"] = _literal(accessible_summary)
 
     def across(h: _DrawnHandle) -> float:
         if h.moves.tag == "ReferenceLine":
@@ -7233,6 +7342,7 @@ def _lower_series(
             return plot.x_scale_raw(x_axis.x_values[h.point[1]])
         return _point_across(data, marks, plot.plot_y1, h)
 
+    handles: list[Value] = []
     if data.handles:
         x_scale: dict[str, Value] = {
             "placeFrom": plot.x_scale(x_axis.x_nice_lo),
@@ -7240,11 +7350,9 @@ def _lower_series(
             "valueFrom": x_axis.x_nice_lo,
             "valueTo": x_axis.x_nice_hi,
         }
-        kind_fields["handles"] = Arr(
-            _drawing_handles(spec, data, False, v_axis, (plot.plot_y1, plot.plot_y0), x_scale, across)
-        )
+        handles = _drawing_handles(spec, data, False, v_axis, (plot.plot_y1, plot.plot_y0), x_scale, across)
     return _Lowered(
-        Obj("Drawing", kind_fields),
+        _on_canvas(spec.title, accessible_summary, shapes, canvas, handles),
         lambda: dataclasses.replace(
             _vertical_measures(
                 spec,
@@ -7410,20 +7518,17 @@ def _place_in_panel(facet: str, dx: float, dy: float, shape: Value) -> Value:
     return Obj(shape.tag, f)
 
 
-def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
-    spec: ChartSpec,
-    data: _SeriesData,
-    v_axis: _ValueAxis,
-    x_axis: _CategoryAxis,
-    frm_in: _Frame,
-    layout_clauses: Sequence[str],
-) -> _Lowered:
-    """A horizontal Bar from the stages it shares with the vertical one."""
+def _horizontal_frame(  # noqa: PLR0914
+    spec: ChartSpec, data: _SeriesData, v_axis: _ValueAxis, frm_in: _Frame
+) -> tuple[_Frame, _LegendLayout, _PlotArea, _AxisChrome]:
+    """The frame of a horizontal chart, from the stages it shares with the vertical one: its
+    text sizes and titles, its legend, where values and categories stand, and its chrome,
+    the categories down the left and the value axis along the bottom."""
     n = data.n
     nice_lo = v_axis.nice_lo
     nice_hi = v_axis.nice_hi
     ticks = v_axis.ticks
-    y_tick_text = v_axis.y_tick_text
+    dated = v_axis.dated
     canvas = frm_in.canvas
     tick_size = frm_in.tick_size
     line_height = frm_in.line_height
@@ -7446,7 +7551,8 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
     plot_w = plot_x1 - plot_x0
 
     # The BOTTOM margin holds the value tick labels and the value axis's title.
-    required_bottom = _CATEGORY_LABEL_OFFSET_Y + _AXIS_LABEL_PADDING + line_height + _AXIS_TITLE_BOTTOM_OFFSET
+    day_row = line_height if dated is not None and dated[1] is not None else 0.0
+    required_bottom = _CATEGORY_LABEL_OFFSET_Y + day_row + _AXIS_LABEL_PADDING + line_height + _AXIS_TITLE_BOTTOM_OFFSET
     margin_bottom = _r2(
         legend_band_h + max(_MARGIN_BOTTOM, min(_MARGIN_BOTTOM_MAX_SHARE * canvas.height, required_bottom))
     )
@@ -7461,8 +7567,11 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
     def boundary_y(i: int) -> float:
         return _r2(plot_y0 + band_h * i)
 
+    place = v_axis.place
+    place_lo, place_hi = place(nice_lo), place(nice_hi)
+
     def value_x_raw(v: float) -> float:
-        return plot_x0 + (v - nice_lo) / (nice_hi - nice_lo) * plot_w
+        return plot_x0 + (place(v) - place_lo) / (place_hi - place_lo) * plot_w
 
     def value_x(v: float) -> float:
         return _r2(value_x_raw(v))
@@ -7487,10 +7596,6 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
         x_scale=value_x,
     )
 
-    # The marks, in the transposed plot: the stage lays its slots out from
-    # ``plot_x0``, which here is the plot's top edge.
-    marks = _series_marks(spec, data, v_axis, x_axis, dataclasses.replace(frm, plot_x0=plot_y0), plot)
-
     axis_style = _style_stroke_ink(_AXIS_OPACITY, 1.0)
     grid_style = _style_stroke_ink(_GRID_OPACITY, 1.0)
 
@@ -7500,10 +7605,11 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
     def title_style(anchor: str, rotation: float | None = None) -> Obj:
         return _text_style(None, anchor, tick_size, "Normal", rotation)
 
-    bound_text = frm.bound_text
     gridlines: list[Value] = [_line(value_x(t), _r2(plot_y0), value_x(t), _r2(plot_y1), grid_style) for t in ticks]
     zero_line: list[Value] = (
-        [_line(value_x(0.0), _r2(plot_y0), value_x(0.0), _r2(plot_y1), axis_style)] if nice_lo < 0.0 < nice_hi else []
+        [_line(value_x(0.0), _r2(plot_y0), value_x(0.0), _r2(plot_y1), axis_style)]
+        if nice_lo < 0.0 < nice_hi and v_axis.shared_zero
+        else []
     )
     axes: list[Value] = [
         _line(_r2(plot_x0), _r2(plot_y0), _r2(plot_x0), _r2(plot_y1), axis_style),
@@ -7519,10 +7625,18 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
                 _line(_r2(plot_x0 - _TICK_MARK_LENGTH), boundary_y(i), _r2(plot_x0), boundary_y(i), axis_style)
                 for i in range(n + 1)
             )
-    value_tick_labels: list[Value] = [
-        _label(value_x(t), _r2(plot_y1 + _CATEGORY_LABEL_OFFSET_Y), _literal(y_tick_text(t)), label_style("Middle"))
-        for t in ticks
-    ]
+
+    def tick_label(dy: float, x: float, text: str) -> Obj:
+        return _label(x, _r2(plot_y1 + _CATEGORY_LABEL_OFFSET_Y + dy), _literal(text), label_style("Middle"))
+
+    if dated is None:
+        value_tick_labels: list[Value] = [tick_label(0.0, value_x(t), v_axis.y_tick_text(t)) for t in ticks]
+    else:
+        texts, days = _spaced_ticks(tick_size, canvas.width, value_x_raw, ticks, *dated)
+        value_tick_labels = [
+            *(tick_label(0.0, value_x(t), text) for t, text in zip(ticks, texts, strict=True) if text != ""),
+            *(tick_label(line_height, x, day) for x, day in days),
+        ]
     category_labels: list[Value] = [
         _label(_r2(plot_x0 - _TICK_LABEL_GAP), _r2(centre_y(i) + 4.0), _literal(c), label_style("End"))
         for i, c in enumerate(category_texts)
@@ -7533,7 +7647,7 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
             _label(
                 _r2((plot_x0 + plot_x1) / 2.0),
                 _r2(canvas.height - legend_band_h - _AXIS_TITLE_BOTTOM_OFFSET),
-                bound_text(tick_size, plot_w, y_title),
+                _bound_text(tick_size, plot_w, y_title, frm.y_title_suffix),
                 title_style("Middle"),
             )
         )
@@ -7542,12 +7656,44 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
             _label(
                 _r2(_Y_AXIS_TITLE_OFFSET_X),
                 _r2((plot_y0 + plot_y1) / 2.0),
-                bound_text(tick_size, plot_h, x_title),
+                _bound_text(tick_size, plot_h, x_title),
                 title_style("Middle", _r2(-_Y_AXIS_TITLE_DEGREES)),
             )
         )
     if v_axis.y_unit_label != "" and spec.subtitle is None:
         axis_titles.append(_label(_r2(8.0), _r2(plot_y0 - 12.0), _literal(v_axis.y_unit_label), title_style("Start")))
+    chrome = _AxisChrome(
+        gridlines=gridlines,
+        x_gridlines=[],
+        zero_line=zero_line,
+        axes=axes,
+        tick_marks=tick_marks,
+        y_tick_labels=value_tick_labels,
+        x_labels=category_labels,
+        axis_titles=axis_titles,
+    )
+    return frm, legend_box, plot, chrome
+
+
+def _lower_horizontal_bar(  # noqa: PLR0914
+    spec: ChartSpec,
+    data: _SeriesData,
+    v_axis: _ValueAxis,
+    x_axis: _CategoryAxis,
+    frm_in: _Frame,
+    layout_clauses: Sequence[str],
+) -> _Lowered:
+    """A horizontal Bar from the stages it shares with the vertical one."""
+    n = data.n
+    y_tick_text = v_axis.y_tick_text
+    frm, legend_box, plot, chrome = _horizontal_frame(spec, data, v_axis, frm_in)
+    canvas, plot_x0 = frm.canvas, frm.plot_x0
+    plot_x1, plot_y1, value_x = plot.plot_x1, plot.plot_y1, plot.x_scale
+    legend_column_w = legend_box.legend_column_w
+
+    # The marks, in the transposed plot: the stage lays its slots out from
+    # ``plot_x0``, which here is the plot's top edge.
+    marks = _series_marks(spec, data, v_axis, x_axis, dataclasses.replace(frm, plot_x0=plot.plot_y0), plot)
 
     # A reference line addresses the value axis, which runs across: it is drawn
     # and labelled as an x reference line is, keeping its own mark identity.
@@ -7611,13 +7757,7 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
     titles = _legend_and_titles(spec, frm, legend_box, plot)
     accessible_summary = _accessible_summary_of(spec, data, v_axis, x_axis, frm, layout_clauses)
     shapes: list[Value] = (
-        gridlines
-        + zero_line
-        + axes
-        + tick_marks
-        + value_tick_labels
-        + category_labels
-        + axis_titles
+        chrome.painted()
         + [_transpose(sh) for sh in marks.series_shapes]
         + data_label_shapes
         + reference_line_shapes
@@ -7626,22 +7766,14 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
         + titles.subtitle_shapes
         + annotations.annotation_label_shapes
     )
-    kind_fields: dict[str, Value] = {
-        "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": canvas.width, "height": canvas.height}),
-        "shapes": Arr(shapes),
-        "style": Obj(None, {}),
-    }
-    if spec.title is not None:
-        kind_fields["title"] = spec.title
-    if accessible_summary is not None:
-        kind_fields["description"] = _literal(accessible_summary)
+    handles: list[Value] = []
     if data.handles:
 
         def across(h: _DrawnHandle) -> float:
             return _point_across(data, marks, plot_y1, h)
 
         # A horizontal bar's x axis is its categories, which no handle moves along.
-        kind_fields["handles"] = Arr(_drawing_handles(spec, data, True, v_axis, (plot_x0, plot_x1), {}, across))
+        handles = _drawing_handles(spec, data, True, v_axis, (plot_x0, plot_x1), {}, across)
 
     def measure() -> _LayoutMeasures:
         return dataclasses.replace(
@@ -7657,10 +7789,10 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
             ),
             x_label_degrees=0.0 if n > 0 else None,
             x_label_stride=min(1, n),
-            truncated_category_labels=_truncated_count(data.categories, category_texts),
+            truncated_category_labels=_truncated_count(data.categories, plot.x_label_texts),
         )
 
-    return _Lowered(Obj("Drawing", kind_fields), measure)
+    return _Lowered(_on_canvas(spec.title, accessible_summary, shapes, handles=handles), measure)
 
 
 def _lower_faceted(  # noqa: PLR0914
@@ -7746,17 +7878,9 @@ def _lower_faceted(  # noqa: PLR0914
         panel_shapes.extend(_place_in_panel(key, dx, dy, sh) for sh in drawn.items)
 
     accessible_summary = _accessible_summary_of(spec, data, v_axis, x_axis, frm, clauses)
-    kind_fields: dict[str, Value] = {
-        "viewBox": Obj(None, {"minX": 0.0, "minY": 0.0, "width": _W, "height": _H}),
-        "shapes": Arr(panel_shapes + titles.legend + titles.title_shapes + titles.subtitle_shapes),
-        "style": Obj(None, {}),
-    }
-    if spec.title is not None:
-        kind_fields["title"] = spec.title
-    if accessible_summary is not None:
-        kind_fields["description"] = _literal(accessible_summary)
+    shapes = panel_shapes + titles.legend + titles.title_shapes + titles.subtitle_shapes
     return _Lowered(
-        Obj("Drawing", kind_fields),
+        _on_canvas(spec.title, accessible_summary, shapes),
         lambda: _faceted_measures(
             _shared_measures(spec, data, x_axis, frm, legend_box, plot, [], []),
             [p.measure() for p in panels],
@@ -8214,6 +8338,27 @@ def _heatmap_table(spec: ChartSpec, rows: list[Mapping[str, object]]) -> ChartTa
     )
 
 
+def _marks_table(spec: ChartSpec, rows: list[Mapping[str, object]]) -> ChartTable:
+    """The table of a kind drawn from its marks (Phase 3130, D95): one row a row, the columns
+    that name a mark and then those that say what it is worth. A date stands as it is held."""
+    names, values = mark_names(spec), mark_values(spec)
+
+    def value(r: Mapping[str, object], column: str) -> str:
+        withheld = _is_withheld_row(spec.withheld_field, r)
+        if ends_on_time(spec) and not withheld:
+            return _string_of(r, column)
+        return _table_cell(spec.value_format, withheld, _present_value_of(r, column))
+
+    return ChartTable(
+        caption=_table_caption(spec, False, []),
+        columns=(*names, *values),
+        rows=tuple(
+            (*(_string_of(r, f) for f in names), *(value(r, f) for f in values)) for r in rows[:TABLE_ROW_LIMIT]
+        ),
+        row_count=len(rows),
+    )
+
+
 def table_model(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> ChartTable | None:
     """The data-table alternative of a chart: the values its marks are drawn from,
     or ``None`` when there are none to read, because the chart has no rows or has more of
@@ -8227,7 +8372,10 @@ def table_model(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> ChartT
         return None
     if spec.kind == "Heatmap":
         return _heatmap_table(spec, rows)
-    spec = _named_spec(_settled_spec(spec), rows)
+    spec = _settled_spec(spec)
+    if spec.kind in MARK_KINDS:
+        return _marks_table(spec, _sorted_rows(spec, rows))
+    spec = _named_spec(spec, rows)
     if len(spec.y_fields) > MAX_SERIES:
         return None
     return _series_table(spec, rows)

@@ -1,0 +1,1 @@
+{"id":"chart-range-bar-instant","kind":{"$type":"Chart","kind":"RangeBar","source":{"$type":"Query","name":"jobs"},"xField":"job","yFields":["began","ended"],"yScale":{"$type":"Instant"}}}

@@ -2281,6 +2281,15 @@
       "description": "Visualisation/Chart (Phase 878 — xTitle/yTitle/subtitle: the axis names + the muted subtitle)"
     },
     {
+      "id": "chart-box-plot",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-box-plot.json",
+      "expectedFile": "nodes/chart-box-plot.json",
+      "description": "Visualisation/Chart (Phase 3130 — BoxPlot: outlierField)"
+    },
+    {
       "id": "chart-data-labels",
       "kind": "node-round-trip",
       "since": "0.26.0",
@@ -2362,6 +2371,33 @@
       "description": "Visualisation/Chart (Phase 3126 — normalized: stacks drawn as shares)"
     },
     {
+      "id": "chart-range-bar",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-range-bar.json",
+      "expectedFile": "nodes/chart-range-bar.json",
+      "description": "Visualisation/Chart (Phase 3130 — RangeBar: a Temporal value axis)"
+    },
+    {
+      "id": "chart-range-bar-instant",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-range-bar-instant.json",
+      "expectedFile": "nodes/chart-range-bar-instant.json",
+      "description": "Visualisation/Chart (Phase 3130 — RangeBar: an Instant value axis)"
+    },
+    {
+      "id": "chart-sankey",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-sankey.json",
+      "expectedFile": "nodes/chart-sankey.json",
+      "description": "Visualisation/Chart (Phase 3130 — Sankey: yFields are target and value)"
+    },
+    {
       "id": "chart-scales-and-curve",
       "kind": "node-round-trip",
       "since": "0.125.0",
@@ -2405,6 +2441,15 @@
       "inputFile": "nodes/chart-temporal-x.json",
       "expectedFile": "nodes/chart-temporal-x.json",
       "description": "Visualisation/Chart (Phase 882 — xScale: a temporal x-axis over ISO-8601 date cells)"
+    },
+    {
+      "id": "chart-treemap",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-treemap.json",
+      "expectedFile": "nodes/chart-treemap.json",
+      "description": "Visualisation/Chart (Phase 3130 — Treemap: groupField)"
     },
     {
       "id": "chart-value-format",
@@ -6646,6 +6691,16 @@
       "description": "A Chart curve no line has (Phase 3127)"
     },
     {
+      "id": "reject-chart-groupfield-list",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-groupfield-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.groupField",
+      "description": "A Treemap groupField of two columns: a treemap has one level of grouping (Phase 3130)"
+    },
+    {
       "id": "reject-chart-handle-date-invalid",
       "kind": "reject",
       "since": "0.125.0",
@@ -6714,6 +6769,36 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.innerRadius",
       "description": "A Donut innerRadius written as a percentage, not as a share of the radius (Phase 3127)"
+    },
+    {
+      "id": "reject-chart-kind-lower-case",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-kind-lower-case.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.kind",
+      "description": "A Chart kind spelled with the wrong first letter (Phase 3130)"
+    },
+    {
+      "id": "reject-chart-kind-unknown",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-kind-unknown.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.kind",
+      "description": "A Chart kind this version does not have, which a reader names rather than drawing something else (Phase 3130)"
+    },
+    {
+      "id": "reject-chart-outlierfield-list",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-outlierfield-list.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.outlierField",
+      "description": "A BoxPlot outlierField written as a list of values, not as the column that holds one a row (Phase 3130)"
     },
     {
       "id": "reject-chart-series-missing-field",

@@ -1982,6 +1982,60 @@ def _authored() -> dict[str, t.UiNode]:
                 kind="Histogram",
             )
         ),
+        "chart-box-plot": node.bare(
+            fuaran.chart(
+                "chart-box-plot",
+                source=t.Query("times"),
+                x_field="team",
+                y_fields=["low", "q1", "median", "q3", "high"],
+                kind="BoxPlot",
+                outlier_field="outlier",
+                orientation="Horizontal",
+                y_scale=t.FitDataScale(),
+            )
+        ),
+        "chart-range-bar": node.bare(
+            fuaran.chart(
+                "chart-range-bar",
+                source=t.Query("plan"),
+                x_field="task",
+                y_fields=["start", "end"],
+                kind="RangeBar",
+                orientation="Horizontal",
+                y_scale=t.TemporalScale(),
+            )
+        ),
+        "chart-range-bar-instant": node.bare(
+            fuaran.chart(
+                "chart-range-bar-instant",
+                source=t.Query("jobs"),
+                x_field="job",
+                y_fields=["began", "ended"],
+                kind="RangeBar",
+                y_scale=t.InstantScale(),
+            )
+        ),
+        "chart-treemap": node.bare(
+            fuaran.chart(
+                "chart-treemap",
+                source=t.Query("sales"),
+                x_field="product",
+                y_fields=["revenue"],
+                kind="Treemap",
+                group_field="range",
+                data_labels="Ends",
+            )
+        ),
+        "chart-sankey": node.bare(
+            fuaran.chart(
+                "chart-sankey",
+                source=t.Query("energy"),
+                x_field="from",
+                y_fields=["to", "amount"],
+                kind="Sankey",
+                fact_field="factId",
+            )
+        ),
         "chart-scales-and-curve": node.bare(
             fuaran.chart(
                 "chart-scales-and-curve",

@@ -1,0 +1,1 @@
+{"id":"chart-sankey","kind":{"$type":"Chart","factField":"factId","kind":"Sankey","source":{"$type":"Query","name":"energy"},"xField":"from","yFields":["to","amount"]}}

@@ -753,10 +753,14 @@ class _MarkdownRenderer:
         """
         from ..charts import (
             _WITHHELD_WORD,
+            MARK_KINDS,
             MAX_SERIES,
             _heatmap_cell_rows,
             _is_withheld_row,
+            chart_spec_of,
             derived_series_fields,
+            mark_names,
+            mark_values,
         )
 
         resolved = resolve_source(fields.get("source"), self.sources)
@@ -764,19 +768,23 @@ class _MarkdownRenderer:
             return None
         x_field = fields.get("xField")
         y_fields_raw = fields.get("yFields")
-        if not isinstance(x_field, str) or not isinstance(y_fields_raw, Arr):
+        kind = fields.get("kind")
+        if not isinstance(x_field, str) or not isinstance(y_fields_raw, Arr) or not isinstance(kind, str):
             return None
         objects = [row for row in resolved.items if isinstance(row, Obj)]
         y_fields = [y for y in y_fields_raw.items if isinstance(y, str)]
         # Phase 3127 — where each of a histogram's bins ends leads with where it starts, and
         # is no series of the chart's.
-        bin_end = fields.get("binEndField") if fields.get("kind") == "Histogram" else None
+        bin_end = fields.get("binEndField") if kind == "Histogram" else None
         leading = [x_field, *([bin_end] if isinstance(bin_end, str) else [])]
         stated = fields.get("series")
         if isinstance(stated, Arr):
             # Phase 3126 — the series stated one by one, a column once.
             named = [s.fields.get("field") for s in stated.items if isinstance(s, Obj)]
             y_fields = list(dict.fromkeys(f for f in named if isinstance(f, str)))
+        elif kind in MARK_KINDS and (spec := chart_spec_of(kind, fields)) is not None:
+            # Phase 3130 — what names each mark, and then what it is worth.
+            leading, y_fields = list(mark_names(spec)), list(mark_values(spec))
         elif not y_fields:
             derived = derived_series_fields(x_field, [row.fields for row in objects])
             y_fields = [f for f in derived if f not in leading]
@@ -787,7 +795,7 @@ class _MarkdownRenderer:
         withheld_src = fields.get("withheldField")
         withheld_field = withheld_src if isinstance(withheld_src, str) else None
         categories = set(leading)
-        if withheld_field is not None and fields.get("kind") == "Heatmap":
+        if withheld_field is not None and kind == "Heatmap":
             row_field = next((y for y in y_fields_raw.items if isinstance(y, str)), "")
             categories.add(row_field)
             records = [r for _, _, r in _heatmap_cell_rows(x_field, row_field, records)]

@@ -1,0 +1,1 @@
+{"id":"chart-range-bar","kind":{"$type":"Chart","kind":"RangeBar","orientation":"Horizontal","source":{"$type":"Query","name":"plan"},"xField":"task","yFields":["start","end"],"yScale":{"$type":"Temporal"}}}

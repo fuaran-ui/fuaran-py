@@ -1652,11 +1652,11 @@ def test_a_clean_chart_has_no_finding_and_every_finding_is_raised_by_some_case()
 # goes through are certified with the lowering. Its three goldens are the drawing, what
 # the layout cost, and the data table.
 
-_NODE_FAMILIES = ("series", "forms")
+_NODE_FAMILIES = ("series", "forms", "marks")
 
 
 def _node_cases() -> list[str]:
-    """Every case of the two families, as ``<family>/<name>``."""
+    """Every case of the three families, as ``<family>/<name>``."""
     if not corpus_available():
         return []
     return sorted(
@@ -1667,7 +1667,7 @@ def _node_cases() -> list[str]:
 
 
 _node_cases_available = pytest.mark.skipif(
-    not _node_cases(), reason=f"chart-lowering/series and /forms fixtures not found at {_CHART_LOWERING_DIR}"
+    not _node_cases(), reason=f"chart-lowering/series, /forms and /marks fixtures not found at {_CHART_LOWERING_DIR}"
 )
 
 

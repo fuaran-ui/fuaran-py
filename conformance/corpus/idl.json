@@ -177,6 +177,9 @@
         "Bar": {
           "doc": "A bar chart."
         },
+        "BoxPlot": {
+          "doc": "Each group's five numbers as a box and whiskers: lowest, first quartile, median, third quartile, highest. The rows hold them; this language computes no quartile. See `outlierField`."
+        },
         "Donut": {
           "doc": "A pie chart with a hole, which can hold the total."
         },
@@ -192,8 +195,17 @@
         "Pie": {
           "doc": "A pie chart."
         },
+        "RangeBar": {
+          "doc": "Spans from a start to an end, one row's spans in one lane: a timeline, or the range of a measure. `yScale` says whether the ends are numbers, dates or instants."
+        },
+        "Sankey": {
+          "doc": "Flows from node to node, each as thick as its value. No flow may lead back to where it started."
+        },
         "Scatter": {
           "doc": "A scatter plot."
+        },
+        "Treemap": {
+          "doc": "Tiles whose areas are their values, in at most one level of groups; see `groupField`."
         }
       },
       "cases": [
@@ -204,7 +216,11 @@
         "Scatter",
         "Heatmap",
         "Donut",
-        "Histogram"
+        "Histogram",
+        "BoxPlot",
+        "RangeBar",
+        "Treemap",
+        "Sankey"
       ],
       "name": "ChartKind"
     },
@@ -1655,7 +1671,7 @@
       "fields": [
         {
           "annotations": {
-            "doc": "The chart type: line, bar, area, pie, scatter, heatmap, donut or histogram."
+            "doc": "The chart type: line, bar, area, pie, scatter, heatmap, donut, histogram, box plot, range bar, treemap or Sankey."
           },
           "name": "kind",
           "optionality": {
@@ -1708,7 +1724,7 @@
         },
         {
           "annotations": {
-            "doc": "The row column plotted on the x axis. On a `Histogram` it holds where each bin starts."
+            "doc": "The row column plotted on the x axis. On a `Histogram` it holds where each bin starts; on a `BoxPlot` the group, on a `RangeBar` the row a span lies in, on a `Treemap` each tile's label, and on a `Sankey` where a flow comes from."
           },
           "name": "xField",
           "optionality": {
@@ -1720,7 +1736,7 @@
         },
         {
           "annotations": {
-            "doc": "The row columns plotted as series. An empty list, admitted only over a `Query` source, plots every numeric column but `xField` (§3.6.29)."
+            "doc": "The row columns plotted as series. An empty list, admitted only over a `Query` source, plots every numeric column but `xField` (§3.6.29). Four kinds read them by position (FUARAN218): a `BoxPlot` its lowest value, first quartile, median, third quartile and highest; a `RangeBar` where each span starts and ends; a `Treemap` the value; a `Sankey` where the flow goes and its value."
           },
           "name": "yFields",
           "optionality": {
@@ -1937,7 +1953,7 @@
         },
         {
           "annotations": {
-            "doc": "How a `Bar` chart's frame is laid out: `Vertical` (categories along the bottom, bars rising) or `Horizontal` (categories down the left, bars extending right). Read by `Bar` only. Absent means `Vertical`."
+            "doc": "How a `Bar` chart's frame is laid out: `Vertical` (categories along the bottom, bars rising) or `Horizontal` (categories down the left, bars extending right). On a `BoxPlot` or a `RangeBar`, `Horizontal` puts the groups or rows down the left and the values along the bottom, which is how a timeline is drawn. Read by those three. Absent means `Vertical`."
           },
           "name": "orientation",
           "optionality": {
@@ -2042,7 +2058,7 @@
         },
         {
           "annotations": {
-            "doc": "The column whose text identifies the fact each mark draws, emitted as `data-fuaran-fact` on a bar, a scatter point, a pie or donut slice, a histogram bar or a heatmap cell. A line or an area draws many facts as one mark and carries none; neither does a withheld or empty cell. Absent means none."
+            "doc": "The column whose text identifies the fact each mark draws, emitted as `data-fuaran-fact` on a bar, a scatter point, a pie or donut slice, a histogram bar, a heatmap cell, a box, a span, a tile or a flow of one row. A line or an area draws many facts as one mark and carries none; neither does a withheld or empty cell. Absent means none."
           },
           "name": "factField",
           "optionality": {
@@ -2054,7 +2070,7 @@
         },
         {
           "annotations": {
-            "doc": "How the value axis is scaled. Absent means `IncludeZero`: a linear axis that runs from zero. Any other scale is read by a chart of lines or of scatter points, and refused where a bar, an area or a share is read against the axis (FUARAN212)."
+            "doc": "How the value axis is scaled. Absent means `IncludeZero`: a linear axis that runs from zero. Any other scale is read by a chart of lines or of scatter points, and refused where a bar, an area or a share is read against the axis (FUARAN212). A `BoxPlot` and a `RangeBar` admit every scale, and a `RangeBar` that states none is fitted to its spans."
           },
           "name": "yScale",
           "optionality": {
@@ -2149,7 +2165,7 @@
         },
         {
           "annotations": {
-            "doc": "The State key a reader's zoom is held under, as one object: `{from, to}` where the x axis holds dates, times or categories, `{min, max}` where it holds numbers, both ends inside the window. A `DateTimeRange` or `Range` control over the same key moves the chart, and the chart moves it. The whole axis is drawn while an end is absent or names no place on it. Charts naming one key share a window and a crosshair. Not for a pie, a donut, a heatmap, a faceted or a horizontal chart (FUARAN172, FUARAN207)."
+            "doc": "The State key a reader's zoom is held under, as one object: `{from, to}` where the x axis holds dates, times or categories, `{min, max}` where it holds numbers, both ends inside the window. A `DateTimeRange` or `Range` control over the same key moves the chart, and the chart moves it. The whole axis is drawn while an end is absent or names no place on it. Charts naming one key share a window and a crosshair. Not for a pie, a donut, a heatmap, a box plot, a range bar, a treemap, a Sankey, a faceted or a horizontal chart (FUARAN172, FUARAN207)."
           },
           "name": "viewportStateKey",
           "optionality": {
@@ -2189,7 +2205,7 @@
         },
         {
           "annotations": {
-            "doc": "What a reader may drag on the chart: a threshold, a marker, a bar's cap or a line's knot. Each holds one number, day or instant under its own `State` key, in the data's own terms, so a slider, a picker or a table on that key agrees with it; the chart draws the held value and its axis never moves under the drag. Not for a pie, a donut, a heatmap or a faceted chart (FUARAN217). Omitted means none."
+            "doc": "What a reader may drag on the chart: a threshold, a marker, a bar's cap or a line's knot. Each holds one number, day or instant under its own `State` key, in the data's own terms, so a slider, a picker or a table on that key agrees with it; the chart draws the held value and its axis never moves under the drag. Not for a pie, a donut, a heatmap, a box plot, a range bar, a treemap, a Sankey or a faceted chart (FUARAN217). Omitted means none."
           },
           "name": "handles",
           "optionality": {
@@ -2205,6 +2221,30 @@
               "$type": "record",
               "name": "ChartHandle"
             }
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The column holding a `BoxPlot`'s outliers, one a row: a row with a number there draws one point in its `xField`'s group, whether or not it holds the group's box. Absent means none."
+          },
+          "name": "outlierField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The column a `Treemap`'s tiles are grouped by: each value is one block, named and coloured, with its tiles inside. One level, and no deeper. Absent means one block of tiles."
+          },
+          "name": "groupField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
           }
         },
         {
@@ -11727,6 +11767,20 @@
             }
           ],
           "tag": "SymLog"
+        },
+        {
+          "annotations": {
+            "doc": "A `RangeBar`'s two ends are dates, on a calendar axis that discards the time of day. No other kind has dates on its value axis (FUARAN212)."
+          },
+          "fields": [],
+          "tag": "Temporal"
+        },
+        {
+          "annotations": {
+            "doc": "A `RangeBar`'s two ends are instants, on an axis that keeps the time of day. No other kind has instants on its value axis (FUARAN212)."
+          },
+          "fields": [],
+          "tag": "Instant"
         }
       ],
       "name": "ChartYScale",

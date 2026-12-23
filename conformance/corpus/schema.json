@@ -268,7 +268,11 @@
         "Scatter",
         "Heatmap",
         "Donut",
-        "Histogram"
+        "Histogram",
+        "BoxPlot",
+        "RangeBar",
+        "Treemap",
+        "Sankey"
       ]
     },
     "ChartLegendPosition": {
@@ -11273,6 +11277,12 @@
             "$ref": "#/$defs/ChartHandle"
           }
         },
+        "outlierField": {
+          "type": "string"
+        },
+        "groupField": {
+          "type": "string"
+        },
         "onPointClick": {
           "const": "<closure>"
         }
@@ -11638,6 +11648,28 @@
           "required": [
             "$type",
             "linearThreshold"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Temporal"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Instant"
+            }
+          },
+          "required": [
+            "$type"
           ]
         }
       ]

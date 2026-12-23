@@ -90,6 +90,10 @@ jobs:
   # on the release interpreter. Its failure is what stops `publish` below.
   test:
     runs-on: ubuntu-latest
+    env:
+      # `pip install ".[dev]"` puts the package in site-packages, so the corpus cannot be
+      # found as a sibling of it. Name it, as ci.yml does; without this the drift guards skip.
+      FUARAN_WIRE_FIXTURES: ${{ github.workspace }}/wire-format-fixtures
     defaults:
       run:
         working-directory: fuaran-py

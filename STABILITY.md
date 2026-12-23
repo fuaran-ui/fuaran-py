@@ -13,7 +13,10 @@ The package is pre-1.0, so a minor version may break; this record is how a consu
 ones did. The wire format itself is governed by the shared specification and its conformance
 corpus, not by this file.
 
-## 0.15.0
+## 0.15.1
+
+0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the
+tests. 0.15.1 is the same package with the version moved, and carries everything below.
 
 ### additive & wire-shape change — a horizontal Bar and facets under shared scales (Phase 2843, D86)
 

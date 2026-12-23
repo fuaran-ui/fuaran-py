@@ -2,7 +2,7 @@
   "$manifest": "fuaran.host-capability/1",
   "host": "fuaran-py",
   "hostVersion": "0.15.1",
-  "corpusAuthority": "352a8fb3acd81240422785300e9f51e7c452d304",
+  "corpusAuthority": "e1a951c560fee0964c722fb02104cafa2f4249fa",
   "generator": "fuaran_ui.conformance.host_capability",
   "families": {
     "kinds": {

@@ -48,6 +48,7 @@ def _vectors() -> list[dict]:
     return vectors
 
 
+_NO_EFFECTIVE_N = "this host's evaluator has no weighted aggregate: its codec does not decode an effectiveN group-by"
 _NO_KMEANS = "this host's evaluator has no k-means step: its codec does not decode a kmeans pipeline"
 _NO_INT64 = "this host's table model holds no 64-bit integer column: its codec does not decode an int64 source"
 
@@ -60,6 +61,7 @@ NOT_RUN = {
     "int64-groupby-sum-exact": _NO_INT64,
     "int64-derive-int-exact": _NO_INT64,
     "err-int64-beside-float": _NO_INT64,
+    "effectiven-small-weights": _NO_EFFECTIVE_N,
 }
 
 ALL_VECTORS = _vectors()
@@ -107,3 +109,35 @@ def test_evaluator_byte_identical_to_reference(vector: dict) -> None:
         assert wire == expected["table"], f"{vector['id']}: evaluator ≠ reference"
     else:
         assert not result.ok, f"{vector['id']}: evaluator succeeded, reference refused"
+
+
+def _evaluated(pipeline: str, y_type: str, ys: str) -> dict[str, list[object]]:
+    keys = ["a", "a", "b", "b", "c", "c"][: len(json.loads(ys))]
+    source = (
+        '{"columns":{"k":{"values":' + json.dumps(keys) + '},"y":{"values":' + ys + "}},"
+        '"schema":[{"name":"k","type":"string"},{"name":"y","type":"' + y_type + '"}]}'
+    )
+    src, pipe = decode_source(source), decode_pipeline(pipeline)
+    assert src.ok and pipe.ok
+    assert isinstance(src.value, Embedded)
+    result = eval_pipeline(pipe.value, src.value.table)
+    assert result.ok, getattr(result, "error", None)
+    return {c.name: [cell.value for cell in c.cells] for c in result.value.columns}
+
+
+def test_a_standard_deviation_answers_small_values() -> None:
+    """A standard deviation over very small values, and over values whose squares overflow, answers
+    the reference's figure (fuaran-core#623) on every path that computes one: a group, a pivot and a
+    decimal column. No window function of this evaluator is a standard deviation; its rolling mean
+    over the same small values is held beside them."""
+    floats = "[1e-200,3e-200,2e-310,6e-310,1e200,-1e200]"
+    group = '[{"$type":"groupBy","aggs":[{"fn":"stddev","name":"sd","of":"y"}],"keys":["k"]}]'
+    pivot = '[{"$type":"pivot","agg":"stddev","index":[],"on":"k","values":"y"}]'
+    window = '[{"$type":"window","as":"m","fn":"rollingMean","of":"y","orderBy":[],"partitionBy":["k"]}]'
+    zeros = "0." + "0" * 199
+
+    assert _evaluated(group, "float", floats)["sd"] == [1e-200, 2e-310, 1e200]
+    assert _evaluated(pivot, "float", floats) == {"a": [1e-200], "b": [2e-310], "c": [1e200]}
+    assert _evaluated(group, "decimal", f'["{zeros}1","{zeros}3"]')["sd"] == [1e-200]
+    means = _evaluated(window, "float", floats)["m"]
+    assert [means[1], means[3]] == [2e-200, 4e-310]

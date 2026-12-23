@@ -28,6 +28,7 @@ pipeline — an unknown column / type error / arity error is a named ``EvalError
 from __future__ import annotations
 
 import math
+import sys
 from collections.abc import Callable
 from functools import cmp_to_key
 
@@ -1391,14 +1392,24 @@ def _left_sum(xs: list[float]) -> float:
     return total
 
 
-def _scaled_moments(xs: list[float]) -> tuple[float, float]:
-    """Mean and population standard deviation computed so no intermediate leaves the float range:
-    the values scaled by a power of two until every magnitude is at most one, then Welford's
-    recurrence. Only taken where the plain formulas overflowed over finite input."""
+def _power_of_two_scale(xs: list[float]) -> float:
+    """The power of two that brings the largest magnitude of finite values into (1/2, 1]: halved
+    while that magnitude is above one, doubled while it is at most a half, up to 2^1000 (past which
+    every square is normal). One where every value is zero."""
     max_abs = max((abs(x) for x in xs), default=0.0)
     scale = 1.0
     while max_abs * scale > 1.0:
         scale *= 0.5
+    while max_abs > 0.0 and max_abs * scale <= 0.5 and scale < 2.0**1000:
+        scale *= 2.0
+    return scale
+
+
+def _scaled_moments(xs: list[float]) -> tuple[float, float]:
+    """Mean and population standard deviation computed so no intermediate leaves the float range:
+    the values scaled by a power of two until every magnitude is at most one, then Welford's
+    recurrence. Only taken where the plain formulas overflowed over finite input."""
+    scale = _power_of_two_scale(xs)
     mean = m2 = 0.0
     for k, x in enumerate(xs, start=1):
         y = x * scale
@@ -1406,6 +1417,20 @@ def _scaled_moments(xs: list[float]) -> tuple[float, float]:
         mean += d / k
         m2 += d * (y - mean)
     return mean / scale, math.sqrt(m2 / len(xs)) / scale
+
+
+def _mean_square_deviation(xs: list[float]) -> float:
+    """The mean squared deviation by the plain formula."""
+    mean = _left_sum(xs) / len(xs)
+    return _left_sum([(x - mean) * (x - mean) for x in xs]) / len(xs)
+
+
+def _rescaled_stddev(xs: list[float]) -> float:
+    """The plain formula over the values at the power of two that brings the largest to about one,
+    divided by it after. Only taken where the mean squared deviation of finite values fell below the
+    normal range, where the squares lost their bits or vanished."""
+    scale = _power_of_two_scale(xs)
+    return math.sqrt(_mean_square_deviation([x * scale for x in xs])) / scale
 
 
 def _finite_or(name: str, what: str, f: float) -> Result[Cell, EvalError]:
@@ -1417,7 +1442,8 @@ def _finite_or(name: str, what: str, f: float) -> Result[Cell, EvalError]:
 def _float_answer(fn: str, name: str, nums: list[float]) -> Result[Cell, EvalError]:  # noqa: PLR0911
     """``sum`` / ``mean`` / ``stddev`` / ``median`` over the present numbers, in row order. No float
     aggregate answers an infinity over FINITE input: where the plain formula overflows, the median
-    halves before it adds and the mean and deviation are recomputed by the scaled recurrence."""
+    halves before it adds and the mean and deviation are recomputed by the scaled recurrence. A
+    deviation too small for its square is recomputed at a power of two (fuaran-core#623)."""
     if not nums:
         return Ok(NULL)
     all_finite = all(math.isfinite(x) for x in nums)
@@ -1431,11 +1457,12 @@ def _float_answer(fn: str, name: str, nums: list[float]) -> Result[Cell, EvalErr
             return Ok(cell_float(mean))
         return _finite_or(name, "mean", _scaled_moments(nums)[0])
     if fn == "stddev":
-        mean = total / n
-        squares = _left_sum([(x - mean) * (x - mean) for x in nums])
-        deviation = math.sqrt(squares / n)
-        if math.isfinite(deviation) or not all_finite:
+        mean_square = _mean_square_deviation(nums)
+        deviation = math.sqrt(mean_square)
+        if not all_finite or (math.isfinite(deviation) and mean_square >= sys.float_info.min):
             return Ok(cell_float(deviation))
+        if math.isfinite(deviation):
+            return Ok(cell_float(_rescaled_stddev(nums)))
         return _finite_or(name, "stddev", _scaled_moments(nums)[1])
     ordered = sorted(nums, key=cmp_to_key(_compare_float))
     mid = n // 2

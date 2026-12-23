@@ -9,7 +9,7 @@ chart is refused in the same words before emission and at the drawing. A refusal
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import (
     _SUMMARY_MAX_NAME_CHARS,
@@ -344,7 +344,11 @@ def read_mark_rows(spec: ChartSpec, rows: Sequence[Row]) -> MarkRows:
 
 
 def mark_rows_problem(spec: ChartSpec, rows: Sequence[Row]) -> str | None:
-    """What is wrong with the rows, in words that follow "the chart", or ``None``."""
+    """What is wrong with the rows, in words that follow "the chart", or ``None``. A chart that
+    states ``series`` is refused for those, and may name any number of columns: its rows are
+    read only where it names what they are read by."""
+    if spec.series is not None and mark_field_problem(replace(spec, series=None)) is not None:
+        return None
     try:
         read_mark_rows(spec, rows)
     except RowProblem as problem:

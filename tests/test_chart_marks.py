@@ -242,6 +242,9 @@ def test_the_validator_refuses_the_columns_and_the_rows_in_the_tree() -> None:
     ]
     named = _chart("RangeBar", [], "task", ["start", "end"], value_format=t.FmtPercent(), **dated)
     assert _findings(named) == [("FUARAN218", "$.kind.valueFormat")]
+    # Stated series are another rule's finding, and leave the columns to be any number.
+    stated = _chart("Treemap", [{"product": "A", "sales": 2}], "product", [], series=[t.ChartSeriesSpec(field="sales")])
+    assert "FUARAN218" not in [code for code, _ in _findings(stated)]
     assert _findings(_chart("Treemap", [], "product", ["sales"], stacked=True)) == [("FUARAN089", "$.kind.stacked")]
 
 

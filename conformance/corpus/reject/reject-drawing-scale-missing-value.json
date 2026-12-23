@@ -1,0 +1,1 @@
+{"id":"d","kind":{"$type":"Drawing","handles":[{"id":"a","label":"A","yScale":{"kind":{"$type":"Linear"},"placeFrom":90,"placeTo":10,"valueFrom":0},"yStateKey":"a"}],"shapes":[],"style":{},"viewBox":{"height":100,"minX":0,"minY":0,"width":100}}}

@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"Chart","handles":[{"label":"T","moves":{"$type":"RangeBand","max":9,"min":0},"stateKey":"t"}],"kind":"Line","source":{"$type":"Static","value":[]},"xField":"q","yFields":["v"]},"state":{},"style":{"emphasis":"Normal","tone":"Default","weight":"Standard"}}

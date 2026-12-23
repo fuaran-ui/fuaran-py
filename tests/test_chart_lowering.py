@@ -16,6 +16,7 @@ import json
 import pathlib
 from collections.abc import Callable
 from dataclasses import replace
+from typing import Any
 from xml.etree import ElementTree
 
 import pytest
@@ -54,8 +55,11 @@ from fuaran_ui.model import Arr, Obj
 from fuaran_ui.renderer.chart_table import ChartTablePolicy
 from fuaran_ui.renderer.document import render_markdown
 from fuaran_ui.renderer.render import Renderer, render_html
+from fuaran_ui.schema import types as t
 from fuaran_ui.schema.decode import decode_node
 from fuaran_ui.schema.encode import encode_node
+from fuaran_ui.ui import fuaran
+from fuaran_ui.validator.validate import validate_node
 
 _CHART_LOWERING_DIR = CORPUS_ROOT / "chart-lowering"
 
@@ -1707,6 +1711,117 @@ def test_node_cases_lower_byte_identical_to_golden(name: str) -> None:
     assert answer.to_json() == _node_golden(name, "diagnostics")
     assert result.drawing == lower(spec, rows)
     assert _table_json(table_model(spec, rows)) == _node_golden(name, "table")
+
+
+# ── Phase 3129 — what a reader may drag (`chart-lowering/handles/`, WIRE_FORMAT §3.6.50, D94) ──
+#
+# Each golden holds the chart at rest and as state holds it. A static host lowers no state,
+# so it certifies against the first.
+
+_HANDLES_DIR = _CHART_LOWERING_DIR / "handles"
+
+
+def _handle_cases() -> list[str]:
+    return sorted(p.name[: -len(".input.json")] for p in _HANDLES_DIR.glob("*.input.json"))
+
+
+@pytest.mark.skipif(not corpus_available(), reason="wire-format-fixtures corpus not found")
+def test_the_handles_subfamily_is_whole() -> None:
+    assert sorted(p.name[: -len(".expected.json")] for p in _HANDLES_DIR.glob("*.expected.json")) == _handle_cases()
+    assert len(_handle_cases()) >= 11
+
+
+@pytest.mark.skipif(not corpus_available(), reason="wire-format-fixtures corpus not found")
+@pytest.mark.parametrize("name", _handle_cases())
+def test_a_chart_with_handles_is_drawn_at_rest(name: str) -> None:
+    spec, rows = _node_input(f"handles/{name}")
+    rest = json.loads((_HANDLES_DIR / f"{name}.expected.json").read_text(encoding="utf-8"))["rest"]
+    assert json.loads(encode_node(lower_node(f"chart-{name}", spec, rows))) == rest["drawing"]
+    assert json.loads(_table_json(table_model(spec, rows))) == rest["table"]
+
+
+def test_a_handle_the_chart_cannot_draw_draws_no_line_either() -> None:
+    line = Obj("ReferenceLine", {"value": 5.0, "min": 0.0, "max": 9.0})
+    good = Obj(None, {"label": "Target", "moves": line, "stateKey": "target"})
+    rows = [{"q": "a", "v": 1}, {"q": "b", "v": 2}]
+    spec = ChartSpec(kind="Bar", x_field="q", y_fields=("v",))
+    plain = lower(spec, rows)
+    assert lower(dataclasses.replace(spec, handles=[good]), rows) != plain
+    refused = Obj(None, {**good.fields, "stateKey": "host.target"})
+    assert lower(dataclasses.replace(spec, handles=[refused]), rows) == plain
+
+
+_TARGET = t.ChartHandle("Target", t.MoveReferenceLine(25, min=0, max=60), "target")
+_MONDAY = t.ChartHandle("Monday", t.MovePoint("orders", "Mon", min=0, max=60), "monday")
+_JANUARY = t.ChartHandle("M", t.MoveEventMarker("2026-01-15", "2026-01-01", "2026-02-01"), "m")
+
+
+def _handle_findings(*handles: t.ChartHandle, **change: Any) -> str:
+    authored: dict[str, Any] = {"kind": "Line", "x_field": "day", "y_fields": ["orders"], "viewport_state_key": "win"}
+    chart = fuaran.chart("c", source=t.Static([]), handles=handles, **{**authored, **change})
+    return "\n".join(f.message for f in validate_node(chart.to_wire()) if f.code == "FUARAN217")
+
+
+@pytest.mark.parametrize(
+    "words,handles,change",
+    [
+        *(("nothing to move", [_TARGET], {"kind": kind}) for kind in ("Pie", "Donut", "Heatmap")),
+        ("in every panel", [_TARGET], {"facet_field": "region"}),
+        ("no series", [t.ChartHandle("P", t.MovePoint("away", "Mon", 0, 1), "p")], {}),
+        (
+            "histogram",
+            [t.ChartHandle("P", t.MovePoint("people", "0", 0, 1), "p")],
+            {"kind": "Histogram", "x_field": "from", "y_fields": ["people"], "bin_end_field": "to"},
+        ),
+        ("numeric x axis", [t.ChartHandle("X", t.MoveReferenceLineX(0.5, 0, 1), "x")], {}),
+        ("dates or instants", [_JANUARY], {}),
+        ("dates or instants", [_JANUARY], {"kind": "Bar", "orientation": "Horizontal", "x_scale": "Temporal"}),
+        ("part of a stack", [_MONDAY], {"kind": "Bar", "stacked": True}),
+        ("part of a stack", [_MONDAY], {"kind": "Area", "stacked": True}),
+        ("in order", [t.ChartHandle("T", t.MoveReferenceLine(25, 60, 0), "t")], {}),
+        ("in order", [t.ChartHandle("T", t.MoveReferenceLine(5, 5, 5), "t")], {}),
+        ("rests outside", [t.ChartHandle("T", t.MoveReferenceLine(90, 0, 60), "t")], {}),
+        ("logarithmic", [_TARGET], {"y_scale": t.Log10Scale()}),
+        ("above zero", [replace(_TARGET, step=0)], {}),
+        ("whole number of days", [replace(_JANUARY, step=0.5)], {"x_scale": "Temporal"}),
+        ("empty stateKey", [replace(_TARGET, state_key=" ")], {}),
+        ("'host.t'", [replace(_TARGET, state_key="host.t")], {}),
+        ("stretch of its x axis", [replace(_TARGET, state_key="win")], {}),
+        ("handles[0] does", [_TARGET, replace(_MONDAY, state_key="target")], {}),
+        ("handles[0] moves", [_MONDAY, replace(_MONDAY, state_key="again")], {}),
+        ("empty label", [replace(_TARGET, label=" ")], {}),
+    ],
+)
+def test_fuaran217_names_what_a_handle_lacks(words: str, handles: list[t.ChartHandle], change: dict[str, Any]) -> None:
+    assert words in _handle_findings(*handles, **change)
+
+
+def test_fuaran217_passes_a_handle_a_reader_can_drag() -> None:
+    assert _handle_findings(_TARGET, _MONDAY) == ""
+    assert _handle_findings(_JANUARY, x_scale="Temporal") == ""
+    # A line is never part of a stack, whatever the chart says.
+    assert _handle_findings(_MONDAY, stacked=True) == ""
+
+
+def test_an_empty_list_of_handles_is_an_absent_one() -> None:
+    doc = {"id": "c", "kind": {"$type": "Chart", "kind": "Bar", "handles": [], "xField": "x", "yFields": []}}
+    doc["kind"]["source"] = {"$type": "Static", "value": []}  # type: ignore[index]
+    decoded = decode_node(json.dumps(doc))
+    assert decoded.value is not None and "handles" not in encode_node(decoded.value)
+
+
+def test_a_page_with_handles_draws_no_control_and_names_no_key() -> None:
+    chart = fuaran.chart(
+        "c",
+        source=t.Static([{"day": "Mon", "orders": 12}, {"day": "Tue", "orders": 30}]),
+        x_field="day",
+        y_fields=["orders"],
+        handles=[replace(_TARGET, state_key="secret.target"), _MONDAY],
+    )
+    html = render_html(chart.to_wire())
+    assert "Target" in html
+    for absent in ("secret.target", "monday", "slider", "tabindex", "fuaran-drawing-handle"):
+        assert absent not in html
 
 
 @_node_cases_available

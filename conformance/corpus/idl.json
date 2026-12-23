@@ -2189,6 +2189,26 @@
         },
         {
           "annotations": {
+            "doc": "What a reader may drag on the chart: a threshold, a marker, a bar's cap or a line's knot. Each holds one number, day or instant under its own `State` key, in the data's own terms, so a slider, a picker or a table on that key agrees with it; the chart draws the held value and its axis never moves under the drag. Not for a pie, a donut, a heatmap or a faceted chart (FUARAN217). Omitted means none."
+          },
+          "name": "handles",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "list",
+              "items": []
+            }
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "record",
+              "name": "ChartHandle"
+            }
+          }
+        },
+        {
+          "annotations": {
             "doc": "An in-process handler called with the clicked point's row; it travels on the wire only as a `\"<closure>\"` sentinel."
           },
           "name": "onPointClick",
@@ -6445,6 +6465,66 @@
     },
     {
       "annotations": {
+        "doc": "One thing a reader may drag on a chart, and the `State` key its value is held under."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "Required name of what is moved: written beside a line, and the handle's accessible name."
+          },
+          "name": "label",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "TextSource"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "What the handle moves, where it rests and the two ends it moves between."
+          },
+          "name": "moves",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "ChartHandleMove"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The `State` key the moved value is held under, as a number, a `YYYY-MM-DD` day or an instant's text. Unset, null or of another kind means the resting value; a value beyond an end is drawn at that end. Unique among the handles, outside `host.`, and not the chart's `viewportStateKey` or `brushStateKey`."
+          },
+          "name": "stateKey",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The spacing of the values the handle takes, counted from `min`: in the axis's own units, whole days on a `Temporal` axis, seconds on an `Instant` one. Absent means as fine as one unit of the drawing shows."
+          },
+          "name": "step",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        }
+      ],
+      "name": "ChartHandle"
+    },
+    {
+      "annotations": {
         "doc": "A chart interval: the columns holding each datum's low and high ends."
       },
       "fields": [
@@ -7282,6 +7362,19 @@
         },
         {
           "annotations": {
+            "doc": "Turns places along x into values. With it `x`, `xBounds`, `step` and the held state are in the scale's own values, not viewBox units; without it nothing changes."
+          },
+          "name": "xScale",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "DrawingScale"
+          }
+        },
+        {
+          "annotations": {
             "doc": "Optional non-empty reactive state key outside `host.` for the handle's X coordinate (at least one of `xStateKey` or `yStateKey` must be present)."
           },
           "name": "xStateKey",
@@ -7315,6 +7408,19 @@
           "type": {
             "$type": "record",
             "name": "RangePair"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "As `xScale`, along y."
+          },
+          "name": "yScale",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "DrawingScale"
           }
         },
         {
@@ -7420,6 +7526,76 @@
         }
       ],
       "name": "DrawingManipulation"
+    },
+    {
+      "annotations": {
+        "doc": "How a handle's axis turns a place in the viewBox into a value and back: two values, and the places they stand at."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "What the axis runs along, and how a value on it is held."
+          },
+          "name": "kind",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "DrawingScaleKind"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Where `valueFrom` stands, in viewBox units."
+          },
+          "name": "placeFrom",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Where `valueTo` stands, in viewBox units. It must differ from `placeFrom` (FUARAN216)."
+          },
+          "name": "placeTo",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The value at `placeFrom`: a number, days since 1970-01-01 on a `Day` scale, milliseconds since then in UTC on an `Instant` one."
+          },
+          "name": "valueFrom",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The value at `placeTo`. It must differ from `valueFrom` (FUARAN216)."
+          },
+          "name": "valueTo",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "float"
+          }
+        }
+      ],
+      "name": "DrawingScale"
     },
     {
       "annotations": {
@@ -11226,6 +11402,203 @@
     },
     {
       "annotations": {
+        "doc": "What a chart's handle moves. Every case states its two ends, and the axis reaches both."
+      },
+      "cases": [
+        {
+          "annotations": {
+            "doc": "A line across the plot at a value of the left axis, drawn as `ChartAnnotation.ReferenceLine` is."
+          },
+          "fields": [
+            {
+              "annotations": {
+                "doc": "The greatest value it can be moved to."
+              },
+              "name": "max",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The least value it can be moved to."
+              },
+              "name": "min",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "Where the line rests, between `min` and `max`."
+              },
+              "name": "value",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            }
+          ],
+          "tag": "ReferenceLine"
+        },
+        {
+          "annotations": {
+            "doc": "A line at a value of a numeric x axis (a `Scatter`'s or a `Histogram`'s)."
+          },
+          "fields": [
+            {
+              "annotations": {
+                "doc": "The greatest value it can be moved to."
+              },
+              "name": "max",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The least value it can be moved to."
+              },
+              "name": "min",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "Where the line rests, between `min` and `max`."
+              },
+              "name": "value",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            }
+          ],
+          "tag": "ReferenceLineX"
+        },
+        {
+          "annotations": {
+            "doc": "A marker at a day of a `Temporal` x axis or an instant of an `Instant` one."
+          },
+          "fields": [
+            {
+              "annotations": {
+                "doc": "Where the marker rests, as an ISO-8601 string between `min` and `max`. On an `Instant` axis a moved value ends in `Z` where this one states an offset."
+              },
+              "name": "at",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "str"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The latest day or instant it can be moved to."
+              },
+              "name": "max",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "str"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The earliest day or instant it can be moved to."
+              },
+              "name": "min",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "str"
+              }
+            }
+          ],
+          "tag": "EventMarker"
+        },
+        {
+          "annotations": {
+            "doc": "One plotted value, moved along its value axis: a bar's cap, a line's knot or a scatter's point. It rests at the row's own value, and the held one is drawn, read out and tabled in its place. Not for a stacked or normalized series."
+          },
+          "fields": [
+            {
+              "annotations": {
+                "doc": "The greatest value it can be moved to."
+              },
+              "name": "max",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The least value it can be moved to."
+              },
+              "name": "min",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The field of the series the value belongs to."
+              },
+              "name": "series",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "str"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "The row's x cell as text. A row the data has not got, or one that is withheld, has no handle."
+              },
+              "name": "x",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "str"
+              }
+            }
+          ],
+          "tag": "Point"
+        }
+      ],
+      "name": "ChartHandleMove",
+      "params": []
+    },
+    {
+      "annotations": {
         "doc": "The declared colour scale of a chart's value field: the author states what the value means, and the lowering picks and validates the colours. No colour crosses the wire."
       },
       "cases": [
@@ -11552,6 +11925,80 @@
         }
       ],
       "name": "CurveCommand",
+      "params": []
+    },
+    {
+      "annotations": {
+        "doc": "What a `DrawingScale` runs along."
+      },
+      "cases": [
+        {
+          "annotations": {
+            "doc": "Even steps are even differences. State holds a number."
+          },
+          "fields": [],
+          "tag": "Linear"
+        },
+        {
+          "annotations": {
+            "doc": "Even steps are even ratios, above zero. State holds a number."
+          },
+          "fields": [],
+          "tag": "Log10"
+        },
+        {
+          "annotations": {
+            "doc": "Linear within the threshold of zero and logarithmic beyond it. State holds a number."
+          },
+          "fields": [
+            {
+              "annotations": {
+                "doc": "The size within which the scale is linear, above zero."
+              },
+              "name": "linearThreshold",
+              "optionality": {
+                "$type": "required"
+              },
+              "type": {
+                "$type": "float"
+              }
+            }
+          ],
+          "tag": "SymLog"
+        },
+        {
+          "annotations": {
+            "doc": "Whole days. State holds `YYYY-MM-DD`."
+          },
+          "fields": [],
+          "tag": "Day"
+        },
+        {
+          "annotations": {
+            "doc": "Instants, in UTC. State holds `YYYY-MM-DDTHH:MM`, with seconds only where they are not zero."
+          },
+          "fields": [
+            {
+              "annotations": {
+                "doc": "Whether a held instant ends in `Z`. Omitted means `false`."
+              },
+              "name": "zoned",
+              "optionality": {
+                "$type": "omitDefault",
+                "default": {
+                  "$type": "bool",
+                  "value": false
+                }
+              },
+              "type": {
+                "$type": "bool"
+              }
+            }
+          ],
+          "tag": "Instant"
+        }
+      ],
+      "name": "DrawingScaleKind",
       "params": []
     },
     {

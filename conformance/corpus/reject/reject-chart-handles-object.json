@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"Chart","handles":{"label":"T","moves":{"$type":"ReferenceLine","max":9,"min":0,"value":4},"stateKey":"t"},"kind":"Line","source":{"$type":"Static","value":[]},"xField":"q","yFields":["v"]},"state":{},"style":{"emphasis":"Normal","tone":"Default","weight":"Standard"}}

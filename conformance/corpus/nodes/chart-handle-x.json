@@ -1,0 +1,1 @@
+{"id":"chart-handle-x","kind":{"$type":"Chart","handles":[{"label":"Ceiling","moves":{"$type":"ReferenceLineX","max":60,"min":0,"value":32.5},"stateKey":"ceiling"}],"kind":"Scatter","source":{"$type":"Query","name":"prices"},"xField":"price","yFields":["volume"]}}

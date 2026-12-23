@@ -9651,6 +9651,154 @@
         "stateKey"
       ]
     },
+    "DrawingScaleKind": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Linear"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Log10"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "SymLog"
+            },
+            "linearThreshold": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "$type",
+            "linearThreshold"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Day"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Instant"
+            },
+            "zoned": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        }
+      ]
+    },
+    "DrawingScale": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/DrawingScaleKind"
+        },
+        "placeFrom": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "NaN",
+                "Infinity",
+                "-Infinity"
+              ]
+            }
+          ]
+        },
+        "placeTo": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "NaN",
+                "Infinity",
+                "-Infinity"
+              ]
+            }
+          ]
+        },
+        "valueFrom": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "NaN",
+                "Infinity",
+                "-Infinity"
+              ]
+            }
+          ]
+        },
+        "valueTo": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "NaN",
+                "Infinity",
+                "-Infinity"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "placeFrom",
+        "placeTo",
+        "valueFrom",
+        "valueTo"
+      ]
+    },
     "DrawingHandle": {
       "type": "object",
       "properties": {
@@ -9675,6 +9823,9 @@
         "xBounds": {
           "$ref": "#/$defs/RangePair"
         },
+        "xScale": {
+          "$ref": "#/$defs/DrawingScale"
+        },
         "xStateKey": {
           "type": "string",
           "minLength": 1
@@ -9684,6 +9835,9 @@
         },
         "yBounds": {
           "$ref": "#/$defs/RangePair"
+        },
+        "yScale": {
+          "$ref": "#/$defs/DrawingScale"
         },
         "yStateKey": {
           "type": "string",
@@ -11113,6 +11267,12 @@
         "showNavigator": {
           "type": "boolean"
         },
+        "handles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChartHandle"
+          }
+        },
         "onPointClick": {
           "const": "<closure>"
         }
@@ -11480,6 +11640,227 @@
             "linearThreshold"
           ]
         }
+      ]
+    },
+    "ChartHandleMove": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "ReferenceLine"
+            },
+            "max": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            },
+            "min": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "$type",
+            "max",
+            "min",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "ReferenceLineX"
+            },
+            "max": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            },
+            "min": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "$type",
+            "max",
+            "min",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "EventMarker"
+            },
+            "at": {
+              "type": "string"
+            },
+            "max": {
+              "type": "string"
+            },
+            "min": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "at",
+            "max",
+            "min"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
+              "const": "Point"
+            },
+            "max": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            },
+            "min": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            },
+            "series": {
+              "type": "string"
+            },
+            "x": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "max",
+            "min",
+            "series",
+            "x"
+          ]
+        }
+      ]
+    },
+    "ChartHandle": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/TextSource"
+        },
+        "moves": {
+          "$ref": "#/$defs/ChartHandleMove"
+        },
+        "stateKey": {
+          "type": "string"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "NaN",
+                "Infinity",
+                "-Infinity"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "moves",
+        "stateKey"
       ]
     },
     "MapMarker": {

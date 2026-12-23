@@ -119,6 +119,24 @@ corpus, not by this file.
 - `conformance/corpus` is re-synced to the corpus commit that adds the vectors, and
   `conformance/host-capability-manifest.json` declares the `transform-params` family covered.
 
+### additive & wire-shape change — what a reader may drag on a chart (Phase 3129, D94)
+
+- `fuaran_ui.schema.types`: `Chart` gains `handles`, a list of `ChartHandle`, each moving one thing
+  (`MoveReferenceLine`, `MoveReferenceLineX`, `MoveEventMarker` or `MovePoint`) between two ends under one `State` key.
+  `DrawingHandle` gains `x_scale` and `y_scale`, a `DrawingScale` that says which value stands where on that axis.
+  `fuaran.chart(...)` takes `handles`. All three are omitted from the wire when empty, so every document written before
+  them encodes byte-for-byte as it did.
+- `fuaran_ui.charts`: `ChartSpec` gains `handles`, `viewport_state_key` and `brush_state_key`. **This host draws a chart
+  at rest**: each handle's line at its resting value, on an axis that reaches both its ends, and `Drawing.handles` saying
+  where each stands, byte-identical to the reference's resting golden on every `chart-lowering/handles/` vector. A value
+  that is in state is not read. `chart_spec_of`, `handle_problem` and `scale_problem` are new.
+- `fuaran_ui.renderer`: a page names no handle's key and says nothing of a slider.
+- `fuaran_ui.validator`: `FUARAN216`, a scale that cannot be turned back into a value, and `FUARAN217`, a handle a reader
+  could not drag or whose value could not be held.
+- The reference stylesheet copy gains the classes a handle is drawn with, and its vocabulary fingerprint moves to
+  `fv1:787c6c83dac42d77`.
+- `conformance/corpus` is re-synced to the corpus commit that adds the vectors.
+
 ### behavioural — a withheld row's values stay out of the Markdown table
 
 - `fuaran_ui.renderer`: `render_markdown` under `MarkdownOptions(charts="table")` honours a chart's `withheldField`

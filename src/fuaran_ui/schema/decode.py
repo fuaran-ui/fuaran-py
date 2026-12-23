@@ -3004,6 +3004,22 @@ def _decode_range_pair_finite(value: object, path: str) -> Obj:
     return Obj(None, _keep_undeclared(obj, fields, _record_members("RangePair")))
 
 
+_DRAWING_SCALE_KIND_CASES = frozenset(_g.UNION_CASES["DrawingScaleKind"])
+
+
+def _decode_drawing_scale(value: object, path: str) -> Value:
+    """A handle axis's scale (Phase 3129, WIRE_FORMAT §3.6.41): its shape, and numbers a place
+    can be read from. Whether it can be turned back into a value is the validator's."""
+    obj = _expect_object(value, path)
+    kind = _expect_object(_require(obj, "kind", path), f"{path}.kind")
+    tag = _dispatch(kind, f"{path}.kind", _DRAWING_SCALE_KIND_CASES)
+    if tag == "SymLog":
+        _decode_finite_number(_require(kind, "linearThreshold", f"{path}.kind"), f"{path}.kind.linearThreshold")
+    for name in ("placeFrom", "placeTo", "valueFrom", "valueTo"):
+        _decode_finite_number(_require(obj, name, path), f"{path}.{name}")
+    return _structural(value, _g.T("record", "DrawingScale"), path)
+
+
 def _decode_drawing_handle(value: object, path: str) -> Obj:
     """Decode one ``DrawingHandle`` control point (Phase 3077, WIRE_FORMAT §3.6.41)."""
     obj = _expect_object(value, path)
@@ -3030,6 +3046,7 @@ def _decode_drawing_handle(value: object, path: str) -> Obj:
     y_val = _decode_finite_number(obj["y"], f"{path}.y") if "y" in obj else None
     x_bounds = _decode_range_pair_finite(obj["xBounds"], f"{path}.xBounds") if "xBounds" in obj else None
     y_bounds = _decode_range_pair_finite(obj["yBounds"], f"{path}.yBounds") if "yBounds" in obj else None
+    scales = {k: _decode_drawing_scale(obj[k], f"{path}.{k}") for k in ("xScale", "yScale") if k in obj}
 
     step_val: int | float | None = None
     if "step" in obj:
@@ -3073,7 +3090,7 @@ def _decode_drawing_handle(value: object, path: str) -> Obj:
                 f"expected y ({float(y_val):g}) within yBounds [{yb_min:g}, {yb_max:g}]",
             )
 
-    fields: dict[str, Value] = {"id": handle_id, "label": label}
+    fields: dict[str, Value] = {"id": handle_id, "label": label, **scales}
     if hit_radius_val is not None:
         fields["hitRadius"] = hit_radius_val
     if step_val is not None:
@@ -4524,6 +4541,44 @@ def _decode_chart_annotations(value: object, path: str) -> Value:
     return _structural(value, _g.T("list", of=_g.T("union", "ChartAnnotation")))
 
 
+#: Phase 3129 — the members each of a handle's moves needs, and whether they are dates.
+_CHART_HANDLE_MOVES = {
+    "ReferenceLine": ("max", "min", "value"),
+    "ReferenceLineX": ("max", "min", "value"),
+    "EventMarker": ("at", "max", "min"),
+    "Point": ("max", "min"),
+}
+
+
+def _decode_chart_handles(value: object, path: str) -> Value:
+    """Phase 3129 (D94) — ``Chart.handles``: each one's shape, finite numbers, and dates that
+    name a day. What each needs beside it is the validator's (FUARAN217)."""
+    for i, item in enumerate(_expect_array(value, path)):
+        at = f"{path}[{i}]"
+        o = _expect_object(item, at)
+        _decode_text_source(_require(o, "label", at), f"{at}.label")
+        moves = _expect_object(_require(o, "moves", at), f"{at}.moves")
+        tag = _dispatch(moves, f"{at}.moves", frozenset(_CHART_HANDLE_MOVES))
+        for name in _CHART_HANDLE_MOVES[tag]:
+            member = _require(moves, name, f"{at}.moves")
+            if tag != "EventMarker":
+                _decode_finite_number(member, f"{at}.moves.{name}")
+            elif not _is_canonical_iso_day(_expect_string(member, f"{at}.moves.{name}")):
+                _fail(
+                    WRONG_TYPE,
+                    f"{at}.moves.{name}",
+                    "expected a canonical ISO-8601 date (YYYY-MM-DD, optionally followed by a time) naming a "
+                    "real calendar day",
+                )
+        if tag == "Point":
+            for name in ("series", "x"):
+                _expect_string(_require(moves, name, f"{at}.moves"), f"{at}.moves.{name}")
+        _expect_string(_require(o, "stateKey", at), f"{at}.stateKey")
+        if "step" in o:
+            _decode_finite_number(o["step"], f"{at}.step")
+    return _structural(value, _g.T("list", of=_g.T("record", "ChartHandle")), path)
+
+
 def _decode_chart_scale(value: object, path: str) -> Value:
     """Phase 2655 — ``Chart.scale``: a heatmap's declared colour scale.
 
@@ -4624,6 +4679,7 @@ KIND_SCHEMAS["Chart"] = _kind_schema(
         "valueFormat": _decode_format_structural,
         "annotations": _decode_chart_annotations,
         "scale": _decode_chart_scale,
+        "handles": _decode_chart_handles,
         "interval": _decode_chart_interval,
         "sortBy": _decode_chart_sort,
         "series": _decode_chart_series,

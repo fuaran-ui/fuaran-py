@@ -2690,13 +2690,88 @@ class DrawingManipulation:
 
 
 @dataclass(frozen=True)
+class LinearDrawingScale:
+    """Phase 3129 (D94) — even steps are even differences; ``State`` holds a number."""
+
+    def to_wire(self) -> Value:
+        return _obj("Linear", {})
+
+
+@dataclass(frozen=True)
+class Log10DrawingScale:
+    """Phase 3129 (D94) — even steps are even ratios, above zero; ``State`` holds a number."""
+
+    def to_wire(self) -> Value:
+        return _obj("Log10", {})
+
+
+@dataclass(frozen=True)
+class SymLogDrawingScale:
+    """Phase 3129 (D94) — linear within ``linear_threshold`` of zero, logarithmic beyond it."""
+
+    linear_threshold: float
+
+    def to_wire(self) -> Value:
+        return _obj("SymLog", {"linearThreshold": self.linear_threshold})
+
+
+@dataclass(frozen=True)
+class DayDrawingScale:
+    """Phase 3129 (D94) — whole days since 1970-01-01; ``State`` holds ``YYYY-MM-DD``."""
+
+    def to_wire(self) -> Value:
+        return _obj("Day", {})
+
+
+@dataclass(frozen=True)
+class InstantDrawingScale:
+    """Phase 3129 (D94) — milliseconds since 1970-01-01 in UTC; ``State`` holds
+    ``YYYY-MM-DDTHH:MM``, ending in ``Z`` where ``zoned``."""
+
+    zoned: bool = False
+
+    def to_wire(self) -> Value:
+        return _obj("Instant", {"zoned": True if self.zoned else None})
+
+
+DrawingScaleKind = LinearDrawingScale | Log10DrawingScale | SymLogDrawingScale | DayDrawingScale | InstantDrawingScale
+"""What a :class:`DrawingScale` runs along."""
+
+
+@dataclass(frozen=True)
+class DrawingScale:
+    """Phase 3129 (D94, WIRE_FORMAT §3.6.41) — how a handle's axis turns a place in the
+    ``viewBox`` into a value and back: two values, and where they stand. The handle then
+    holds the value, not the place. The two values, and the two places, must differ."""
+
+    kind: DrawingScaleKind
+    place_from: float
+    place_to: float
+    value_from: float
+    value_to: float
+
+    def to_wire(self) -> Value:
+        return _obj(
+            None,
+            {
+                "kind": self.kind,
+                "placeFrom": self.place_from,
+                "placeTo": self.place_to,
+                "valueFrom": self.value_from,
+                "valueTo": self.value_to,
+            },
+        )
+
+
+@dataclass(frozen=True)
 class DrawingHandle:
     """One declarative draggable 2D control point on a :class:`Drawing` (WIRE_FORMAT §3.6.41).
 
     Position-driven in ``viewBox`` user-space coordinates; at least one of
     ``x_state_key`` or ``y_state_key`` must be supplied. ``x_bounds`` and
     ``y_bounds`` are optional inclusive ``(min, max)`` clamp pairs; unset
-    optional fields omit cleanly on the wire.
+    optional fields omit cleanly on the wire. With ``x_scale`` or ``y_scale``
+    (Phase 3129) that axis's place, bounds, step and held value are the scale's.
     """
 
     id: str
@@ -2709,6 +2784,8 @@ class DrawingHandle:
     y_bounds: tuple[float, float] | None = None
     step: float | None = None
     hit_radius: float | None = None
+    x_scale: DrawingScale | None = None
+    y_scale: DrawingScale | None = None
 
     def to_wire(self) -> Value:
         x_bounds = Obj(None, {"max": self.x_bounds[1], "min": self.x_bounds[0]}) if self.x_bounds is not None else None
@@ -2722,9 +2799,11 @@ class DrawingHandle:
                 "step": self.step,
                 "x": self.x,
                 "xBounds": x_bounds,
+                "xScale": self.x_scale,
                 "xStateKey": self.x_state_key,
                 "y": self.y,
                 "yBounds": y_bounds,
+                "yScale": self.y_scale,
                 "yStateKey": self.y_state_key,
             },
         )
@@ -3175,6 +3254,82 @@ read against the axis to be a line, or the chart to be a Scatter: a bar's length
 area's height are their value only on a linear axis from zero (FUARAN212)."""
 
 
+# ── What a reader may drag (Phase 3129, D94, WIRE_FORMAT §3.6.50) ────────────
+
+
+@dataclass(frozen=True)
+class MoveReferenceLine:
+    """A line across the plot at a value of the left axis."""
+
+    value: float
+    min: float
+    max: float
+
+    def to_wire(self) -> Value:
+        return _obj("ReferenceLine", {"max": self.max, "min": self.min, "value": self.value})
+
+
+@dataclass(frozen=True)
+class MoveReferenceLineX:
+    """A line at a value of a numeric x axis: a ``Scatter``'s or a ``Histogram``'s."""
+
+    value: float
+    min: float
+    max: float
+
+    def to_wire(self) -> Value:
+        return _obj("ReferenceLineX", {"max": self.max, "min": self.min, "value": self.value})
+
+
+@dataclass(frozen=True)
+class MoveEventMarker:
+    """A marker at a day of a ``Temporal`` x axis or an instant of an ``Instant`` one, each
+    an ISO-8601 string."""
+
+    at: str
+    min: str
+    max: str
+
+    def to_wire(self) -> Value:
+        return _obj("EventMarker", {"at": self.at, "max": self.max, "min": self.min})
+
+
+@dataclass(frozen=True)
+class MovePoint:
+    """One value of one series: a bar's cap, or a point of a line, an area or a scatter. It
+    rests at the value in the row whose x cell is ``x``."""
+
+    series: str
+    x: str
+    min: float
+    max: float
+
+    def to_wire(self) -> Value:
+        return _obj("Point", {"max": self.max, "min": self.min, "series": self.series, "x": self.x})
+
+
+ChartHandleMove = MoveReferenceLine | MoveReferenceLineX | MoveEventMarker | MovePoint
+"""What a chart's handle moves, where it rests and the two ends it moves between. The axis
+reaches both ends, so it does not move under a drag."""
+
+
+@dataclass(frozen=True)
+class ChartHandle:
+    """One thing a reader may drag on a chart, and the ``State`` key its one value is held
+    under: a number, a day or an instant's text, as a ``Slider`` or a date picker holds it.
+    ``label`` is the handle's accessible name, and is written beside a line."""
+
+    label: TextInput
+    moves: ChartHandleMove
+    state_key: str
+    #: The spacing of the values it takes, counted from ``min``: whole days on a
+    #: ``Temporal`` axis, seconds on an ``Instant`` one.
+    step: float | None = None
+
+    def to_wire(self) -> Value:
+        return _obj(None, {"label": self.label, "moves": self.moves, "stateKey": self.state_key, "step": self.step})
+
+
 # ── The row feed (WIRE_FORMAT.md §5 "Row payloads") ────────────────────────
 #
 # Phase 1960 — "The two encode refusals". A row cell holding an ``int`` outside
@@ -3348,6 +3503,9 @@ class Chart:
     viewport_state_key: str | None = None
     brush_state_key: str | None = None
     show_navigator: bool = False
+    #: Phase 3129 (D94) — what a reader may drag on a live page. This host's pages draw
+    #: each line and value at rest.
+    handles: tuple[ChartHandle, ...] = ()
 
     def to_wire(self) -> Obj:
         return _obj(
@@ -3362,6 +3520,7 @@ class Chart:
                 "exportable": True if self.exportable else None,
                 "facetField": self.facet_field,
                 "factField": self.fact_field,
+                "handles": list(self.handles) if self.handles else None,
                 "innerRadius": self.inner_radius,
                 "interval": self.interval,
                 "kind": self.kind,

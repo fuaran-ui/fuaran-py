@@ -65,6 +65,7 @@ def test_existing_seven_drawing_fixtures_round_trip_byte_identically() -> None:
     [
         "drawing-handles.json",
         "drawing-handles-1d.json",
+        "drawing-handles-scaled.json",
         "drawing-manipulation-and-handles.json",
     ],
 )
@@ -293,6 +294,37 @@ def test_validator_fuaran192_empty_literal_label(bad_label: t.TextInput) -> None
     assert _codes(tree) == ["FUARAN192"]
 
 
+@pytest.mark.parametrize(
+    "kind,places,values",
+    [
+        (t.LinearDrawingScale(), (10, 10), (0, 5)),
+        (t.LinearDrawingScale(), (90, 10), (5, 5)),
+        (t.Log10DrawingScale(), (90, 10), (0, 5)),
+        (t.SymLogDrawingScale(0), (90, 10), (0, 5)),
+    ],
+)
+def test_validator_fuaran216_a_scale_with_no_way_back(
+    kind: t.DrawingScaleKind, places: tuple[float, float], values: tuple[float, float]
+) -> None:
+    def codes(scale: t.DrawingScale, y_bounds: tuple[float, float] | None = None) -> list[tuple[str, str]]:
+        handle = t.DrawingHandle("h", "H", y_state_key="h", y_bounds=y_bounds, y_scale=scale)
+        tree = fuaran.drawing("d", view_box=t.ViewBox(0, 0, 100, 100), handles=[handle])
+        return [(f.code, f.message) for f in validate_node(tree.to_wire())]
+
+    said = "drawing 'd' handles[0] ('h') yScale cannot be turned back into a value: "
+    assert codes(t.DrawingScale(kind, *places, *values)) == [
+        (
+            "FUARAN216",
+            said + "it needs two different values, each of which it can place, at two different places (Phase 3129)",
+        )
+    ]
+    decades = t.DrawingScale(t.Log10DrawingScale(), 90, 10, 1, 1000)
+    assert codes(decades, (1, 10)) == []
+    assert codes(decades, (0, 10)) == [
+        ("FUARAN216", said + "it has no place for the lower of its yBounds (Phase 3129)")
+    ]
+
+
 def test_validator_fuaran193_no_bound_axis() -> None:
     tree = fuaran.drawing(
         "d-no-axis",
@@ -453,10 +485,10 @@ def test_reference_css_carries_drawing_handles_rules_fingerprint_and_digest() ->
     css_path = Path(reference_css_path())
     raw_bytes = css_path.read_bytes()
     assert hashlib.sha256(raw_bytes).hexdigest().upper() == (
-        "B35F5856D7E713AA1D492AB05EE7ACC04278DF586E4FEF530E6BEE5D95F8C92F"
+        "573F01408D91BBD0EBF55417B92F35356AED14DEC4E79FBD5070C81299D3AA1D"
     )
     css = raw_bytes.decode("utf-8")
-    assert "fv1:8629c6758f8a9b6e" in css
+    assert "fv1:787c6c83dac42d77" in css
     for hook in (
         ".fuaran-drawing-handles-overlay",
         ".fuaran-drawing-handles",

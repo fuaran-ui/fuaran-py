@@ -1574,6 +1574,12 @@ class ChartSpec:
     inner_radius: float | None = None
     centre_label: Value | None = None
     bin_end_field: str | None = None
+    #: Phase 3129 (D94, WIRE_FORMAT §3.6.50) — what a reader may drag, each its canonical
+    #: wire record, and the two keys the chart holds a stretch of its x axis under, which
+    #: no handle may share.
+    handles: Sequence[Obj] = ()
+    viewport_state_key: str | None = None
+    brush_state_key: str | None = None
     # Phase 876 — the VALUE axis's number format, reusing the existing
     # ``Format`` vocabulary, carried as its canonical wire mapping
     # (``{"$type": "Currency", "isoCode": "GBP"}``). A WIRE field: a semantic
@@ -1590,6 +1596,168 @@ LOWERED_KINDS = frozenset({"Bar", "Line", "Area", "Scatter", "Pie", "Heatmap", "
 dispatch consults THIS, so the first-party render branch and the lowering's
 arm set can never drift apart). Every kind, since ``Heatmap`` gained its arm
 (Phase 2655)."""
+
+
+def chart_spec_of(kind: str, fields: dict[str, Value]) -> ChartSpec | None:
+    """A chart's declared wire members as the lowering's ``ChartSpec``, or ``None`` where it
+    names no x column. One statement, read by the page, the table and the validator."""
+    x_field = fields.get("xField")
+    y_fields_raw = fields.get("yFields")
+    if not isinstance(x_field, str) or not isinstance(y_fields_raw, Arr):
+        return None
+    y_fields = tuple(y for y in y_fields_raw.items if isinstance(y, str))
+
+    # Phase 1143 — the four TextSource-typed fields (title, xTitle, yTitle,
+    # subtitle) cross the bridge UNRESOLVED, whichever arm they carry. The
+    # lowering reaches its labels with the text source itself and a Bound or
+    # I18n arm resolves at RENDER time, where this host's sources and
+    # catalogue are; the lowering reserves space by the PRESENCE of these
+    # fields and never by their text, which is what makes that affordable.
+    #
+    # This bridge kept the LITERAL arm only until 1143 and dropped the rest,
+    # so an authored I18n title vanished from a localised chart and a bound
+    # axis name was silently replaced by a capitalised column name. The
+    # cross-host statement is the reference host's
+    # ``docs/CHART-LOWERING-TEXT-CONTRACT.md``; a bare string is still the
+    # canonical Literal spelling and needs no unwrapping — an absent field
+    # is absent, which is what ``.get`` already yields.
+    stacked = fields.get("stacked") is True
+
+    # Phase 876 — the declared value-axis number format crosses the bridge
+    # as its canonical wire mapping (the shape the lowering reads).
+    # `axisUnitMode` is a STYLE selector, not a wire field — never read here.
+    def tagged_field(key: str) -> dict[str, object] | None:
+        src = fields.get(key)
+        return {"$type": src.tag, **src.fields} if isinstance(src, Obj) and isinstance(src.tag, str) else None
+
+    # Phase 880 — the legend edge (bare enum name; absent means the host
+    # default, the explicit "None" suppresses the legend).
+    legend_position_src = fields.get("legendPosition")
+    legend_position = legend_position_src if isinstance(legend_position_src, str) else None
+
+    # Phase 881 — whether the values are written onto the picture (bare enum
+    # name; absent means "Off", which is also the default, so a headless
+    # render of a pre-881 tree is byte-unchanged).
+    data_labels_src = fields.get("dataLabels")
+    data_labels = data_labels_src if isinstance(data_labels_src, str) else None
+
+    # Phase 882 — what the x column MEANS (bare enum name; absent means
+    # "Category", which is also the default, so a headless render of a
+    # pre-882 tree is byte-unchanged).
+    x_scale_src = fields.get("xScale")
+    x_scale = x_scale_src if isinstance(x_scale_src, str) else None
+
+    # Phase 1490/1491/1492 — the data-addressed annotations (§4l). Semantic
+    # through and through: WHERE in the data a threshold, an episode or a
+    # shock sits is the author's meaning, and the lowering owns every pixel
+    # that draws it. Each annotation's LABEL crosses UNRESOLVED, whichever arm
+    # it carries, on the Phase 1143 text contract — the lowering's fit gate is
+    # confined to the literal arm precisely so it never measures text it
+    # cannot know. Absent stays absent, so a pre-1490 tree lowers unchanged.
+    annotations_src = fields.get("annotations")
+    annotations = [a for a in annotations_src.items if isinstance(a, Obj)] if isinstance(annotations_src, Arr) else None
+
+    # Phase 2655 — a heatmap's declared colour scale crosses the bridge as its
+    # canonical wire mapping, the shape the lowering reads. Absent stays
+    # absent: sequential over the data's extent.
+    scale = tagged_field("scale")
+
+    # Phase 2809 — the withheld flag column, carried as declared: the lowering
+    # reads each row's flag and never a withheld row's values.
+    withheld_src = fields.get("withheldField")
+    withheld_field = withheld_src if isinstance(withheld_src, str) else None
+
+    # Phase 2654 — the mark channels, carried as declared: the lowering reads
+    # each only on the kinds that admit it.
+    def str_field(obj: Value, key: str) -> str | None:
+        v = obj.fields.get(key) if isinstance(obj, Obj) else None
+        return v if isinstance(v, str) else None
+
+    def interval_of(src: Value) -> tuple[str, str] | None:
+        low, high = str_field(src, "low"), str_field(src, "high")
+        return (low, high) if low is not None and high is not None else None
+
+    sort_src = fields.get("sortBy")
+    sort_field, sort_direction = str_field(sort_src, "field"), str_field(sort_src, "direction")
+    sort_by = (sort_field, sort_direction) if sort_field is not None and sort_direction is not None else None
+    size_src = fields.get("sizeField")
+    path_src = fields.get("pathField")
+    # Phase 2843 — the layout members, carried as declared: the lowering reads
+    # each only on the kinds that admit it.
+    orientation_src = fields.get("orientation")
+    facet_src = fields.get("facetField")
+
+    # Phase 3126 — the series stated one by one, and what reads against them,
+    # carried as declared: the lowering settles the list, and a series' label
+    # crosses unresolved as every other text does.
+    series_src = fields.get("series")
+    series = (
+        [
+            ChartSeries(
+                field=str_field(s, "field") or "",
+                label=s.fields.get("label"),
+                kind=str_field(s, "kind"),
+                axis=str_field(s, "axis"),
+                stack_group=str_field(s, "stackGroup"),
+                interval=interval_of(s.fields.get("interval")),
+                role=str_field(s, "role"),
+                fact_field=str_field(s, "factField"),
+            )
+            for s in series_src.items
+            if isinstance(s, Obj)
+        ]
+        if isinstance(series_src, Arr)
+        else None
+    )
+    fact_src = fields.get("factField")
+    handles_src = fields.get("handles")
+    # Phase 3127 — the analytical forms, carried as declared: the lowering settles
+    # which of them the chart draws.
+    curve_src = fields.get("curve")
+    inner_src = fields.get("innerRadius")
+    bin_end_src = fields.get("binEndField")
+
+    return ChartSpec(
+        kind=kind,
+        x_field=x_field,
+        y_fields=y_fields,
+        title=fields.get("title"),
+        stacked=stacked,
+        value_format=tagged_field("valueFormat"),
+        # Phase 878 — the axis names + the muted subtitle.
+        x_title=fields.get("xTitle"),
+        y_title=fields.get("yTitle"),
+        subtitle=fields.get("subtitle"),
+        legend_position=legend_position,
+        data_labels=data_labels,
+        x_scale=x_scale,
+        annotations=annotations,
+        scale=scale,
+        withheld_field=withheld_field,
+        interval=interval_of(fields.get("interval")),
+        size_field=size_src if isinstance(size_src, str) else None,
+        sort_by=sort_by,
+        path_field=path_src if isinstance(path_src, str) else None,
+        orientation=orientation_src if isinstance(orientation_src, str) else None,
+        facet_field=facet_src if isinstance(facet_src, str) else None,
+        series=series,
+        normalized=fields.get("normalized") is True,
+        y2_title=fields.get("y2Title"),
+        y2_format=tagged_field("y2Format"),
+        fact_field=fact_src if isinstance(fact_src, str) else None,
+        y_scale=tagged_field("yScale"),
+        y2_scale=tagged_field("y2Scale"),
+        curve=curve_src if isinstance(curve_src, str) else None,
+        markers=fields.get("markers") is True,
+        inner_radius=float(inner_src)
+        if isinstance(inner_src, (int, float)) and not isinstance(inner_src, bool)
+        else None,
+        centre_label=fields.get("centreLabel"),
+        bin_end_field=bin_end_src if isinstance(bin_end_src, str) else None,
+        viewport_state_key=str_field(Obj(None, fields), "viewportStateKey"),
+        brush_state_key=str_field(Obj(None, fields), "brushStateKey"),
+        handles=[h for h in handles_src.items if isinstance(h, Obj)] if isinstance(handles_src, Arr) else (),
+    )
 
 
 # ── Row field extraction ─────────────────────────────────────────────────────
@@ -1736,6 +1904,253 @@ def _time_place(spec: ChartSpec, iso: str) -> int | None:
     reads as the epoch on the first, whose grounding rule (FUARAN097) is loud upstream, and
     refuses the chart on the second."""
     return _try_parse_instant(iso) if spec.x_scale == "Instant" else _try_parse_day(iso)
+
+
+# ── What a reader may drag (Phase 3129, D94, WIRE_FORMAT §3.6.50) ─────────────
+
+
+def _handle_time_axis(spec: ChartSpec) -> bool:
+    """Whether a marker can stand on the chart's x axis: a time axis that is drawn as one."""
+    return (
+        _draws_time_axis(spec)
+        and spec.kind != "Heatmap"
+        and not (spec.kind == "Bar" and spec.orientation == "Horizontal")
+    )
+
+
+def _handle_number_axis(spec: ChartSpec) -> bool:
+    return spec.kind == "Histogram" or (spec.kind == "Scatter" and not _is_time_scale(spec))
+
+
+def _handle_place(spec: ChartSpec, value: Value) -> float:
+    """An end or a resting place in its axis's own units; NaN for one it cannot place."""
+    if isinstance(value, str):
+        at = _time_place(spec, value)
+        return math.nan if at is None else float(at)
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else math.nan
+
+
+def _handle_move(handle: Obj) -> Obj:
+    moves = handle.fields.get("moves")
+    return moves if isinstance(moves, Obj) else Obj(None, {})
+
+
+def _handle_ends(spec: ChartSpec, handle: Obj) -> tuple[float, float]:
+    """The two ends a handle moves between, in its axis's own units."""
+    moves = _handle_move(handle).fields
+    return _handle_place(spec, moves.get("min")), _handle_place(spec, moves.get("max"))
+
+
+def _handle_rest(spec: ChartSpec, moves: Obj) -> float:
+    return _handle_place(spec, moves.fields.get("at" if moves.tag == "EventMarker" else "value"))
+
+
+def _on_logarithm(scale: Mapping[str, object] | None) -> bool:
+    return scale is not None and scale.get("$type") == "Log10"
+
+
+def _place_problem(spec: ChartSpec) -> str | None:
+    """Why the chart has nothing a handle could move along."""
+    if spec.kind in ("Pie", "Donut", "Heatmap"):
+        return f"has nothing to move on a {spec.kind.lower()}"
+    if spec.facet_field is not None:
+        return "cannot move on a faceted chart, which has an axis in every panel"
+    return None
+
+
+def _move_problem(spec: ChartSpec, index: int) -> str | None:
+    """Why the chart has not got what the handle moves."""
+    moves = _handle_move(spec.handles[index])
+    least, _ = _handle_ends(spec, spec.handles[index])
+    below = "moves down to zero or below, which a logarithmic axis has no place for"
+    if moves.tag == "ReferenceLine":
+        return below if _on_logarithm(spec.y_scale) and least <= 0.0 else None
+    if moves.tag == "ReferenceLineX":
+        return None if _handle_number_axis(spec) else "moves a line along a numeric x axis, which this chart has not"
+    if moves.tag == "EventMarker":
+        return (
+            None
+            if _handle_time_axis(spec)
+            else "moves a marker along an x axis of dates or instants, which this chart has not"
+        )
+    if spec.kind == "Histogram":
+        return "moves a histogram's bar, whose value belongs to its bin"
+    column, x = moves.fields.get("series"), moves.fields.get("x")
+    stated = next((s for s in spec.series or () if s.field == column), None)
+    known = [s.field for s in spec.series] if spec.series is not None else list(spec.y_fields)
+    derived = spec.series is None and not spec.y_fields
+    if not derived and column not in known:
+        return f"moves a point of '{column}', which is no series of the chart"
+    if stated is not None:
+        secondary = stated.axis == "Secondary"
+        mark = stated.kind or (
+            "Bar" if spec.kind in ("Bar", "Histogram") else "Area" if spec.kind == "Area" else "Line"
+        )
+        part = (mark != "Line" and (spec.stacked or stated.stack_group is not None)) or (
+            spec.normalized and not secondary
+        )
+    else:
+        secondary = False
+        part = spec.stacked and spec.kind in ("Bar", "Area")
+    if part:
+        return f"moves a point of '{column}', which is drawn as a part of a stack"
+    if _on_logarithm(spec.y2_scale if secondary else spec.y_scale) and least <= 0.0:
+        return below
+    for i, other in enumerate(spec.handles[:index]):
+        held = _handle_move(other)
+        if held.tag == "Point" and (held.fields.get("series"), held.fields.get("x")) == (column, x):
+            return f"moves the point handles[{i}] moves"
+    return None
+
+
+def _ends_problem(spec: ChartSpec, handle: Obj) -> str | None:
+    least, most = _handle_ends(spec, handle)
+    moves = _handle_move(handle)
+    if not least < most:
+        return "moves between two ends that are not in order; min must be below max"
+    if moves.tag != "Point" and not least <= _handle_rest(spec, moves) <= most:
+        return "rests outside the two ends it moves between"
+    return None
+
+
+def _held_problem(spec: ChartSpec, index: int) -> str | None:
+    """Why the handle's value has nowhere to be held."""
+    handle = spec.handles[index]
+    label, step = _literal_text_of(handle.fields.get("label")), handle.fields.get("step")
+    key = handle.fields.get("stateKey")
+    key = key if isinstance(key, str) else ""
+    if label is not None and not label.strip():
+        return "has an empty label, which is the name a reader is told"
+    if not key.strip():
+        return "declares an empty stateKey; name the State key its value is held under"
+    if key.startswith("host."):
+        return (
+            f"declares stateKey '{key}'; a key under 'host.' is the host's own, so a reader's gesture would be refused"
+        )
+    if key in (spec.viewport_state_key, spec.brush_state_key):
+        return f"holds its value under '{key}', where the chart holds a stretch of its x axis"
+    if isinstance(step, (int, float)):
+        if not 0.0 < step < math.inf:
+            return "declares a step that is not above zero"
+        if _handle_move(handle).tag == "EventMarker" and spec.x_scale == "Temporal" and step != math.floor(step):
+            return "declares a step that is not a whole number of days"
+    for i, other in enumerate(spec.handles[:index]):
+        if other.fields.get("stateKey") == key:
+            return f"holds its value under '{key}', as handles[{i}] does; give each its own key"
+    return None
+
+
+def handle_problem(spec: ChartSpec, index: int) -> str | None:
+    """Why the chart's ``index``th handle cannot be dragged, in words that follow
+    ``handles[n]``, or ``None`` where it can. The validator refuses what this names
+    (FUARAN217) and the lowering draws no handle for it, so the two agree."""
+    return (
+        _place_problem(spec)
+        or _move_problem(spec, index)
+        or _ends_problem(spec, spec.handles[index])
+        or _held_problem(spec, index)
+    )
+
+
+def scale_problem(scale: Obj, least: float | None, axis: str) -> str | None:
+    """Why a place on a drawing handle's scale cannot be turned back into a value
+    (FUARAN216), or ``None`` where it can."""
+    kind = scale.fields.get("kind")
+    kind = kind if isinstance(kind, Obj) else Obj(None, {})
+
+    def has_place_for(v: object) -> bool:
+        number = isinstance(v, (int, float)) and math.isfinite(v)
+        return number and (kind.tag != "Log10" or float(v) > 0.0)  # type: ignore[arg-type]
+
+    start, end = scale.fields.get("placeFrom"), scale.fields.get("placeTo")
+    first, last = scale.fields.get("valueFrom"), scale.fields.get("valueTo")
+    invertible = (
+        (kind.tag != "SymLog" or 0.0 < _linear_threshold(kind.fields) < math.inf)
+        and has_place_for(first)
+        and has_place_for(last)
+        and all(isinstance(at, (int, float)) and math.isfinite(at) for at in (start, end))
+        and start != end
+    )
+    if invertible:
+        place = _place_on({"$type": kind.tag, **kind.fields})
+        invertible = place(float(first)) != place(float(last))  # type: ignore[arg-type]
+    if not invertible:
+        return "it needs two different values, each of which it can place, at two different places"
+    if least is not None and not has_place_for(least):
+        return f"it has no place for the lower of its {axis}Bounds"
+    return None
+
+
+def _with_handle_lines(spec: ChartSpec) -> ChartSpec:
+    """A chart's handles that move a line of their own, as the annotations that draw it, each
+    at rest. The line then has every rule an annotation has."""
+    lines: list[Obj] = []
+    for i, handle in enumerate(spec.handles):
+        moves = _handle_move(handle)
+        if moves.tag == "Point" or handle_problem(spec, i) is not None:
+            continue
+        label = handle.fields.get("label")
+        if moves.tag == "EventMarker":
+            lines.append(Obj("EventMarker", {"at": Obj("Date", {"iso": moves.fields["at"]}), "label": label}))
+        else:
+            lines.append(Obj(moves.tag, {"label": label, "value": moves.fields["value"]}))
+    return dataclasses.replace(spec, annotations=[*(spec.annotations or ()), *lines]) if lines else spec
+
+
+@dataclass(frozen=True, slots=True)
+class _DrawnHandle:
+    """A chart's handle found on the data it moves."""
+
+    #: Its place in ``ChartSpec.handles``.
+    index: int
+    handle: Obj
+    moves: Obj
+    #: The series and the row of the value it moves; ``None`` for a line of its own.
+    point: tuple[int, int] | None
+    #: Its two ends and where it rests between them, in its axis's own units.
+    ends: tuple[float, float]
+    rest: float
+
+    @property
+    def on_x(self) -> bool:
+        return self.moves.tag in ("ReferenceLineX", "EventMarker")
+
+
+def _drawn_handles(
+    spec: ChartSpec, plotted: Sequence[_PlottedSeries], categories: Sequence[str], series: Sequence[list[float | None]]
+) -> list[_DrawnHandle]:
+    """Each handle on a value the chart draws. A row the data has not got, and one that is
+    missing or withheld, has none, and widens nothing."""
+
+    def value_at(moves: Obj) -> tuple[tuple[int, int], float] | None:
+        x = str(moves.fields.get("x"))
+        at = _time_place(spec, x) if _handle_time_axis(spec) else None
+        for j, s in enumerate(plotted):
+            if s.field != moves.fields.get("series"):
+                continue
+            for i, cell in enumerate(categories):
+                if (cell == x) if at is None else (_time_place(spec, cell) == at):
+                    v = series[j][i]
+                    return None if v is None else ((j, i), v)
+            return None
+        return None
+
+    drawn: list[_DrawnHandle] = []
+    for index, handle in enumerate(spec.handles):
+        if handle_problem(spec, index) is not None:
+            continue
+        moves = _handle_move(handle)
+        point: tuple[int, int] | None = None
+        if moves.tag == "Point":
+            found = value_at(moves)
+            if found is None:
+                continue
+            point, rest = found
+        else:
+            rest = _handle_rest(spec, moves)
+        least, most = _handle_ends(spec, handle)
+        drawn.append(_DrawnHandle(index, handle, moves, point, (least, most), min(most, max(least, rest))))
+    return drawn
 
 
 def _sort_applies(spec: ChartSpec) -> tuple[str, str] | None:
@@ -3317,6 +3732,13 @@ class _SeriesData:
     data_max: float
     #: The extent of the series read against the right axis, or ``None`` with no such series.
     right_extent: tuple[float, float] | None
+    #: Phase 3129 (D94) — what a reader may drag, each found on the data.
+    handles: list[_DrawnHandle]
+
+    @property
+    def handle_reach(self) -> list[float]:
+        """The x places the axis reaches for a handle's two ends."""
+        return [end for h in self.handles if h.on_x for end in h.ends]
 
 
 def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesData:
@@ -3525,6 +3947,18 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
         kind = None if scale is None else scale.get("$type")
         return (1.0, 10.0) if kind == "Log10" else (0.0, 1.0 if kind == "FitData" else 0.0)
 
+    handles = _drawn_handles(spec, plotted, categories, series)
+
+    def reached_on(secondary: bool) -> list[float]:
+        """The values an axis reaches for its handles: both ends of each, so that no drag
+        between them moves it (Phase 3129)."""
+        return [
+            end
+            for h in handles
+            if not h.on_x and secondary == (h.point is not None and plotted[h.point[0]].secondary)
+            for end in h.ends
+        ]
+
     # §4l rule 3 — AN ADDRESS PARTICIPATES IN THE DOMAIN IT ADDRESSES, on the same
     # terms the series data does, and BEFORE the axis is nice-d. A threshold above
     # every bar is still drawn, and the axis says so; clamping the line to the
@@ -3532,10 +3966,14 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
     # declared. A value band's BOTH ends join on exactly the same rule.
     data_min, data_max = extent_or_empty(
         spec.y_scale,
-        drawn_on(False) + [v for v, _ in reference_lines] + [v for _, lo, hi, _ in value_bands for v in (lo, hi)],
+        drawn_on(False)
+        + [v for v, _ in reference_lines]
+        + [v for _, lo, hi, _ in value_bands for v in (lo, hi)]
+        + reached_on(False),
     )
     # The right axis spans its own series alone: an annotation addresses the left.
-    right_extent = extent_or_empty(spec.y2_scale, drawn_on(True)) if any(s.secondary for s in plotted) else None
+    has_right = any(s.secondary for s in plotted)
+    right_extent = extent_or_empty(spec.y2_scale, drawn_on(True) + reached_on(True)) if has_right else None
     return _SeriesData(
         rows=rows,
         categories=categories,
@@ -3565,6 +4003,7 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
         data_min=data_min,
         data_max=data_max,
         right_extent=right_extent,
+        handles=handles,
     )
 
 
@@ -3977,7 +4416,10 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
     # whose extent the domain is, and the domain is still not snapped outward to a
     # calendar boundary.
     domain_times = (
-        time_values + [at for at, _ in event_markers] + [d for _, lo_i, hi_i, _ in x_bands for d in (lo_i, hi_i)]
+        time_values
+        + [at for at, _ in event_markers]
+        + [d for _, lo_i, hi_i, _ in x_bands for d in (lo_i, hi_i)]
+        + [int(at) for at in data.handle_reach]
         if is_temporal
         else []
     )
@@ -4030,7 +4472,7 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
         # Phase 2654 — an x reference line's value joins the x domain. A histogram's holds
         # both ends of every bin.
         held = [end for ends in data.bins for end in ends] if data.bins else x_values
-        present_xs = [x for x in held if not math.isnan(x)] + [v for v, _ in reference_lines_x]
+        present_xs = [x for x in held if not math.isnan(x)] + [v for v, _ in reference_lines_x] + data.handle_reach
         x_nice_lo, x_nice_hi, x_step, x_ticks = (
             _nice_domain(min(present_xs), max(present_xs)) if present_xs else _nice_domain(0.0, 1.0)
         )
@@ -6536,6 +6978,84 @@ def _accessible_summary_of(
 # and its record is exactly what a later stage reads. Every stage runs for every
 # kind, in the order the single function ran them, so the drawing is byte-identical
 # to the unstaged lowering.
+#: Phase 3129 (D94) — how near a pointer must be to a chart's handle: a target of 24 units
+#: across, which a live page never lets fall below 24 CSS pixels.
+_HANDLE_HIT_RADIUS = 12.0
+
+
+def _handle_scale_kind(spec: ChartSpec, h: _DrawnHandle, secondary: bool) -> Obj:
+    """What a handle's axis runs along, and so how its value is held."""
+    if h.moves.tag == "ReferenceLineX":
+        return Obj("Linear", {})
+    if h.moves.tag == "EventMarker":
+        if spec.x_scale != "Instant":
+            return Obj("Day", {})
+        zone = str(h.moves.fields.get("at"))[16:]
+        return Obj("Instant", {"zoned": True} if zone.endswith("Z") or "+" in zone or "-" in zone else {})
+    scale = spec.y2_scale if secondary else spec.y_scale
+    if scale is None or not _is_logarithmic(scale):
+        return Obj("Linear", {})
+    return Obj("Log10", {}) if _on_logarithm(scale) else Obj("SymLog", {"linearThreshold": _linear_threshold(scale)})
+
+
+def _drawing_handles(
+    spec: ChartSpec,
+    data: _SeriesData,
+    horizontal: bool,
+    v_axis: _ValueAxis,
+    value_places: tuple[float, float],
+    x_scale: Mapping[str, Value],
+    across: Callable[[_DrawnHandle], float],
+) -> list[Value]:
+    """A chart's handles as a drawing's own: each stands where the value it moves is drawn, and
+    carries the scale of the axis it moves along, so a client turns a place into a value by the
+    arithmetic that placed the marks. ``across`` is where it stands on the axis it does not move
+    along."""
+    drawn: list[Value] = []
+    for h in data.handles:
+        secondary = h.point is not None and data.plotted[h.point[0]].secondary
+        kind = _handle_scale_kind(spec, h, secondary)
+        if h.on_x:
+            axis, scale = "x", x_scale
+        else:
+            values = v_axis.right if secondary and v_axis.right is not None else v_axis
+            axis = "x" if horizontal else "y"
+            scale = {
+                "placeFrom": _r2(value_places[0]),
+                "placeTo": _r2(value_places[1]),
+                "valueFrom": values.nice_lo,
+                "valueTo": values.nice_hi,
+            }
+        least, most = h.ends
+        fields: dict[str, Value] = {
+            "hitRadius": _HANDLE_HIT_RADIUS,
+            "id": f"handle-{h.index}",
+            "label": h.handle.fields.get("label"),
+            axis: h.rest,
+            f"{axis}Bounds": Obj(None, {"max": most, "min": least}),
+            f"{axis}Scale": Obj(None, {"kind": kind, **scale}),
+            f"{axis}StateKey": h.handle.fields.get("stateKey"),
+            "y" if axis == "x" else "x": _r2(across(h)),
+        }
+        step = h.handle.fields.get("step")
+        if isinstance(step, (int, float)):
+            fields["step"] = step * 1000.0 if kind.tag == "Instant" else step
+        drawn.append(Obj(None, fields))
+    return drawn
+
+
+def _point_across(data: _SeriesData, marks: _SeriesMarks, otherwise: float, h: _DrawnHandle) -> float:
+    """Where a moved point stands on the category axis: the middle of its own bar, or its place
+    on the line."""
+    if h.point is None:
+        return otherwise
+    j, row = h.point
+    for slot, members in enumerate(data.slots):
+        if j in members:
+            return marks.slot_x(row, slot) + marks.slot_w / 2.0
+    return marks.x_centre(row)
+
+
 def _lower_series(
     spec_in: ChartSpec,
     rows: list[Mapping[str, object]],
@@ -6549,7 +7069,7 @@ def _lower_series(
     and, on a continuous x, its x domain and ticks; on its own canvas. A horizontal Bar is drawn by
     :func:`_lower_horizontal_bar` from the same first four stages.
     """
-    spec = _layout_spec(spec_in)
+    spec = _with_handle_lines(_layout_spec(spec_in))
     data = _series_data(spec, rows)
     if shared is not None:
         data = dataclasses.replace(data, data_min=shared.data_min, data_max=shared.data_max)
@@ -6666,6 +7186,24 @@ def _lower_series(
         kind_fields["title"] = spec.title
     if accessible_summary is not None:
         kind_fields["description"] = _literal(accessible_summary)
+
+    def across(h: _DrawnHandle) -> float:
+        if h.moves.tag == "ReferenceLine":
+            return plot.plot_x1
+        if h.point is not None and x_axis.is_numeric_x and not x_axis.is_temporal:
+            return plot.x_scale_raw(x_axis.x_values[h.point[1]])
+        return _point_across(data, marks, plot.plot_y1, h)
+
+    if data.handles:
+        x_scale: dict[str, Value] = {
+            "placeFrom": plot.x_scale(x_axis.x_nice_lo),
+            "placeTo": plot.x_scale(x_axis.x_nice_hi),
+            "valueFrom": x_axis.x_nice_lo,
+            "valueTo": x_axis.x_nice_hi,
+        }
+        kind_fields["handles"] = Arr(
+            _drawing_handles(spec, data, False, v_axis, (plot.plot_y1, plot.plot_y0), x_scale, across)
+        )
     return _Lowered(
         Obj("Drawing", kind_fields),
         lambda: dataclasses.replace(
@@ -7058,6 +7596,13 @@ def _lower_horizontal_bar(  # noqa: PLR0914, PLR0915
         kind_fields["title"] = spec.title
     if accessible_summary is not None:
         kind_fields["description"] = _literal(accessible_summary)
+    if data.handles:
+
+        def across(h: _DrawnHandle) -> float:
+            return _point_across(data, marks, plot_y1, h)
+
+        # A horizontal bar's x axis is its categories, which no handle moves along.
+        kind_fields["handles"] = Arr(_drawing_handles(spec, data, True, v_axis, (plot_x0, plot_x1), {}, across))
 
     def measure() -> _LayoutMeasures:
         return dataclasses.replace(
@@ -7147,7 +7692,7 @@ def _lower_faceted(  # noqa: PLR0914
     panel_shapes: list[Value] = []
     for i, key in enumerate(keys):
         panel_spec = dataclasses.replace(
-            spec, title=_literal(key), subtitle=None, legend_position="None", sort_by=None, facet_field=None
+            spec, title=_literal(key), subtitle=None, legend_position="None", sort_by=None, facet_field=None, handles=()
         )
         panel = _lower_series(panel_spec, panel_rows(key), shared, [], panel_canvas)
         dx = _r2((i % columns) * cell_w)

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "99e29b66b8f7da273ae8a3f6c454b92116c3be706ebf106cc1608622d1814bb6"
+IDL_SHA256 = "3dc5833179bc675b993aa1b6aaa3a40ed0963fb5a5548f40f4156be90aa5b53b"
 IDL_VERSION = 1
 
 
@@ -86,6 +86,8 @@ T_list_record_ChartSeriesSpec = T("list", of=T_record_ChartSeriesSpec)
 T_union_ChartYScale = T("union", "ChartYScale")
 T_enum_CurveMethod = T("enum", "CurveMethod")
 T_float = T("float")
+T_record_ChartHandle = T("record", "ChartHandle")
+T_list_record_ChartHandle = T("list", of=T_record_ChartHandle)
 T_int = T("int")
 T_list_int = T("list", of=T_int)
 T_json = T("json")
@@ -162,6 +164,7 @@ T_record_SemanticStyle = T("record", "SemanticStyle")
 T_enum_LiveRegionKind = T("enum", "LiveRegionKind")
 T_record_AffordanceAlias = T("record", "AffordanceAlias")
 T_list_record_AffordanceAlias = T("list", of=T_record_AffordanceAlias)
+T_union_ChartHandleMove = T("union", "ChartHandleMove")
 T_enum_ChartSeriesKind = T("enum", "ChartSeriesKind")
 T_enum_ChartSeriesAxis = T("enum", "ChartSeriesAxis")
 T_enum_ChartSeriesRole = T("enum", "ChartSeriesRole")
@@ -174,7 +177,9 @@ T_enum_HashStrictness = T("enum", "HashStrictness")
 T_enum_Emphasis = T("enum", "Emphasis")
 T_enum_TextAnchor = T("enum", "TextAnchor")
 T_record_RangePair = T("record", "RangePair")
+T_record_DrawingScale = T("record", "DrawingScale")
 T_record_DrawingAxisBinding = T("record", "DrawingAxisBinding")
+T_union_DrawingScaleKind = T("union", "DrawingScaleKind")
 T_enum_DeterminismSource = T("enum", "DeterminismSource")
 T_enum_HostEffect = T("enum", "HostEffect")
 T_record_CompareRule = T("record", "CompareRule")
@@ -598,6 +603,7 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("viewportStateKey", "optional", T_str),
         F("brushStateKey", "optional", T_str),
         F("showNavigator", "omitDefault", T_bool, default=False),
+        F("handles", "omitDefault", T_list_record_ChartHandle, default=[]),
         F("onPointClick", "optional", T_fn),
     ),
     "CodeBlock": (
@@ -915,6 +921,12 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("label", "required", T_union_TextSource),
         F("onClick", "optional", T_fn),
     ),
+    "ChartHandle": (
+        F("label", "required", T_union_TextSource),
+        F("moves", "required", T_union_ChartHandleMove),
+        F("stateKey", "required", T_str),
+        F("step", "optional", T_float),
+    ),
     "ChartInterval": (
         F("low", "required", T_str),
         F("high", "required", T_str),
@@ -994,9 +1006,11 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("step", "optional", T_float),
         F("x", "optional", T_float),
         F("xBounds", "optional", T_record_RangePair),
+        F("xScale", "optional", T_record_DrawingScale),
         F("xStateKey", "optional", T_str),
         F("y", "optional", T_float),
         F("yBounds", "optional", T_record_RangePair),
+        F("yScale", "optional", T_record_DrawingScale),
         F("yStateKey", "optional", T_str),
     ),
     "DrawingManipulation": (
@@ -1006,6 +1020,13 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("x", "optional", T_record_DrawingAxisBinding),
         F("y", "optional", T_record_DrawingAxisBinding),
         F("zoom", "optional", T_record_DrawingAxisBinding),
+    ),
+    "DrawingScale": (
+        F("kind", "required", T_union_DrawingScaleKind),
+        F("placeFrom", "required", T_float),
+        F("placeTo", "required", T_float),
+        F("valueFrom", "required", T_float),
+        F("valueTo", "required", T_float),
     ),
     "EffectClass": (
         F("determinism", "required", T_enum_DeterminismSource),
@@ -1219,10 +1240,12 @@ UNION_CASES: dict[str, tuple[str, ...]] = {
     "ChartAnnotation": ("ReferenceLine", "EventMarker", "RangeBand", "ReferenceLineX"),
     "ChartAnnotationRange": ("ValueRange", "XRange"),
     "ChartAnnotationX": ("Category", "Date"),
+    "ChartHandleMove": ("ReferenceLine", "ReferenceLineX", "EventMarker", "Point"),
     "ChartScale": ("Sequential", "Diverging"),
     "ChartYScale": ("IncludeZero", "FitData", "Log10", "SymLog"),
     "ColumnWidth": ("Auto", "Fixed", "Flex"),
     "CurveCommand": ("MoveTo", "LineTo", "CubicTo", "QuadraticTo", "Close"),
+    "DrawingScaleKind": ("Linear", "Log10", "SymLog", "Day", "Instant"),
     "FormFieldKind": (
         "Text",
         "Number",
@@ -1481,6 +1504,29 @@ UNION_CASE_FIELDS: dict[str, dict[str, tuple[F, ...]]] = {
         "Category": (F("key", "required", T_str),),
         "Date": (F("iso", "required", T_str),),
     },
+    "ChartHandleMove": {
+        "ReferenceLine": (
+            F("max", "required", T_float),
+            F("min", "required", T_float),
+            F("value", "required", T_float),
+        ),
+        "ReferenceLineX": (
+            F("max", "required", T_float),
+            F("min", "required", T_float),
+            F("value", "required", T_float),
+        ),
+        "EventMarker": (
+            F("at", "required", T_str),
+            F("max", "required", T_str),
+            F("min", "required", T_str),
+        ),
+        "Point": (
+            F("max", "required", T_float),
+            F("min", "required", T_float),
+            F("series", "required", T_str),
+            F("x", "required", T_str),
+        ),
+    },
     "ChartScale": {
         "Sequential": (
             F("min", "optional", T_float),
@@ -1516,6 +1562,13 @@ UNION_CASE_FIELDS: dict[str, dict[str, tuple[F, ...]]] = {
             F("to", "required", T_record_DrawPoint),
         ),
         "Close": (),
+    },
+    "DrawingScaleKind": {
+        "Linear": (),
+        "Log10": (),
+        "SymLog": (F("linearThreshold", "required", T_float),),
+        "Day": (),
+        "Instant": (F("zoned", "omitDefault", T_bool, default=False),),
     },
     "FormFieldKind": {
         "Text": (

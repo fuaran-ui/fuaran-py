@@ -2317,6 +2317,24 @@
       "description": "Visualisation/Chart (Phase 2768 exportable, the only new member)"
     },
     {
+      "id": "chart-handle-x",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-handle-x.json",
+      "expectedFile": "nodes/chart-handle-x.json",
+      "description": "Visualisation/Chart (Phase 3129 — a handle on a numeric x axis)"
+    },
+    {
+      "id": "chart-handles",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-handles.json",
+      "expectedFile": "nodes/chart-handles.json",
+      "description": "Visualisation/Chart (Phase 3129 — handles: values a reader drags)"
+    },
+    {
       "id": "chart-histogram",
       "kind": "node-round-trip",
       "since": "0.125.0",
@@ -2567,6 +2585,15 @@
       "inputFile": "nodes/drawing-handles-1d.json",
       "expectedFile": "nodes/drawing-handles-1d.json",
       "description": "Display/Drawing (Phase 3077 — 1D horizontal and vertical constrained handles)"
+    },
+    {
+      "id": "drawing-handles-scaled",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/drawing-handles-scaled.json",
+      "expectedFile": "nodes/drawing-handles-scaled.json",
+      "description": "Display/Drawing (Phase 3129 — handles on a scale: xScale and yScale)"
     },
     {
       "id": "drawing-manipulation",
@@ -6619,6 +6646,66 @@
       "description": "A Chart curve no line has (Phase 3127)"
     },
     {
+      "id": "reject-chart-handle-date-invalid",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-handle-date-invalid.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].moves.at",
+      "description": "A chart handle at a date that is none (Phase 3129)"
+    },
+    {
+      "id": "reject-chart-handle-missing-ends",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-handle-missing-ends.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.handles[0].moves.max",
+      "description": "A chart handle with one end: the axis would follow the drag (Phase 3129)"
+    },
+    {
+      "id": "reject-chart-handle-missing-state-key",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-handle-missing-state-key.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.handles[0].stateKey",
+      "description": "A chart handle with nowhere to hold its value (Phase 3129)"
+    },
+    {
+      "id": "reject-chart-handle-move-unknown",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-handle-move-unknown.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.handles[0].moves.$type",
+      "description": "A chart handle that moves something no handle does (Phase 3129)"
+    },
+    {
+      "id": "reject-chart-handle-step-string",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-handle-step-string.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles[0].step",
+      "description": "A chart handle's step spelled as a STRING (Phase 3129)"
+    },
+    {
+      "id": "reject-chart-handles-object",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-handles-object.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.handles",
+      "description": "A Chart handles written as one handle, not a list of them (Phase 3129)"
+    },
+    {
       "id": "reject-chart-innerradius-string",
       "kind": "reject",
       "since": "0.125.0",
@@ -6837,6 +6924,36 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.fields[0].kind.value",
       "description": "DateTimeRange literal pair with start after end — the ordered-pair rule (Phase 725)"
+    },
+    {
+      "id": "reject-drawing-scale-kind-unknown",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-drawing-scale-kind-unknown.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.handles[0].yScale.kind.$type",
+      "description": "A drawing handle's scale of a kind there is not (Phase 3129)"
+    },
+    {
+      "id": "reject-drawing-scale-missing-value",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-drawing-scale-missing-value.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.handles[0].yScale.valueTo",
+      "description": "A drawing handle's scale with a value at one place only (Phase 3129)"
+    },
+    {
+      "id": "reject-drawing-scale-symlog-missing-threshold",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-drawing-scale-symlog-missing-threshold.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.handles[0].yScale.kind.linearThreshold",
+      "description": "A SymLog drawing scale with no linearThreshold (Phase 3129)"
     },
     {
       "id": "reject-drawing-strokedash-string",

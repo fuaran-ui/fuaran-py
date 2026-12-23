@@ -1543,6 +1543,35 @@ def _authored() -> dict[str, t.UiNode]:
                 show_navigator=True,
             )
         ),
+        "chart-handles": node.bare(
+            fuaran.chart(
+                "chart-handles",
+                source=binding.query("orders"),
+                x_field="day",
+                y_fields=["orders"],
+                kind="Line",
+                x_scale="Temporal",
+                handles=[
+                    t.ChartHandle("Target", t.MoveReferenceLine(40, min=0, max=100), "orders.target", step=5),
+                    t.ChartHandle(
+                        "Launch", t.MoveEventMarker("2026-02-01", min="2026-01-01", max="2026-03-31"), "orders.launch"
+                    ),
+                    t.ChartHandle(
+                        "Expected in March", t.MovePoint("orders", "2026-03-01", min=0, max=100), "orders.march"
+                    ),
+                ],
+            )
+        ),
+        "chart-handle-x": node.bare(
+            fuaran.chart(
+                "chart-handle-x",
+                source=binding.query("prices"),
+                x_field="price",
+                y_fields=["volume"],
+                kind="Scatter",
+                handles=[t.ChartHandle("Ceiling", t.MoveReferenceLineX(32.5, min=0, max=60), "ceiling")],
+            )
+        ),
         "chart-legend-position": node.bare(
             fuaran.chart(
                 "chart-legend-position",
@@ -1838,6 +1867,33 @@ def _authored() -> dict[str, t.UiNode]:
                     y_state_key="guide.y",
                     x=50,
                     y=16,
+                ),
+            ],
+        ),
+        "drawing-handles-scaled": fuaran.drawing(
+            "drawing-handles-scaled",
+            view_box=t.ViewBox(0, 0, 120, 80),
+            title="Values along a line",
+            shapes=[t.Line(10, 10, 110, 10, style=_mark_style("#3366cc", "#102040"))],
+            handles=[
+                t.DrawingHandle(
+                    "level",
+                    "Level",
+                    y_state_key="level",
+                    x=5,
+                    y=40,
+                    y_bounds=(0, 100),
+                    step=2.5,
+                    y_scale=t.DrawingScale(t.LinearDrawingScale(), 70, 10, 0, 100),
+                ),
+                *(
+                    t.DrawingHandle(key, label, x_state_key=key, y=y, x_scale=t.DrawingScale(kind, 10, 110, lo, hi))
+                    for key, label, y, lo, hi, kind in (
+                        ("cost", "Cost", 20, 1, 10000, t.Log10DrawingScale()),
+                        ("gain", "Gain", 35, -1000, 1000, t.SymLogDrawingScale(10)),
+                        ("launch", "Launch", 50, 20454, 20819, t.DayDrawingScale()),
+                        ("cutover", "Cut-over", 65, 1775030400000, 1775116800000, t.InstantDrawingScale(zoned=True)),
+                    )
                 ),
             ],
         ),

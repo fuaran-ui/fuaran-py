@@ -14,7 +14,15 @@ import math
 from dataclasses import dataclass
 from typing import TypeGuard, cast
 
-from ..charts import _string_of, _try_parse_day, _try_parse_instant
+from ..charts import (
+    ChartSpec,
+    _string_of,
+    _try_parse_day,
+    _try_parse_instant,
+    chart_spec_of,
+    handle_problem,
+    scale_problem,
+)
 from ..emission_grammar import find_src_doc_unsafe_reason, is_fuaran_custom_property_name, is_safe_theme_scope_value
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import Position, Slot, slots
@@ -589,6 +597,23 @@ def _check_drawing(node: Node, kind: Obj, path: str, findings: list[Finding]) ->
                         )
                     )
 
+            scale = handle.fields.get(f"{axis_name}Scale")
+            lower = bounds.fields.get("min") if isinstance(bounds, Obj) else None
+            problem = (
+                scale_problem(scale, float(lower) if _is_finite_num(lower) else None, axis_name)
+                if isinstance(scale, Obj)
+                else None
+            )
+            if problem is not None:
+                findings.append(
+                    Finding(
+                        "FUARAN216",
+                        f"{h_path}.{axis_name}Scale",
+                        f"drawing '{node.id}' handles[{idx}] ('{hid}') {axis_name}Scale cannot be turned back "
+                        f"into a value: {problem} (Phase 3129)",
+                    )
+                )
+
         if "step" in handle.fields:
             st = handle.fields["step"]
             if not _is_finite_num(st):
@@ -1021,6 +1046,15 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
     # the annotation rules have their own two windows and must not inherit that
     # one's exit.
     _check_chart_annotations(kind, path, findings)
+
+    # FUARAN217 (Phase 3129) — a handle a reader could not drag, or whose value could not
+    # be held, each for the first thing wrong with it.
+    spec = chart_spec_of(chart_kind, kind.fields) if isinstance(chart_kind, str) else None
+    for i in range(len(spec.handles) if spec is not None else 0):
+        problem = handle_problem(cast(ChartSpec, spec), i)
+        if problem is not None:
+            at = f"{path}.handles[{i}]"
+            findings.append(Finding("FUARAN217", at, f"chart '{node.id}' handles[{i}] {problem} (Phase 3129)"))
 
     # FUARAN086/087 — grounding, only where the schema is statically known.
     source = kind.fields.get("source")

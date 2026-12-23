@@ -1539,6 +1539,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         viewport_state_key: str | None = None,
         brush_state_key: str | None = None,
         show_navigator: bool = False,
+        handles: Sequence[t.ChartHandle] = (),
     ) -> UiNode:
         """Every slot past ``stacked`` is ABSENT (or at its omitted default) by default, so a chart
         authored before they existed encodes byte-for-byte as it did.
@@ -1557,6 +1558,14 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         ``viewport_state_key`` and ``brush_state_key`` (Phase 3128) name the ``State`` a live
         page keeps a reader's zoom and selection in, and ``show_navigator`` draws the whole
         axis under a chart that zooms. This package's own pages draw the whole axis.
+
+        ``handles`` (Phase 3129) are the lines, markers and values a reader may drag on a live
+        page, each holding one number or date under its own key; here each is drawn at rest::
+
+            handles=[
+                t.ChartHandle("Target", t.MoveReferenceLine(45, min=0, max=60), "target", step=5),
+                t.ChartHandle("Launch", t.MoveEventMarker("2026-03-02", "2026-01-05", "2026-04-27"), "launch"),
+            ]
         """
         spec = t.Chart(
             source,
@@ -1598,6 +1607,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             viewport_state_key=viewport_state_key,
             brush_state_key=brush_state_key,
             show_navigator=show_navigator,
+            handles=tuple(handles),
         )
         return _node(id, spec, accessibility.chart)
 

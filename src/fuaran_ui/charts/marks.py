@@ -14,6 +14,7 @@ D95 states every constant below, and ``chart-lowering/marks/`` pins them for eve
 from __future__ import annotations
 
 import dataclasses
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -338,7 +339,11 @@ def _lane_frame(spec: ChartSpec, names: Sequence[str], values: Sequence[float]) 
         frm = dataclasses.replace(frm, y_title_suffix=" (UTC)")
     if horizontal:
         frm, legend_box, plot, chrome = _horizontal_frame(bar, data, v_axis, frm)
+        # Names down the side stand clear of one another: every one, or every second, third...
+        stride = max(1, math.ceil(frm.line_height / plot.band_w))
+        chrome = dataclasses.replace(chrome, x_labels=chrome.x_labels[::stride])
     else:
+        stride = 1
         legend_box = _legend_layout(bar, data, frm)
         plot = _plot_area(bar, data, v_axis, x_axis, frm, legend_box)
         chrome = _axis_chrome(bar, data, v_axis, x_axis, frm, legend_box, plot)
@@ -350,7 +355,7 @@ def _lane_frame(spec: ChartSpec, names: Sequence[str], values: Sequence[float]) 
         return dataclasses.replace(
             _shared_measures(bar, data, x_axis, frm, legend_box, plot, [], []),
             x_label_degrees=0.0 if names else None,
-            x_label_stride=min(1, len(names)),
+            x_label_stride=min(stride, len(names)),
             truncated_category_labels=_truncated_count(names, plot.x_label_texts),
         )
 

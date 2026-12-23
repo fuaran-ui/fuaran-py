@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "49342820a694a567f77eefd79d12938859478005ecbfb58d2c853e91dddb841c"
+IDL_SHA256 = "ed1379f1b976fccbdf60920b07aace83529c986d483cca7f977412102b2429d4"
 IDL_VERSION = 1
 
 
@@ -88,6 +88,8 @@ T_enum_CurveMethod = T("enum", "CurveMethod")
 T_float = T("float")
 T_record_ChartHandle = T("record", "ChartHandle")
 T_list_record_ChartHandle = T("list", of=T_record_ChartHandle)
+T_record_ChartRegion = T("record", "ChartRegion")
+T_list_record_ChartRegion = T("list", of=T_record_ChartRegion)
 T_int = T("int")
 T_list_int = T("list", of=T_int)
 T_json = T("json")
@@ -165,6 +167,8 @@ T_enum_LiveRegionKind = T("enum", "LiveRegionKind")
 T_record_AffordanceAlias = T("record", "AffordanceAlias")
 T_list_record_AffordanceAlias = T("list", of=T_record_AffordanceAlias)
 T_union_ChartHandleMove = T("union", "ChartHandleMove")
+T_list_list_float = T("list", of=T_list_float)
+T_record_DrawPoint = T("record", "DrawPoint")
 T_enum_ChartSeriesKind = T("enum", "ChartSeriesKind")
 T_enum_ChartSeriesAxis = T("enum", "ChartSeriesAxis")
 T_enum_ChartSeriesRole = T("enum", "ChartSeriesRole")
@@ -222,13 +226,11 @@ T_list_record_ButtonGroupItem = T("list", of=T_record_ButtonGroupItem)
 T_map_enum_ToneVariant = T("map", of=T_enum_ToneVariant)
 T_union_ChartAnnotationX = T("union", "ChartAnnotationX")
 T_union_ChartAnnotationRange = T("union", "ChartAnnotationRange")
-T_record_DrawPoint = T("record", "DrawPoint")
 T_hosted_as_union_Binding_str = T("hosted", wire_type=T_union_Binding_str)
 T_hosted_as_union_Binding_float = T("hosted", wire_type=T_union_Binding_float)
 T_hosted_as_union_Binding_bool = T("hosted", wire_type=T_union_Binding_bool)
 T_enum_DateTimeVariant = T("enum", "DateTimeVariant")
 T_hosted_as_union_Binding_list_str = T("hosted", wire_type=T_union_Binding_list_str)
-T_list_list_float = T("list", of=T_list_float)
 T_union_Binding_list_list_float = T("union", "Binding", args=(T_list_list_float,))
 T_hosted_as_union_Binding_list_list_float = T("hosted", wire_type=T_union_Binding_list_list_float)
 T_enum_DateStyle = T("enum", "DateStyle")
@@ -266,6 +268,7 @@ ChartKind = Literal[
     "RangeBar",
     "Treemap",
     "Sankey",
+    "Choropleth",
 ]
 ChartLegendPosition = Literal["Top", "Right", "Bottom", "None", "EndsWithSeries"]
 ChartSeriesAxis = Literal["Primary", "Secondary"]
@@ -344,6 +347,7 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
         "RangeBar",
         "Treemap",
         "Sankey",
+        "Choropleth",
     ),
     "ChartLegendPosition": ("Top", "Right", "Bottom", "None", "EndsWithSeries"),
     "ChartSeriesAxis": ("Primary", "Secondary"),
@@ -632,6 +636,7 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("handles", "omitDefault", T_list_record_ChartHandle, default=[]),
         F("outlierField", "optional", T_str),
         F("groupField", "optional", T_str),
+        F("regions", "omitDefault", T_list_record_ChartRegion, default=[]),
         F("onPointClick", "optional", T_fn),
     ),
     "CodeBlock": (
@@ -958,6 +963,12 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
     "ChartInterval": (
         F("low", "required", T_str),
         F("high", "required", T_str),
+    ),
+    "ChartRegion": (
+        F("key", "required", T_str),
+        F("outline", "required", T_list_list_float),
+        F("label", "optional", T_union_TextSource),
+        F("labelAt", "optional", T_record_DrawPoint),
     ),
     "ChartSeriesSpec": (
         F("field", "required", T_str),

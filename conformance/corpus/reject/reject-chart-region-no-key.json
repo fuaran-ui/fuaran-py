@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"Chart","kind":"Choropleth","regions":[{"outline":[[0,0,1,0,1,1]]}],"source":{"$type":"Static","value":[]},"xField":"q","yFields":["v"]},"state":{},"style":{"emphasis":"Normal","tone":"Default","weight":"Standard"}}

@@ -1542,6 +1542,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         brush_state_key: str | None = None,
         show_navigator: bool = False,
         handles: Sequence[t.ChartHandle] = (),
+        regions: Sequence[t.ChartRegion] = (),
     ) -> UiNode:
         """Every slot past ``stacked`` is ABSENT (or at its omitted default) by default, so a chart
         authored before they existed encodes byte-for-byte as it did.
@@ -1570,6 +1571,12 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
                          group_field="region")
             # Where each flow goes and how much of it there is, from the node in ``x_field``.
             fuaran.chart("s", source=rows, kind="Sankey", x_field="from", y_fields=["to", "amount"])
+
+        A ``Choropleth`` (Phase 3131) colours each of ``regions`` by its row's value; ``x_field``
+        holds the region's key. An outline is rings of ``x, y`` already projected, y down::
+
+            fuaran.chart("m", source=rows, kind="Choropleth", x_field="ward", y_fields=["rate"],
+                         regions=[t.ChartRegion("N", [[0, 0, 40, 0, 40, 30, 0, 30]], "North", (20, 15))])
 
         ``viewport_state_key`` and ``brush_state_key`` (Phase 3128) name the ``State`` a live
         page keeps a reader's zoom and selection in, and ``show_navigator`` draws the whole
@@ -1626,6 +1633,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             brush_state_key=brush_state_key,
             show_navigator=show_navigator,
             handles=tuple(handles),
+            regions=tuple(regions),
         )
         return _node(id, spec, accessibility.chart)
 

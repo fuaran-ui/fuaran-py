@@ -10,8 +10,8 @@ Lowered arms: ``Bar`` (grouped + stacked), ``Line``, ``Area`` (overlaid +
 stacked bands, Phase 637), ``Scatter`` (linear numeric x-scale, point marks,
 Phase 636), ``Pie`` (polar, cubic-approximated wedges, Phase 638), ``Heatmap``
 (Phase 2655), ``Donut`` and ``Histogram`` (Phase 3127), and ``BoxPlot``,
-``RangeBar``, ``Treemap`` and ``Sankey`` (Phase 3130, :mod:`.marks`). Data-bearing
-shapes carry a derivation-based ``markId`` (Phase 642 — ``series|category``,
+``RangeBar``, ``Treemap``, ``Sankey`` (Phase 3130) and ``Choropleth`` (Phase 3131,
+:mod:`.marks`). Data-bearing shapes carry a derivation-based ``markId`` (Phase 642 — ``series|category``,
 stable under row reorder) that renders as ``data-fuaran-mark``.
 
 The layout math is deterministic (R2): a fixed pixel viewBox, a ``{1,2,5}·10ⁿ``
@@ -1634,14 +1634,17 @@ class ChartSpec:
     #: group each of a Treemap's tiles stands in.
     outlier_field: str | None = None
     group_field: str | None = None
+    #: Phase 3131 (D96) — the regions a Choropleth colours, each its canonical wire record.
+    regions: Sequence[Obj] = ()
     # Phase 876 — the axis-unit mode + gate. NOT wire fields: the chart style is
     # a lowering parameter, so a display-unit convention is the host's choice.
     axis_unit_mode: str = "Words"
     display_unit_min_exponent: int = DISPLAY_UNIT_MIN_EXPONENT
 
 
-MARK_KINDS = frozenset({"BoxPlot", "RangeBar", "Treemap", "Sankey"})
-"""The kinds drawn from what their rows hold rather than a value a category (Phase 3130, D95)."""
+MARK_KINDS = frozenset({"BoxPlot", "RangeBar", "Treemap", "Sankey", "Choropleth"})
+"""The kinds drawn from what their rows hold rather than a value a category (Phase 3130, D95;
+Phase 3131, D96)."""
 
 LOWERED_KINDS = MARK_KINDS | {"Bar", "Line", "Area", "Scatter", "Pie", "Heatmap", "Donut", "Histogram"}
 """The ``ChartKind``s this module lowers to a real ``Drawing`` (the render
@@ -1763,6 +1766,7 @@ def chart_spec_of(kind: str, fields: dict[str, Value]) -> ChartSpec | None:
     )
     fact_src = fields.get("factField")
     handles_src = fields.get("handles")
+    regions_src = fields.get("regions")
     # Phase 3127 — the analytical forms, carried as declared: the lowering settles
     # which of them the chart draws.
     curve_src = fields.get("curve")
@@ -1810,14 +1814,16 @@ def chart_spec_of(kind: str, fields: dict[str, Value]) -> ChartSpec | None:
         brush_state_key=str_field(Obj(None, fields), "brushStateKey"),
         outlier_field=str_field(Obj(None, fields), "outlierField"),
         group_field=str_field(Obj(None, fields), "groupField"),
+        regions=[r for r in regions_src.items if isinstance(r, Obj)] if isinstance(regions_src, Arr) else (),
         handles=[h for h in handles_src.items if isinstance(h, Obj)] if isinstance(handles_src, Arr) else (),
     )
 
 
-# ── Boxes, spans, tiles and flows (Phase 3130, D95, WIRE_FORMAT §3.6.51) ─────
+# ── Boxes, spans, tiles, flows and regions (Phases 3130 and 3131, D95 and D96,
+#    WIRE_FORMAT §3.6.51 and §3.6.52) ────────────────────────────────────────
 #
-# What a ``BoxPlot``, a ``RangeBar``, a ``Treemap`` and a ``Sankey`` name: each reads
-# ``y_fields`` by position. :mod:`.mark_rows` reads what their rows hold.
+# What a ``BoxPlot``, a ``RangeBar``, a ``Treemap``, a ``Sankey`` and a ``Choropleth`` name:
+# each reads ``y_fields`` by position. :mod:`.mark_rows` reads what their rows hold.
 
 
 def mark_names(spec: ChartSpec) -> tuple[str, ...]:
@@ -1854,12 +1860,13 @@ _MARK_COLUMNS: Mapping[str, tuple[int, str]] = {
         2,
         "a flow has an end and a size, so name the columns of its target and its value, in that order",
     ),
+    "Choropleth": (1, "a region has one fill, so name the one column that holds its value"),
 }
-"""How many value columns each of the four reads, and what they are."""
+"""How many value columns each of the five reads, and what they are."""
 
 
 def mark_field_problem(spec: ChartSpec) -> str | None:
-    """What is wrong with the columns one of the four names, in words that follow "the
+    """What is wrong with the columns one of the five names, in words that follow "the
     chart", or ``None``."""
     reads = _MARK_COLUMNS.get(spec.kind)
     named = len(spec.y_fields)
@@ -1964,6 +1971,9 @@ def _present_in(values: Sequence[object | None]) -> Callable[[int], bool]:
 
 #: Phase 2809 — the word a WITHHELD datum's readout ends in.
 _WITHHELD_WORD = "withheld"
+
+#: The word where a mark has no value (Phase 3131).
+_MISSING_WORDS = "no value"
 #: Phase 2809 — the side of a WITHHELD placeholder (the reference host's
 #: ``ChartStyle.WithheldMarkSize``): a fixed size, so no height implies a value.
 _WITHHELD_MARK_SIZE = 8.0
@@ -2059,7 +2069,7 @@ def _on_logarithm(scale: Mapping[str, object] | None) -> bool:
 
 def _place_problem(spec: ChartSpec) -> str | None:
     """Why the chart has nothing a handle could move along."""
-    words = {"BoxPlot": "box plot", "RangeBar": "range bar", "Sankey": "flow diagram"}
+    words = {"BoxPlot": "box plot", "RangeBar": "range bar", "Sankey": "flow diagram", "Choropleth": "map"}
     if spec.kind in MARK_KINDS or spec.kind in ("Pie", "Donut", "Heatmap"):
         return f"has nothing to move on a {words.get(spec.kind, spec.kind.lower())}"
     if spec.facet_field is not None:
@@ -2508,6 +2518,7 @@ def zero_based(spec: ChartSpec, secondary: bool) -> tuple[str, str] | None:
             "Heatmap": "a cell",
             "Treemap": "a tile",
             "Sankey": "a flow",
+            "Choropleth": "a region",
         }
         return "", what.get(spec.kind, "a bar")
     if spec.normalized and not secondary:
@@ -2710,6 +2721,7 @@ def _summary_kind_words(kind: str, normalized: bool, plotted: Sequence[_PlottedS
         "RangeBar": "Range bar chart",
         "Treemap": "Treemap",
         "Sankey": "Flow diagram",
+        "Choropleth": "Region map",
     }
     if kind in own:
         return own[kind]
@@ -2793,10 +2805,19 @@ def _clamp_bin(n: int, x: float) -> int:
     return 0 if n == 0 else max(0, min(n - 1, math.floor(x)))
 
 
-def _heatmap_scale(
-    scale: Mapping[str, object] | None, values: list[float]
-) -> tuple[tuple[str, ...], Callable[[float], int], float, float, float | None]:
-    """The resolved scale: the ramp, the bin of a value, and the ends + midpoint the legend states."""
+@dataclass(frozen=True, slots=True)
+class _ColourScale:
+    """A declared scale, settled over the values it colours, a heatmap's or a map's: the ramp,
+    the bin of a value, and the ends and midpoint the key states."""
+
+    ramp: tuple[str, ...]
+    bin_of: Callable[[float], int]
+    low: float
+    high: float
+    midpoint: float | None
+
+
+def _colour_scale(scale: Mapping[str, object] | None, values: list[float]) -> _ColourScale:
     data_min = min(values) if values else 0.0
     data_max = max(values) if values else 0.0
     if scale is not None and scale.get("$type") == "Diverging":
@@ -2811,7 +2832,7 @@ def _heatmap_scale(
             t = max(-1.0, min(1.0, (v - m) / e)) if e > 0.0 else 0.0
             return _clamp_bin(n, (t + 1.0) / 2.0 * n)
 
-        return ramp, div_bin, (m - e if e > 0.0 else m), (m + e if e > 0.0 else m), m
+        return _ColourScale(ramp, div_bin, m - e if e > 0.0 else m, m + e if e > 0.0 else m, m)
     ramp = _SEQUENTIAL_RAMP
     n = len(ramp)
     lo = _bound_or(scale.get("min"), data_min) if scale is not None else data_min
@@ -2821,7 +2842,78 @@ def _heatmap_scale(
         t = max(0.0, min(1.0, (v - lo) / (hi - lo))) if hi > lo else 0.0
         return _clamp_bin(n, t * n)
 
-    return ramp, seq_bin, lo, hi, None
+    return _ColourScale(ramp, seq_bin, lo, hi, None)
+
+
+# ─── The column a colour scale is keyed in ───────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class _RampKey:
+    """What a scale's column says beside its ramp's ends (Phase 2810; a list since Phase 3131,
+    D96): the word for a look that is no bin, and its swatch, by its left edge and middle."""
+
+    word: str
+    swatch: Callable[[float, float], list[Value]]
+
+
+def _ramp_words(scale: _ColourScale, value_text: Callable[[float], str]) -> list[str]:
+    if not scale.ramp:
+        return []
+    middle = [] if scale.midpoint is None else [value_text(scale.midpoint)]
+    return [value_text(scale.high), *middle, value_text(scale.low)]
+
+
+def _ramp_reserve(words: Sequence[str]) -> float:
+    """How far to the right of the plot's edge the column reaches."""
+    widest = max((_text_width(_TICK_FONT_SIZE, word) for word in words), default=0.0)
+    return _LEGEND_COLUMN_GAP + _LEGEND_LABEL_OFFSET_X + widest
+
+
+#: How far below its top a key's line stands from the next one's.
+_RAMP_KEY_LINE = _text_line_height(_TICK_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR)
+
+#: Where the first key stands below the ramp's foot.
+_RAMP_KEY_DROP = _CATEGORY_LABEL_OFFSET_Y - _TICK_LABEL_BASELINE_DY
+
+
+def _ramp_column(  # noqa: PLR0913
+    scale: _ColourScale,
+    value_text: Callable[[float], str],
+    keys: Sequence[_RampKey],
+    plot_x1: float,
+    y0: float,
+    y1: float,
+) -> list[Value]:
+    """The column beside a plot whose right edge is ``plot_x1``: one swatch a stop with the
+    highest bin on top, the scale's ends and midpoint beside it, and the keys below."""
+    swatch_x = _r2(plot_x1 + _LEGEND_COLUMN_GAP)
+    label_x = _r2(plot_x1 + _LEGEND_COLUMN_GAP + _LEGEND_LABEL_OFFSET_X)
+
+    def label_at(y: float, text: str) -> Obj:
+        style = _text_style(_LABEL_OPACITY, "Start", _TICK_FONT_SIZE, "Normal")
+        return _label(label_x, _r2(y + _TICK_LABEL_BASELINE_DY), _literal(text), style)
+
+    shapes: list[Value] = []
+    if scale.ramp:
+        stops = len(scale.ramp)
+        stop_h = (y1 - y0) / stops
+        for k, fill in enumerate(scale.ramp):
+            top = _r2(y0 + stop_h * (stops - 1 - k))
+            shapes.append(_rectangle(swatch_x, top, _LEGEND_SWATCH_SIZE, _r2(stop_h), None, _style_fill(fill)))
+        shapes.append(label_at(y0, value_text(scale.high)))
+        if scale.midpoint is not None:
+            shapes.append(label_at((y0 + y1) / 2.0, value_text(scale.midpoint)))
+        shapes.append(label_at(y1, value_text(scale.low)))
+    for k, key in enumerate(keys):
+        y = y1 + _RAMP_KEY_DROP + _RAMP_KEY_LINE * k
+        shapes += [*key.swatch(swatch_x, y), label_at(y, key.word)]
+    return shapes
+
+
+def _square_swatch(look: Obj, x: float, y: float) -> Value:
+    """A key's swatch as a square in a look of its own."""
+    return _rectangle(x, _r2(y - _LEGEND_SWATCH_SIZE / 2.0), _LEGEND_SWATCH_SIZE, _LEGEND_SWATCH_SIZE, None, look)
 
 
 # ─── The layout diagnostics (Phase 3124) ─────────────────────────────────────
@@ -2954,6 +3046,8 @@ class _LayoutMeasures:
     #: Phase 3127 — the names a chart asked for at its lines' ends and has in the legend
     #: instead, because they did not all fit there.
     unplaced_series_labels: int = 0
+    #: Phase 3131 — rows that name no region of a map.
+    unmatched_rows: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -3145,6 +3239,7 @@ def _diagnostics_of(m: _LayoutMeasures) -> ChartLayoutDiagnostics:
     if plot_area_fraction < _MINIMUM_PLOT_AREA_FRACTION:
         findings.append(ChartLayoutFinding("plot-area-starved", _MINIMUM_PLOT_AREA_FRACTION, plot_area_fraction))
     above("scatter-overplotted", _MAXIMUM_OVERPLOT_RATIO, overplot_ratio)
+    above("rows-unmatched", 0, m.unmatched_rows)
 
     if m.x_label_degrees is None:
         rung = "none"
@@ -3431,8 +3526,9 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
     m = len(row_keys)
     values = [cells[(i, j)] for i in range(n) for j in range(m) if (i, j) in cells]
 
-    ramp, bin_of, low, high, midpoint = _heatmap_scale(spec.scale, values)
-    _, _, step, _ = _nice_domain(low, high)
+    scale = _colour_scale(spec.scale, values)
+    ramp, bin_of = scale.ramp, scale.bin_of
+    _, _, step, _ = _nice_domain(scale.low, scale.high)
 
     def value_text(v: float) -> str:
         return _format_value(spec.value_format, 1.0, False, step, v)
@@ -3451,14 +3547,11 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
     plot_x0 = _r2(max(_MARGIN_LEFT, min(left_ceiling, required_left)))
 
     show_legend = spec.legend_position != "None"
-    legend_texts = [value_text(high)] + ([value_text(midpoint)] if midpoint is not None else []) + [value_text(low)]
     # Phase 2810 — a chart with any withheld cell keys it under the ramp, so the
-    # column is wide enough for that entry's word too.
-    any_withheld = len(withheld) > 0
-    if any_withheld:
-        legend_texts.append(_WITHHELD_WORD)
+    # column is wide enough for that entry's word too. Chrome, so it carries no mark.
+    keys = [_RampKey(_WITHHELD_WORD, lambda x, y: [_square_swatch(_withheld_style(), x, y)])] if withheld else []
     legend_reserve = (
-        _LEGEND_COLUMN_GAP + _LEGEND_LABEL_OFFSET_X + widest_of(tick_size, legend_texts) if show_legend else 0.0
+        _ramp_reserve([*_ramp_words(scale, value_text), *(key.word for key in keys)]) if show_legend else 0.0
     )
 
     plot_x1 = _r2(_W - _MARGIN_RIGHT - legend_reserve)
@@ -3584,45 +3677,7 @@ def _lower_heatmap(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowere
         )
 
     if show_legend and len(ramp) > 0:
-        stops = len(ramp)
-        stop_h = plot_h / stops
-        swatch_x = _r2(plot_x1 + _LEGEND_COLUMN_GAP)
-        label_x = _r2(plot_x1 + _LEGEND_COLUMN_GAP + _LEGEND_LABEL_OFFSET_X)
-        for k in range(stops):
-            shapes.append(
-                _rectangle(
-                    swatch_x,
-                    _r2(plot_y0 + stop_h * (stops - 1 - k)),
-                    _LEGEND_SWATCH_SIZE,
-                    _r2(stop_h),
-                    None,
-                    _style_fill(ramp[k]),
-                )
-            )
-
-        def label_at(y: float, text: str) -> Obj:
-            return _label(label_x, _r2(y + _TICK_LABEL_BASELINE_DY), _literal(text), chrome_label("Start"))
-
-        shapes.append(label_at(plot_y0, value_text(high)))
-        if midpoint is not None:
-            shapes.append(label_at((plot_y0 + plot_y1) / 2.0, value_text(midpoint)))
-        shapes.append(label_at(plot_y1, value_text(low)))
-        # Phase 2810 — the withheld KEY, when any cell is withheld: the placeholder's
-        # paint as a swatch, worded ``withheld``, on the column labels' line below
-        # the ramp. Chrome, so it carries no mark.
-        if any_withheld:
-            key_y = plot_y1 + _CATEGORY_LABEL_OFFSET_Y - _TICK_LABEL_BASELINE_DY
-            shapes.append(
-                _rectangle(
-                    swatch_x,
-                    _r2(key_y - _LEGEND_SWATCH_SIZE / 2.0),
-                    _LEGEND_SWATCH_SIZE,
-                    _LEGEND_SWATCH_SIZE,
-                    None,
-                    _withheld_style(),
-                )
-            )
-            shapes.append(label_at(key_y, _WITHHELD_WORD))
+        shapes += _ramp_column(scale, value_text, keys, plot_x1, plot_y0, plot_y1)
 
     title_shapes, subtitle_shapes = _title_block(spec.title, spec.subtitle, plot_x0, plot_x1)
     shapes += title_shapes + subtitle_shapes
@@ -3661,8 +3716,8 @@ def lower(spec: ChartSpec, rows: Sequence[Mapping[str, object]]) -> Obj:
     with :func:`lower_node`. Lowered arms: ``Bar`` (grouped + stacked), ``Line``,
     ``Area`` (overlaid + stacked), ``Scatter`` (linear numeric x), ``Pie``
     (polar, single-series), ``Heatmap`` (Phase 2655 — a cell grid under a
-    declared scale, :func:`_lower_heatmap`), and ``BoxPlot``, ``RangeBar``, ``Treemap``
-    and ``Sankey`` (Phase 3130, :mod:`.marks`). ``stacked`` on a kind where
+    declared scale, :func:`_lower_heatmap`), and ``BoxPlot``, ``RangeBar``, ``Treemap``,
+    ``Sankey`` and ``Choropleth`` (:mod:`.marks`). ``stacked`` on a kind where
     stacking is meaningless is ignored.
     """
     return _lowering(spec, rows).drawing

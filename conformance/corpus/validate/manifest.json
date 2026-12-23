@@ -1138,6 +1138,97 @@
           "path": "$"
         }
       ]
+    },
+    {
+      "id": "validate-map-no-regions",
+      "description": "A Choropleth that states no regions (FUARAN218): it colours the outlines it is given and knows none of its own.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Choropleth\",\"source\":{\"$type\":\"Query\",\"name\":\"rates\"},\"xField\":\"ward\",\"yFields\":[\"rate\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN218",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-map-two-keys",
+      "description": "A Choropleth with two regions under one key (FUARAN218), so that a row could mean either.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Choropleth\",\"regions\":[{\"key\":\"N\",\"outline\":[[0,0,1,0,1,1]]},{\"key\":\"N\",\"outline\":[[1,0,2,0,2,1]]}],\"source\":{\"$type\":\"Query\",\"name\":\"rates\"},\"xField\":\"ward\",\"yFields\":[\"rate\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN218",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-map-short-ring",
+      "description": "A Choropleth whose outline has two points (FUARAN218), which bound nothing.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Choropleth\",\"regions\":[{\"key\":\"N\",\"outline\":[[0,0,1,1]]}],\"source\":{\"$type\":\"Query\",\"name\":\"rates\"},\"xField\":\"ward\",\"yFields\":[\"rate\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN218",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-map-two-rows",
+      "description": "A Choropleth with two rows for one region (FUARAN218), which has one fill.",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Choropleth\",\"regions\":[{\"key\":\"N\",\"outline\":[[0,0,1,0,1,1]]}],\"source\":{\"$type\":\"Static\",\"value\":[{\"rate\":1,\"ward\":\"N\"},{\"rate\":2,\"ward\":\"N\"}]},\"xField\":\"ward\",\"yFields\":[\"rate\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN218",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-map-with-a-window",
+      "description": "A Choropleth that asks for a window over an x axis it does not have (FUARAN172).",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Choropleth\",\"regions\":[{\"key\":\"N\",\"outline\":[[0,0,1,0,1,1]]}],\"source\":{\"$type\":\"Query\",\"name\":\"rates\"},\"viewportStateKey\":\"win\",\"xField\":\"ward\",\"yFields\":[\"rate\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN172",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-bar-with-regions",
+      "description": "A Bar that states regions, which only a Choropleth reads (FUARAN172).",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Bar\",\"regions\":[{\"key\":\"N\",\"outline\":[[0,0,1,0,1,1]]}],\"source\":{\"$type\":\"Query\",\"name\":\"rates\"},\"xField\":\"ward\",\"yFields\":[\"rate\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN172",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
+    },
+    {
+      "id": "validate-bar-with-scale",
+      "description": "A Bar that states a colour scale, which a Heatmap and a Choropleth read (FUARAN169).",
+      "tree": "{\"id\":\"c\",\"kind\":{\"$type\":\"Chart\",\"kind\":\"Bar\",\"scale\":{\"$type\":\"Sequential\"},\"source\":{\"$type\":\"Query\",\"name\":\"rates\"},\"xField\":\"ward\",\"yFields\":[\"rate\"]}}",
+      "expected": [
+        {
+          "code": "FUARAN169",
+          "severity": "Error",
+          "node": "c",
+          "path": "$"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,1 @@
+{"id":"chart-choropleth","kind":{"$type":"Chart","kind":"Choropleth","regions":[{"key":"N","label":"North","labelAt":{"x":5,"y":4.5},"outline":[[0,0,10,0,10,8,0,8]]},{"key":"S","outline":[[0,8,10,8,10,16,0,16],[2,10,4.25,10,4.25,12]]}],"scale":{"$type":"Diverging","midpoint":0},"source":{"$type":"Query","name":"rates"},"xField":"ward","yFields":["rate"]}}

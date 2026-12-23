@@ -2290,6 +2290,15 @@
       "description": "Visualisation/Chart (Phase 3130 — BoxPlot: outlierField)"
     },
     {
+      "id": "chart-choropleth",
+      "kind": "node-round-trip",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-choropleth.json",
+      "expectedFile": "nodes/chart-choropleth.json",
+      "description": "Visualisation/Chart (Phase 3131 — Choropleth: regions)"
+    },
+    {
       "id": "chart-data-labels",
       "kind": "node-round-trip",
       "since": "0.26.0",
@@ -6799,6 +6808,46 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.outlierField",
       "description": "A BoxPlot outlierField written as a list of values, not as the column that holds one a row (Phase 3130)"
+    },
+    {
+      "id": "reject-chart-region-no-key",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-region-no-key.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.regions[0].key",
+      "description": "A map region with no key for a row to name (Phase 3131)"
+    },
+    {
+      "id": "reject-chart-region-outline-path",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-region-outline-path.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.regions[0].outline",
+      "description": "A map region outlined by an SVG path, not by rings of numbers (Phase 3131)"
+    },
+    {
+      "id": "reject-chart-region-outline-ring-number",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-region-outline-ring-number.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.regions[0].outline[1]",
+      "description": "A map region with a number where a ring stands (Phase 3131)"
+    },
+    {
+      "id": "reject-chart-region-outline-text",
+      "kind": "reject",
+      "since": "0.125.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-region-outline-text.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.regions[0].outline[0][5]",
+      "description": "A map region with a coordinate written as text (Phase 3131)"
     },
     {
       "id": "reject-chart-series-missing-field",

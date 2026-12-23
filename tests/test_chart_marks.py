@@ -1,4 +1,5 @@
-"""Boxes, spans, tiles and flows (Phase 3130, D95): what the shared goldens do not say.
+"""Boxes, spans, tiles, flows (Phase 3130, D95) and regions (Phase 3131, D96): what the shared
+goldens do not say.
 
 ``tests/test_chart_lowering.py`` certifies every ``chart-lowering/marks/`` vector byte for byte.
 These are the rules those pictures follow, on inputs chosen to break them.
@@ -23,8 +24,9 @@ from fuaran_ui.charts import (
     table_model,
     try_lower_with_diagnostics,
 )
-from fuaran_ui.charts.geometry import Box, Link, flow_in, tiles_in
-from fuaran_ui.charts.mark_rows import mark_rows_problem
+from fuaran_ui.charts.geometry import Box, Link, flow_in, hatch, inside_rings, tiles_in, wound
+from fuaran_ui.charts.mark_rows import MAX_REGION_POINTS, MAX_REGIONS, mark_rows_problem
+from fuaran_ui.model import Arr, Obj
 from fuaran_ui.renderer import render_html
 from fuaran_ui.renderer.document import MarkdownOptions, render_markdown
 from fuaran_ui.schema import types as t
@@ -38,6 +40,19 @@ SPAN = ChartSpec("RangeBar", "task", ("start", "end"))
 DATED = replace(SPAN, y_scale={"$type": "Temporal"})
 TILE = ChartSpec("Treemap", "product", ("sales",))
 FLOW = ChartSpec("Sankey", "from", ("to", "amount"))
+
+SQUARE = [0.0, 0.0, 4.0, 0.0, 4.0, 4.0, 0.0, 4.0]
+
+
+def _region(key: str, *rings: list[float], **members: Any) -> Obj:
+    return Obj(None, {"key": key, "outline": Arr([Arr(list(ring)) for ring in rings or (SQUARE,)]), **members})
+
+
+MAP = ChartSpec("Choropleth", "ward", ("rate",), regions=(_region("A"), _region("B", [v + 4 for v in SQUARE])))
+
+
+def _regions(*regions: Obj) -> ChartSpec:
+    return replace(MAP, regions=regions)
 
 
 def _flows(*links: tuple[str, str, float]) -> list[Row]:
@@ -64,6 +79,38 @@ def _refusal(spec: ChartSpec, rows: list[Row]) -> ChartRefusal:
         ("negative value -1 from 'A' to 'B'", FLOW, _flows(("A", "B", -1))),
         ("in a circle, 'A' to 'A'", FLOW, _flows(("A", "A", 1))),
         ("names 1 value column;", replace(FLOW, y_fields=("to",)), _flows(("A", "B", 1))),
+        ("names 2 value columns;", replace(MAP, y_fields=("rate", "n")), [{"ward": "A", "rate": 1}]),
+        ("has no regions", _regions(), [{"ward": "A", "rate": 1}]),
+        ("no key", _regions(_region("")), [{"ward": "A", "rate": 1}]),
+        (
+            "a region 'A' with no outline",
+            _regions(Obj(None, {"key": "A", "outline": Arr([])})),
+            [{"ward": "A", "rate": 1}],
+        ),
+        ("a ring of 3 numbers", _regions(_region("A", [0.0, 0.0, 1.0])), [{"ward": "A", "rate": 1}]),
+        ("a ring of 2 points", _regions(_region("A", [0.0, 0.0, 1.0, 1.0])), [{"ward": "A", "rate": 1}]),
+        (
+            "a coordinate that is no finite",
+            _regions(_region("A", [0.0, 0.0, 1.0, float("nan"), 2.0, 2.0])),
+            [{"ward": "A", "rate": 1}],
+        ),
+        (
+            "whose outline has no area",
+            _regions(_region("A", [0.0, 0.0, 1.0, 0.0, 2.0, 0.0])),
+            [{"ward": "A", "rate": 1}],
+        ),
+        ("2 regions with the key 'A'", _regions(_region("A"), _region("B"), _region("A")), [{"ward": "A", "rate": 1}]),
+        ("2 rows for the region 'A'", MAP, [{"ward": "A", "rate": 1}] * 2),
+        (
+            "a map holds at most 2000",
+            _regions(*(_region(str(i)) for i in range(MAX_REGIONS + 1))),
+            [{"ward": "A", "rate": 1}],
+        ),
+        (
+            "30001 points",
+            _regions(_region("A", [float(i) for i in range(2 * MAX_REGION_POINTS + 2)])),
+            [{"ward": "A", "rate": 1}],
+        ),
     ],
 )
 def test_rows_that_cannot_be_drawn_are_refused_by_name_and_keep_their_table(
@@ -114,6 +161,7 @@ def test_each_kind_has_a_bound_and_says_the_number() -> None:
         (SPAN, {"task": "B", "start": 1, "end": 2}),
         (TILE, {"product": "B", "sales": 3}),
         (FLOW, {"from": "B", "to": "C", "amount": 3}),
+        (MAP, {"ward": "B", "rate": 3}),
     ],
     ids=lambda v: v.kind if isinstance(v, ChartSpec) else "",
 )
@@ -174,6 +222,43 @@ def test_flows_run_one_way_and_nothing_overlaps() -> None:
             assert all(b[0] >= a[1] - 1e-6 for a, b in zip(stacked, stacked[1:], strict=False))
 
 
+def test_rings_are_turned_so_that_winding_fills_what_is_inside() -> None:
+    rng = random.Random(3131)
+    outer, hole, island = ([v * s + 50 * (1 - s) for v in (0, 0, 100, 0, 100, 100, 0, 100)] for s in (1, 0.6, 0.2))
+    for _ in range(20):
+        rings = [
+            ring if rng.random() < 0.5 else [*ring[6:], *ring[4:6], *ring[2:4], *ring[:2]]
+            for ring in (outer, hole, island)
+        ]
+        rng.shuffle(rings)
+        turned = wound(rings)
+
+        def winds(x: float, y: float, turned: Any = turned) -> bool:
+            total = 0
+            for ring in turned:
+                for i in range(0, len(ring), 2):
+                    (x0, y0), (x1, y1) = (ring[i : i + 2], ring[(i + 2) % len(ring) :][:2])
+                    if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+                        total += 1 if y1 > y0 else -1
+            return total != 0
+
+        for x in range(1, 100, 7):
+            for y in range(2, 100, 7):
+                assert winds(x, y) == inside_rings(rings, x, y)
+
+
+def test_a_hatch_stays_inside_its_region_and_off_its_words() -> None:
+    rings = [[0.0, 0.0, 100.0, 0.0, 100.0, 100.0, 0.0, 100.0], [30.0, 30.0, 50.0, 30.0, 50.0, 50.0, 30.0, 50.0]]
+    gap = Box(60, 60, 90, 75)
+    lines = hatch(6.0, gap, rings)
+    assert len(lines) > 30
+    for x0, y0, x1, y1 in lines:
+        for part in (0.01, 0.25, 0.5, 0.75, 0.99):
+            x, y = x0 + (x1 - x0) * part, y0 + (y1 - y0) * part
+            assert inside_rings(rings, x, y)
+            assert not (gap.x0 < x < gap.x1 and gap.y0 < y < gap.y1)
+
+
 def test_words_on_every_palette_colour_can_be_read() -> None:
     def luminance(colour: str) -> float:
         channels = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -205,6 +290,13 @@ def test_each_kind_is_drawn_on_the_page() -> None:
             "Treemap", [{"product": "Tea", "area": "North", "sales": 3}], "product", ["sales"], group_field="area"
         ),
         "amount|A|B": _chart("Sankey", _flows(("A", "B", 2)), "from", ["to", "amount"]),
+        "rate|A": _chart(
+            "Choropleth",
+            [{"ward": "A", "rate": 2}],
+            "ward",
+            ["rate"],
+            regions=[t.ChartRegion("A", [[0, 0, 4, 0, 4, 4, 0, 4]], "Ash", (2, 2))],
+        ),
     }
     for mark, chart in pages.items():
         assert validate_node(chart) == []
@@ -245,16 +337,19 @@ def test_the_validator_refuses_the_columns_and_the_rows_in_the_tree() -> None:
     # Stated series are another rule's finding, and leave the columns to be any number.
     stated = _chart("Treemap", [{"product": "A", "sales": 2}], "product", [], series=[t.ChartSeriesSpec(field="sales")])
     assert "FUARAN218" not in [code for code, _ in _findings(stated)]
+    # A map's regions are looked at whether or not its rows are in the tree.
+    assert _findings(_chart("Choropleth", [], "ward", ["rate"])) == [("FUARAN218", "$.kind.regions")]
     assert _findings(_chart("Treemap", [], "product", ["sales"], stacked=True)) == [("FUARAN089", "$.kind.stacked")]
 
 
 @pytest.mark.parametrize("kind", sorted(MARK_KINDS))
-def test_a_member_none_of_the_four_reads_draws_nothing(kind: str) -> None:
+def test_a_member_none_of_the_five_reads_draws_nothing(kind: str) -> None:
     spec, rows = {
         "BoxPlot": (BOX, [{"team": "A", "a": 1, "b": 2, "c": 3, "d": 4, "e": 5}]),
         "RangeBar": (SPAN, [{"task": "A", "start": 1, "end": 2}]),
         "Treemap": (TILE, [{"product": "A", "sales": 2}]),
         "Sankey": (FLOW, _flows(("A", "B", 2))),
+        "Choropleth": (MAP, [{"ward": "A", "rate": 2}]),
     }[kind]
     unread = replace(
         spec, stacked=True, normalized=True, facet_field=spec.x_field, x_scale="Temporal", legend_position="Top"

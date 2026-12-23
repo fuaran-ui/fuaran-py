@@ -180,6 +180,9 @@
         "BoxPlot": {
           "doc": "Each group's five numbers as a box and whiskers: lowest, first quartile, median, third quartile, highest. The rows hold them; this language computes no quartile. See `outlierField`."
         },
+        "Choropleth": {
+          "doc": "A map of regions, each filled by the bin its row's value falls in; see `regions` and `scale`. For places marked on a map of the world, see the `Map` kind."
+        },
         "Donut": {
           "doc": "A pie chart with a hole, which can hold the total."
         },
@@ -220,7 +223,8 @@
         "BoxPlot",
         "RangeBar",
         "Treemap",
-        "Sankey"
+        "Sankey",
+        "Choropleth"
       ],
       "name": "ChartKind"
     },
@@ -1671,7 +1675,7 @@
       "fields": [
         {
           "annotations": {
-            "doc": "The chart type: line, bar, area, pie, scatter, heatmap, donut, histogram, box plot, range bar, treemap or Sankey."
+            "doc": "The chart type: line, bar, area, pie, scatter, heatmap, donut, histogram, box plot, range bar, treemap, Sankey or choropleth map."
           },
           "name": "kind",
           "optionality": {
@@ -1724,7 +1728,7 @@
         },
         {
           "annotations": {
-            "doc": "The row column plotted on the x axis. On a `Histogram` it holds where each bin starts; on a `BoxPlot` the group, on a `RangeBar` the row a span lies in, on a `Treemap` each tile's label, and on a `Sankey` where a flow comes from."
+            "doc": "The row column plotted on the x axis. On a `Histogram` it holds where each bin starts; on a `BoxPlot` the group, on a `RangeBar` the row a span lies in, on a `Treemap` each tile's label, on a `Sankey` where a flow comes from, and on a `Choropleth` the key of the region a row is about."
           },
           "name": "xField",
           "optionality": {
@@ -1736,7 +1740,7 @@
         },
         {
           "annotations": {
-            "doc": "The row columns plotted as series. An empty list, admitted only over a `Query` source, plots every numeric column but `xField` (§3.6.29). Four kinds read them by position (FUARAN218): a `BoxPlot` its lowest value, first quartile, median, third quartile and highest; a `RangeBar` where each span starts and ends; a `Treemap` the value; a `Sankey` where the flow goes and its value."
+            "doc": "The row columns plotted as series. An empty list, admitted only over a `Query` source, plots every numeric column but `xField` (§3.6.29). Five kinds read them by position (FUARAN218): a `BoxPlot` its lowest value, first quartile, median, third quartile and highest; a `RangeBar` where each span starts and ends; a `Treemap` the value; a `Sankey` where the flow goes and its value; a `Choropleth` the value."
           },
           "name": "yFields",
           "optionality": {
@@ -1877,7 +1881,7 @@
         },
         {
           "annotations": {
-            "doc": "The declared colour scale of a `Heatmap`'s value field: sequential or diverging. Absent means sequential over the data's extent; any other kind carrying it is refused before emission (FUARAN169)."
+            "doc": "The declared colour scale of a `Heatmap`'s or a `Choropleth`'s value field: sequential or diverging. Absent means sequential over the data's extent; any other kind carrying it is refused before emission (FUARAN169)."
           },
           "name": "scale",
           "optionality": {
@@ -2058,7 +2062,7 @@
         },
         {
           "annotations": {
-            "doc": "The column whose text identifies the fact each mark draws, emitted as `data-fuaran-fact` on a bar, a scatter point, a pie or donut slice, a histogram bar, a heatmap cell, a box, a span, a tile or a flow of one row. A line or an area draws many facts as one mark and carries none; neither does a withheld or empty cell. Absent means none."
+            "doc": "The column whose text identifies the fact each mark draws, emitted as `data-fuaran-fact` on a bar, a scatter point, a pie or donut slice, a histogram bar, a heatmap cell, a box, a span, a tile, a region or a flow of one row. A line or an area draws many facts as one mark and carries none; neither does a withheld or empty cell. Absent means none."
           },
           "name": "factField",
           "optionality": {
@@ -2245,6 +2249,26 @@
           },
           "type": {
             "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The regions a `Choropleth` colours by its rows, in the order a reader walks them (Phase 3131). They are drawn together, scaled by one factor to fit. Read by `Choropleth` alone; absent means none, which a `Choropleth` refuses (FUARAN218)."
+          },
+          "name": "regions",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "list",
+              "items": []
+            }
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "record",
+              "name": "ChartRegion"
+            }
           }
         },
         {
@@ -6594,6 +6618,71 @@
         }
       ],
       "name": "ChartInterval"
+    },
+    {
+      "annotations": {
+        "doc": "One region of a `Choropleth` map: its key and its outline."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "What a row's `xField` holds to be about this region. Unique among the regions."
+          },
+          "name": "key",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The region's rings, each a list of coordinates `x, y, x, y`: at least three points, joined back to the first. A point is inside where an odd number of the rings hold it, so a ring inside another is a hole and one apart from it an island; no two rings cross. The coordinates are already projected, in any one unit all the regions share, with y running down as a drawing's does: this language projects nothing."
+          },
+          "name": "outline",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "list",
+              "of": {
+                "$type": "float"
+              }
+            }
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The region's name as a reader is told it. Absent means its key."
+          },
+          "name": "label",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "TextSource"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Where the middle of the label stands, in the outline's units. It is written only where it fits its region. Absent means the region's name is not written on the map."
+          },
+          "name": "labelAt",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "DrawPoint"
+          }
+        }
+      ],
+      "name": "ChartRegion"
     },
     {
       "annotations": {

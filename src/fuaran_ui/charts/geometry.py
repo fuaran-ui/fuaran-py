@@ -1,5 +1,6 @@
-"""Where a treemap's tiles and a flow diagram's nodes and ribbons stand (Phase 3130, D95),
-the twin of the reference host's ``ChartGeometry``.
+"""Where a treemap's tiles and a flow diagram's nodes and ribbons stand (Phase 3130, D95), and
+what the rings of a map's region hold (Phase 3131, D96): the twin of the reference host's
+``ChartGeometry``.
 
 Every host draws these to the byte, so nothing here but adds, subtracts, multiplies and
 divides, in the order it is written, and every sort is stable: what is equal keeps the order
@@ -9,7 +10,7 @@ it came in. Nothing is rounded here; the lowering rounds once, as it draws.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 # ── Tiles ────────────────────────────────────────────────────────────────────
@@ -271,3 +272,105 @@ def flow_in(top: float, bottom: float, gap: float, node_count: int, links: Seque
         ],
         [FlowRibbon(from_y[k], into_y[k], link.value * scale) for k, link in enumerate(links)],
     )
+
+
+# ── Rings (Phase 3131, D96) ──────────────────────────────────────────────────
+
+#: A ring's points in turn, as ``x, y, x, y``; it is joined back to its first.
+Ring = Sequence[float]
+
+
+def ring_box(rings: Sequence[Ring]) -> Box:
+    """The least box round some rings."""
+    xs = [x for ring in rings for x in ring[::2]]
+    ys = [y for ring in rings for y in ring[1::2]]
+    return Box(min(xs), min(ys), max(xs), max(ys))
+
+
+def _edges(rings: Sequence[Ring]) -> Iterator[tuple[float, float, float, float]]:
+    """Every edge of some rings, from each point back to the one before it."""
+    for ring in rings:
+        xj, yj = ring[-2], ring[-1]
+        for i in range(0, len(ring), 2):
+            xi, yi = ring[i], ring[i + 1]
+            yield xi, yi, xj, yj
+            xj, yj = xi, yi
+
+
+def inside_rings(rings: Sequence[Ring], x: float, y: float) -> bool:
+    """Whether a point is inside some rings: in an odd number of them, so that a ring within a
+    ring is a hole."""
+    inside = False
+    for xi, yi, xj, yj in _edges(rings):
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            inside = not inside
+    return inside
+
+
+def _holds(outer: Ring, inner: Ring, box: Box, within: Box) -> bool:
+    """Whether one ring is inside another. No two rings cross, so one point says; three are
+    asked and two believed, for one may stand on an edge that both share."""
+    if box.x0 > within.x0 or box.y0 > within.y0 or box.x1 < within.x1 or box.y1 < within.y1:
+        return False
+    count = len(inner) // 2
+    asked = (0, count // 3, 2 * count // 3)
+    return sum(inside_rings([outer], inner[2 * i], inner[2 * i + 1]) for i in asked) >= 2
+
+
+def wound(rings: Sequence[Ring]) -> list[Ring]:
+    """Rings turned so that a surface that fills by the way a path winds, as every one here
+    does, fills what :func:`inside_rings` calls inside: a ring within an odd number of the
+    others runs against those that are not."""
+    if len(rings) < 2:
+        return list(rings)
+    boxes = [ring_box([ring]) for ring in rings]
+    turned: list[Ring] = []
+    for i, ring in enumerate(rings):
+        depth = sum(other != i and _holds(outer, ring, boxes[other], boxes[i]) for other, outer in enumerate(rings))
+        area = 0.0
+        for xi, yi, xj, yj in _edges([ring]):
+            area += xj * yi - xi * yj
+        if (area > 0.0) == (depth % 2 == 0):
+            turned.append(ring)
+        else:
+            turned.append([v for k in range(len(ring) - 2, -1, -2) for v in ring[k : k + 2]])
+    return turned
+
+
+def hatch(step: float, gap: Box | None, rings: Sequence[Ring]) -> list[tuple[float, float, float, float]]:
+    """Lines at 45 degrees across what is inside some rings, each by its two ends, ``step``
+    apart along either axis and in the same places whatever the rings, less what falls in
+    ``gap``. A line shorter than ``step / 6`` is left out."""
+    box = ring_box(rings)
+    first = math.floor((box.x0 + box.y0) / step)
+    last = math.ceil((box.x1 + box.y1) / step)
+    # Where each line crosses an edge, as ``x - y``: along the line itself ``x + y`` holds.
+    crossings: list[list[float]] = [[] for _ in range(first, last + 1)]
+    for xi, yi, xj, yj in _edges(rings):
+        a, b = xi + yi, xj + yj
+        low, high = min(a, b), max(a, b)
+        line = math.ceil(low / step)
+        while line * step < high:
+            t = (line * step - a) / (b - a)
+            crossings[line - first].append(xi - yi + t * (xj - yj - (xi - yi)))
+            line += 1
+    lines: list[tuple[float, float, float, float]] = []
+
+    def stretch(total: float, start: float, till: float) -> None:
+        if till - start >= step / 3.0:
+            lines.append(((total + start) / 2.0, (total - start) / 2.0, (total + till) / 2.0, (total - till) / 2.0))
+
+    for k, held in enumerate(crossings):
+        total = (first + k) * step
+        held.sort()
+        for start, till in zip(held[::2], held[1::2], strict=False):
+            out = back = 0.0
+            if gap is not None:
+                out = max(2.0 * gap.x0 - total, total - 2.0 * gap.y1)
+                back = min(2.0 * gap.x1 - total, total - 2.0 * gap.y0)
+            if out < back:
+                stretch(total, start, min(till, out))
+                stretch(total, max(start, back), till)
+            else:
+                stretch(total, start, till)
+    return lines

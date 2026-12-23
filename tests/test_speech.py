@@ -238,6 +238,7 @@ AWAITING_REFERENCE: dict[str, str] = {
     "chart-range-bar-instant": "ChartKind.RangeBar, which the pinned reference predates (Phase 3130)",
     "chart-treemap": "ChartKind.Treemap, which the pinned reference predates (Phase 3130)",
     "chart-sankey": "ChartKind.Sankey, which the pinned reference predates (Phase 3130)",
+    "chart-choropleth": "ChartKind.Choropleth, which the pinned reference predates (Phase 3131)",
     "chart-exploration": "Chart.viewportStateKey, which the pinned reference predates (Phase 3128)",
     "chart-handles": "Chart.handles, which the pinned reference predates (Phase 3129)",
     "chart-handle-x": "Chart.handles, which the pinned reference predates (Phase 3129)",

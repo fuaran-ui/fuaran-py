@@ -4579,8 +4579,26 @@ def _decode_chart_handles(value: object, path: str) -> Value:
     return _structural(value, _g.T("list", of=_g.T("record", "ChartHandle")), path)
 
 
+def _decode_chart_regions(value: object, path: str) -> Value:
+    """Phase 3131 (D96) — ``Chart.regions``: each one's key, its outline as rings of numbers,
+    and its label and where that goes. Whether a ring can be drawn is the validator's
+    (FUARAN218)."""
+    for i, item in enumerate(_expect_array(value, path)):
+        at = f"{path}[{i}]"
+        o = _expect_object(item, at)
+        _expect_string(_require(o, "key", at), f"{at}.key")
+        for r, ring in enumerate(_expect_array(_require(o, "outline", at), f"{at}.outline")):
+            for n, number in enumerate(_expect_array(ring, f"{at}.outline[{r}]")):
+                _decode_number(number, f"{at}.outline[{r}][{n}]")
+        if "label" in o:
+            _decode_text_source(o["label"], f"{at}.label")
+        if "labelAt" in o:
+            _decode_draw_point(o["labelAt"], f"{at}.labelAt")
+    return _structural(value, _g.T("list", of=_g.T("record", "ChartRegion")), path)
+
+
 def _decode_chart_scale(value: object, path: str) -> Value:
-    """Phase 2655 — ``Chart.scale``: a heatmap's declared colour scale.
+    """Phase 2655 — ``Chart.scale``: a heatmap's or a map's declared colour scale.
 
     Every bound is an optional float at §7's ordinary (sentinel-widened) slot: what a bound MEANS
     against the rows is the lowering's — a non-finite one reads as absent there — and whether the
@@ -4680,6 +4698,7 @@ KIND_SCHEMAS["Chart"] = _kind_schema(
         "annotations": _decode_chart_annotations,
         "scale": _decode_chart_scale,
         "handles": _decode_chart_handles,
+        "regions": _decode_chart_regions,
         "interval": _decode_chart_interval,
         "sortBy": _decode_chart_sort,
         "series": _decode_chart_series,

@@ -272,7 +272,8 @@
         "BoxPlot",
         "RangeBar",
         "Treemap",
-        "Sankey"
+        "Sankey",
+        "Choropleth"
       ]
     },
     "ChartLegendPosition": {
@@ -11283,6 +11284,12 @@
         "groupField": {
           "type": "string"
         },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChartRegion"
+          }
+        },
         "onPointClick": {
           "const": "<closure>"
         }
@@ -11893,6 +11900,44 @@
         "label",
         "moves",
         "stateKey"
+      ]
+    },
+    "ChartRegion": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "outline": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "NaN",
+                    "Infinity",
+                    "-Infinity"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "label": {
+          "$ref": "#/$defs/TextSource"
+        },
+        "labelAt": {
+          "$ref": "#/$defs/DrawPoint"
+        }
+      },
+      "required": [
+        "key",
+        "outline"
       ]
     },
     "MapMarker": {

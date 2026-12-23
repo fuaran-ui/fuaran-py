@@ -1,5 +1,6 @@
-"""What the rows of a ``BoxPlot``, a ``RangeBar``, a ``Treemap`` and a ``Sankey`` hold (Phase
-3130, D95), the twin of the reference host's ``ChartMarks``.
+"""What the rows of a ``BoxPlot``, a ``RangeBar``, a ``Treemap``, a ``Sankey`` (Phase 3130,
+D95) and a ``Choropleth`` (Phase 3131, D96) hold, the twin of the reference host's
+``ChartMarks``.
 
 The pre-emit validator reads the rows it can see and the lowering every row it is given, so a
 chart is refused in the same words before emission and at the drawing. A refusal's words follow
@@ -8,14 +9,17 @@ chart is refused in the same words before emission and at the drawing. A refusal
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
+from ..model import Arr, Obj, Value
 from . import (
     _SUMMARY_MAX_NAME_CHARS,
     ChartSpec,
     _clamp_text,
     _is_withheld_row,
+    _literal_text_of,
     _present_value_of,
     _string_of,
     _try_parse_day,
@@ -24,6 +28,7 @@ from . import (
     ends_on_time,
     mark_field_problem,
 )
+from .geometry import ring_box
 
 Row = Mapping[str, object]
 
@@ -116,7 +121,40 @@ class MarkFlows:
     empty: int
 
 
-MarkRows = MarkGroups | MarkLanes | MarkTiles | MarkFlows
+@dataclass(frozen=True, slots=True)
+class MarkRegion:
+    """One region a map states: its key, its label as it was written, its rings as runs of
+    ``x, y`` pairs, and where its label goes."""
+
+    key: str
+    label: Value | None
+    outline: list[list[float]]
+    label_at: tuple[float, float] | None
+
+
+@dataclass(frozen=True, slots=True)
+class MarkPlace:
+    """One region of a map, and what its row says of it."""
+
+    region: MarkRegion
+    #: The region in words: its label where that is literal text, else its key.
+    name: str
+    #: The row about it, where there is one.
+    row: int | None
+    #: The row's value; ``None`` where it holds none or is withheld.
+    value: float | None
+    withheld: bool
+
+
+@dataclass(frozen=True, slots=True)
+class MarkPlaces:
+    """Every region, in the document's order, and how many rows name none of them."""
+
+    places: list[MarkPlace]
+    unmatched: int
+
+
+MarkRows = MarkGroups | MarkLanes | MarkTiles | MarkFlows | MarkPlaces
 
 
 def _quoted(name: str) -> str:
@@ -326,8 +364,131 @@ def _flows_of(spec: ChartSpec, rows: Sequence[Row]) -> MarkFlows:
     return MarkFlows(flows, withheld, empty)
 
 
+# ── Regions (Phase 3131, D96) ────────────────────────────────────────────────
+
+#: The most regions a map holds, and the most points their outlines hold between them. The two
+#: keep a map inside what a drawing may be as text, so that a reader without a script has it too.
+MAX_REGIONS = 2_000
+MAX_REGION_POINTS = 30_000
+
+#: The most rings one region holds, each of which is looked for inside the others.
+MAX_REGION_RINGS = 500
+
+
+def _number(value: object) -> float:
+    return float(value) if isinstance(value, int | float) else math.nan
+
+
+def _region_of(record: Obj) -> MarkRegion:
+    key, outline, at = (record.fields.get(name) for name in ("key", "outline", "labelAt"))
+    return MarkRegion(
+        key if isinstance(key, str) else "",
+        record.fields.get("label"),
+        [[_number(v) for v in ring.items] for ring in outline.items if isinstance(ring, Arr)]
+        if isinstance(outline, Arr)
+        else [],
+        (_number(at.fields.get("x")), _number(at.fields.get("y"))) if isinstance(at, Obj) else None,
+    )
+
+
+def _placed(v: float) -> bool:
+    """Whether a number is one a map can place: finite, and far enough from the largest a float
+    holds that two of them can be subtracted."""
+    return abs(v) < 1e100
+
+
+def _outline_problem(region: MarkRegion) -> str | None:
+    """What is wrong with one region's outline."""
+    if region.key == "":
+        return "has a region with no key, which no row can name"
+    named = f"has a region {_quoted(region.key)}"
+    if not region.outline:
+        return f"{named} with no outline; give it at least one ring"
+    if len(region.outline) > MAX_REGION_RINGS:
+        return f"{named} with an outline of {len(region.outline)} rings, and a region holds at most {MAX_REGION_RINGS}"
+    for ring in region.outline:
+        if len(ring) % 2 != 0:
+            return f"{named} with a ring of {len(ring)} numbers; a ring is points, so each needs an x and a y"
+        if len(ring) < 6:
+            return f"{named} with a ring of {len(ring) // 2} points; a ring needs at least 3"
+    if not all(_placed(v) for ring in region.outline for v in ring):
+        return f"{named} with a coordinate that is no finite number"
+    if region.label_at is not None and not all(_placed(v) for v in region.label_at):
+        return f"{named} with a place for its label that is no finite number"
+    box = ring_box(region.outline)
+    return None if box.width > 1e-100 and box.height > 1e-100 else f"{named} whose outline has no area"
+
+
+def _regions_of(spec: ChartSpec) -> list[MarkRegion]:
+    """The regions a ``Choropleth`` states. Raises :class:`RowProblem` with what is wrong with
+    them, whatever the rows hold."""
+    if not spec.regions:
+        raise RowProblem("has no regions; a map colours the outlines it is given, so state them in regions")
+    if len(spec.regions) > MAX_REGIONS:
+        raise RowProblem(f"has {len(spec.regions)} regions, and a map holds at most {MAX_REGIONS}")
+    regions = [_region_of(record) for record in spec.regions]
+    points = sum(len(ring) // 2 for region in regions for ring in region.outline)
+    if points > MAX_REGION_POINTS:
+        raise RowProblem(
+            f"has outlines of {points} points between them, and a map holds at most {MAX_REGION_POINTS}; simplify them"
+        )
+    for region in regions:
+        problem = _outline_problem(region)
+        if problem is not None:
+            raise RowProblem(problem)
+    for held in _grouped(regions, [region.key for region in regions]):
+        if len(held) > 1:
+            raise RowProblem(f"has {len(held)} regions with the key {_quoted(held[0].key)}; each needs its own")
+    return regions
+
+
+def region_problem(spec: ChartSpec) -> str | None:
+    """What is wrong with the regions a ``Choropleth`` states, in words that follow "the
+    chart", or ``None``."""
+    if spec.kind == "Choropleth":
+        try:
+            _regions_of(spec)
+        except RowProblem as problem:
+            return str(problem)
+    return None
+
+
+def _places_of(spec: ChartSpec, rows: Sequence[Row]) -> MarkPlaces:
+    regions = _regions_of(spec)
+    (value_field,) = spec.y_fields
+    about: dict[str, list[int]] = {region.key: [] for region in regions}
+    unmatched = 0
+    twice: dict[str, list[int]] = {}
+    for i, row in enumerate(rows):
+        key = _string_of(row, spec.x_field)
+        if key in about:
+            about[key].append(i)
+            twice.setdefault(key, about[key])
+        else:
+            unmatched += 1
+    for key, held in twice.items():
+        if len(held) > 1:
+            raise RowProblem(
+                f"has {len(held)} rows for the region {_quoted(key)}; a region has one fill, so give it one row"
+            )
+    places: list[MarkPlace] = []
+    for region in regions:
+        row_of = about[region.key][0] if about[region.key] else None
+        withheld = row_of is not None and _is_withheld_row(spec.withheld_field, rows[row_of])
+        places.append(
+            MarkPlace(
+                region,
+                (None if region.label is None else _literal_text_of(region.label)) or region.key,
+                row_of,
+                None if row_of is None or withheld else _present_value_of(rows[row_of], value_field),
+                withheld,
+            )
+        )
+    return MarkPlaces(places, unmatched)
+
+
 def read_mark_rows(spec: ChartSpec, rows: Sequence[Row]) -> MarkRows:
-    """The rows of one of the four kinds as what the kind draws. Raises :class:`RowProblem`
+    """The rows of one of the five kinds as what the kind draws. Raises :class:`RowProblem`
     with what is wrong with them, or with the columns it names."""
     problem = mark_field_problem(spec)
     if problem is not None:
@@ -339,6 +500,8 @@ def read_mark_rows(spec: ChartSpec, rows: Sequence[Row]) -> MarkRows:
             return _lanes_of(spec, rows)
         case "Treemap":
             return _tiles_of(spec, rows)
+        case "Choropleth":
+            return _places_of(spec, rows)
         case _:
             return _flows_of(spec, rows)
 

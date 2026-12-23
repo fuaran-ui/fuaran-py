@@ -1,14 +1,15 @@
-"""Boxes, spans, tiles and flows (Phase 3130, D95, WIRE_FORMAT §3.6.51).
+"""Boxes, spans, tiles, flows (Phase 3130, D95, WIRE_FORMAT §3.6.51) and regions (Phase 3131,
+D96, §3.6.52).
 
-Four kinds whose marks are not a value a category: ``BoxPlot``, ``RangeBar``, ``Treemap`` and
-``Sankey``. :mod:`.mark_rows` reads the rows and says what is wrong with them, :mod:`.geometry`
-places tiles, nodes and ribbons, and this module draws them.
+Five kinds whose marks are not a value a category: ``BoxPlot``, ``RangeBar``, ``Treemap``,
+``Sankey`` and ``Choropleth``. :mod:`.mark_rows` reads the rows and says what is wrong with
+them, :mod:`.geometry` places tiles, nodes, ribbons and rings, and this module draws them.
 
 A box plot and a range bar are drawn in the frame a ``Bar`` has, either way up, over one band a
-group (:class:`_LaneFrame`), so their margins, labels, ticks and titles are its own. A treemap
-and a flow diagram have no axis and take the whole width (:func:`_plain_frame`).
+group (:class:`_LaneFrame`), so their margins, labels, ticks and titles are its own. A treemap,
+a flow diagram and a map have no axis and take the whole width (:func:`_plain_frame`).
 
-D95 states every constant below, and ``chart-lowering/marks/`` pins them for every host.
+D95 and D96 state every constant below, and ``chart-lowering/marks/`` pins them for every host.
 """
 
 from __future__ import annotations
@@ -29,9 +30,14 @@ from . import (
     _INK,
     _INTERVAL_DASH,
     _LABEL_OPACITY,
+    _LEGEND_SWATCH_SIZE,
     _MARGIN_RIGHT,
     _MARGIN_TOP,
     _MAX_POINTS,
+    _MISSING_WORDS,
+    _RAMP_KEY_DROP,
+    _RAMP_KEY_LINE,
+    _RAMP_LABEL_INK,
     _STACK_SEGMENT_GAP,
     _SUBTITLE_FONT_SIZE,
     _SUMMARY_MAX_NAME_CHARS,
@@ -56,11 +62,13 @@ from . import (
     _circle,
     _clamp_text,
     _colour_for,
+    _colour_scale,
     _curve,
     _day_text,
     _exact_instant_text,
     _exact_value_text,
     _fact_of,
+    _format_value,
     _frame,
     _horizontal_frame,
     _instant_day_text,
@@ -76,6 +84,7 @@ from . import (
     _line,
     _literal,
     _Lowered,
+    _nice_domain,
     _on_canvas,
     _plot_area,
     _plot_units,
@@ -83,6 +92,10 @@ from . import (
     _present_value_of,
     _pt,
     _r2,
+    _ramp_column,
+    _ramp_reserve,
+    _ramp_words,
+    _RampKey,
     _rectangle,
     _Refusal,
     _refused,
@@ -90,6 +103,8 @@ from . import (
     _series_data,
     _shared_measures,
     _sorted_rows,
+    _square_swatch,
+    _static,
     _string_of,
     _style_fill,
     _style_fill_opacity,
@@ -122,12 +137,14 @@ from . import (
     ink_on,
     mark_values,
 )
-from .geometry import Box, FlowNode, Link, flow_in, sum_of, tiles_in
+from .geometry import Box, FlowNode, Link, Ring, flow_in, hatch, ring_box, sum_of, tiles_in, wound
 from .mark_rows import (
     MarkFlows,
     MarkGroup,
     MarkGroups,
     MarkLanes,
+    MarkPlace,
+    MarkPlaces,
     MarkRows,
     MarkSpan,
     MarkTile,
@@ -202,7 +219,7 @@ def _too_many_flows(read: MarkRows) -> _Refusal | None:
 
 
 def lower_marks(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowered | RefusedChart:
-    """One of the four kinds, drawn from what its rows hold. What is wrong with them is said of
+    """One of the five kinds, drawn from what its rows hold. What is wrong with them is said of
     the rows as they came, as the validator reads them."""
     if len(rows) > _MAX_POINTS:
         return _refused(spec, _too_many_points(_MAX_POINTS + 1, _MAX_POINTS))
@@ -223,6 +240,8 @@ def lower_marks(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _Lowered |
             return _lower_tiles(spec, ordered, read)
         case MarkFlows():
             return _lower_flows(spec, ordered, read)
+        case MarkPlaces():
+            return _lower_regions(spec, ordered, read)
 
 
 # ── The frame a box plot and a range bar are drawn in ────────────────────────
@@ -583,6 +602,11 @@ _WORD_SIZE = _DATA_LABEL_FONT_SIZE
 _WORD_LINE = _text_line_height(_WORD_SIZE, _TEXT_LINE_HEIGHT_FACTOR)
 
 
+def _meet(a: Box, b: Box) -> bool:
+    """Whether two boxes overlap."""
+    return a.x0 < b.x1 and b.x0 < a.x1 and a.y0 < b.y1 and b.y0 < a.y1
+
+
 def _share_words(share: float) -> str:
     return _exact_value_text({"$type": "Percent", "decimals": 1}, share)
 
@@ -839,7 +863,7 @@ def _lower_flows(spec: ChartSpec, rows: Sequence[Row], read: MarkFlows) -> _Lowe
             own = Box(x0, y0, x0 + wide, y0 + _WORD_LINE)
             if own.x0 < box.x0 or own.x1 > box.x1:
                 continue
-            if any(own.x0 < o.x1 and o.x0 < own.x1 and own.y0 < o.y1 and o.y0 < own.y1 for o in taken):
+            if any(_meet(own, o) for o in taken):
                 continue
             taken.append(own)
             labels.append(
@@ -885,5 +909,225 @@ def _lower_flows(spec: ChartSpec, rows: Sequence[Row], read: MarkFlows) -> _Lowe
         lambda: _LayoutMeasures(
             suppressed_data_labels=len(names) * (2 if wants_value else 1) - lines,
             plot_units=_plot_units(box.width, box.height),
+        ),
+    )
+
+
+# ── Regions (Phase 3131, D96) ────────────────────────────────────────────────
+
+#: How thick a region's border is, by the shorter side of its box: a hair where it is small, so
+#: that a border never fills the region it is around.
+_BORDER_LEAST = 0.25
+_BORDER_MOST = 0.75
+
+#: How many borders a region's shorter side holds before its border thins.
+_BORDER_SHARE = 30.0
+
+#: How far apart a withheld region's lines stand, along either axis.
+_HATCH_STEP = 6.0
+
+
+def _ring_path(rings: Sequence[Ring]) -> list[Obj]:
+    """A path round some rings, each joined back to its start."""
+    path: list[Obj] = []
+    for ring in rings:
+        points = [_pt(ring[i], ring[i + 1]) for i in range(0, len(ring), 2)]
+        path.append(Obj("MoveTo", {"to": points[0]}))
+        path += [Obj("LineTo", {"to": point}) for point in (*points[1:], points[0])]
+    return path
+
+
+def _bordered(width: float, dash: Sequence[float] | None = None) -> Obj:
+    """The withheld paint with a border of its own."""
+    fields: dict[str, Value] = {**_withheld_style().fields, "strokeWidth": _static(width)}
+    return Obj(None, fields if dash is None else {**fields, "strokeDash": Arr(list(dash))})
+
+
+def _bare_style(width: float) -> Obj:
+    """The look of a region that has no value: an outline in dashes."""
+    return _bordered(width, (3.0, 2.0))
+
+
+def _hatched(width: float, step: float, gap: Box | None, rings: Sequence[Ring]) -> list[Value]:
+    """The withheld look: an outline, and lines across it but for a gap where words stand."""
+    lines: list[Obj] = []
+    for x0, y0, x1, y1 in hatch(step, gap, rings):
+        lines += [Obj("MoveTo", {"to": _pt(_r2(x0), _r2(y0))}), Obj("LineTo", {"to": _pt(_r2(x1), _r2(y1))})]
+    look = _bordered(width)
+    return [_curve(_ring_path(rings), look), *([_curve(lines, look)] if lines else [])]
+
+
+def _withheld_swatch(x: float, y: float) -> list[Value]:
+    half = _LEGEND_SWATCH_SIZE / 2.0
+    x1, y0, y1 = _r2(x + _LEGEND_SWATCH_SIZE), _r2(y - half), _r2(y + half)
+    return _hatched(_BORDER_MOST, _HATCH_STEP / 2.0, None, [[x, y0, x1, y0, x1, y1, x, y1]])
+
+
+@dataclass(frozen=True, slots=True)
+class _DrawnRegion:
+    """A region as it is drawn: in the canvas's units, rounded as every host rounds."""
+
+    place: MarkPlace
+    rings: list[Ring]
+    border: float
+    #: Where its words stand and what they are, where they fit: their middle, their box, and a
+    #: line of them a line.
+    label: tuple[float, Box, list[Value]] | None
+
+
+def _lower_regions(spec: ChartSpec, rows: Sequence[Row], read: MarkPlaces) -> _Lowered:  # noqa: C901, PLR0914, PLR0915
+    (value_field,) = spec.y_fields
+    valued = [(place, place.value) for place in read.places if place.value is not None]
+    values = [v for _, v in valued]
+    scale = _colour_scale(spec.scale, values)
+    _, _, step, _ = _nice_domain(scale.low, scale.high)
+
+    def words(v: float) -> str:
+        return _exact_value_text(spec.value_format, v)
+
+    def value_text(v: float) -> str:
+        return _format_value(spec.value_format, 1.0, False, step, v)
+
+    withheld = sum(place.withheld for place in read.places)
+    bare = len(read.places) - withheld - len(values)
+    astray = [_counted(read.unmatched, "row matches no region", "rows match no region")] if read.unmatched else []
+    frame, above = _plain_frame(spec, [*([] if values else ["no values"]), *astray])
+
+    # ── The key: the ramp where a region is coloured, and the looks that are no bin ──
+    keys: list[_RampKey] = []
+    if bare > 0:
+        keys.append(_RampKey(_MISSING_WORDS, lambda x, y: [_square_swatch(_bare_style(_BORDER_MOST), x, y)]))
+    if withheld > 0:
+        keys.append(_RampKey(_WITHHELD_WORD, _withheld_swatch))
+    shown = scale if values else dataclasses.replace(scale, ramp=())
+    reserve = _ramp_reserve([*_ramp_words(shown, value_text), *(key.word for key in keys)])
+    plot = Box(frame.x0, frame.y0, _r2(frame.x1 - reserve), frame.y1)
+    ramp_foot = plot.y1
+    if keys:
+        ramp_foot = plot.y1 - _RAMP_KEY_DROP - _RAMP_KEY_LINE * (len(keys) - 1) - _LEGEND_SWATCH_SIZE / 2.0
+
+    # ── The regions, fitted by one factor and centred ──
+    extent = ring_box([ring for place in read.places for ring in place.region.outline])
+    factor = min(plot.width / extent.width, plot.height / extent.height)
+    left = plot.x0 + (plot.width - extent.width * factor) / 2.0
+    top = plot.y0 + (plot.height - extent.height * factor) / 2.0
+
+    def drawn_at(x: float, y: float) -> tuple[float, float]:
+        return _r2(left + (x - extent.x0) * factor), _r2(top + (y - extent.y0) * factor)
+
+    def drawn_ring(ring: Ring) -> Ring:
+        """A ring in the canvas's units, without the points that fall on the one before, nor a
+        last that is the first again."""
+        kept: list[tuple[float, float]] = []
+        for i in range(0, len(ring), 2):
+            point = drawn_at(ring[i], ring[i + 1])
+            if not kept or point != kept[-1]:
+                kept.append(point)
+        if len(kept) > 1 and kept[-1] == kept[0]:
+            kept.pop()
+        return [v for point in kept for v in point]
+
+    # ── The names, each where its author put it, if it fits its region there ──
+    wants_value = spec.data_labels == "Ends"
+    taken: list[Box] = []
+
+    def label_of(place: MarkPlace, own: Box) -> tuple[float, Box, list[Value]] | None:
+        if place.region.label_at is None:
+            return None
+        x, y = drawn_at(*place.region.label_at)
+        name = _literal(place.name) if place.region.label is None else place.region.label
+        for rest in [*([[words(place.value)]] if wants_value and place.value is not None else []), []]:
+            lines = [place.name, *rest]
+            half = max(_text_width(_WORD_SIZE, text) for text in lines) / 2.0
+            tall = _WORD_LINE * len(lines) / 2.0
+            box = Box(x - half, y - tall, x + half, y + tall)
+            inside = box.x0 >= own.x0 and box.x1 <= own.x1 and box.y0 >= own.y0 and box.y1 <= own.y1
+            if inside and not any(_meet(box, other) for other in taken):
+                taken.append(box)
+                return x, box, [name, *(_literal(text) for text in rest)]
+        return None
+
+    regions: list[_DrawnRegion] = []
+    for place in read.places:
+        rings = wound([drawn_ring(ring) for ring in place.region.outline])
+        box = ring_box(rings)
+        border = _r2(max(_BORDER_LEAST, min(_BORDER_MOST, min(box.width, box.height) / _BORDER_SHARE)))
+        regions.append(_DrawnRegion(place, rings, border, label_of(place, box)))
+
+    def words_of(place: MarkPlace) -> str:
+        if place.withheld:
+            return _WITHHELD_WORD
+        return _MISSING_WORDS if place.value is None else words(place.value)
+
+    # A coloured region first and one without a colour after, so that no neighbour's border
+    # hides the look that says why it has none.
+    coloured: list[Value] = []
+    bared: list[Value] = []
+    labels: list[Value] = []
+    for region in regions:
+        place = region.place
+        key = place.region.key
+
+        def identity(look: Obj, place: MarkPlace = place, key: str = key) -> Obj:
+            told = [place.name, *([] if place.name == key else [key]), words_of(place)]
+            return _with_tip(_with_mark(look, _mark_of(value_field, key)), _TIP_SEPARATOR.join(told))
+
+        if place.value is not None:
+            fill = scale.ramp[scale.bin_of(place.value)] if scale.ramp else _INK
+            look = identity(
+                Obj(
+                    None,
+                    {
+                        **_style_fill(fill).fields,
+                        "stroke": _static(_RAMP_LABEL_INK),
+                        "strokeWidth": _static(region.border),
+                    },
+                )
+            )
+            if place.row is not None:
+                look = _with_fact(look, _fact_of(spec.fact_field, rows[place.row]))
+            coloured.append(_curve(_ring_path(region.rings), look))
+        elif place.withheld:
+            gap = None if region.label is None else region.label[1]
+            children = _hatched(region.border, _HATCH_STEP, gap, region.rings)
+            bared.append(Obj("Group", {"children": Arr(children), "style": identity(Obj(None, {}))}))
+        else:
+            bared.append(_curve(_ring_path(region.rings), identity(_bare_style(region.border))))
+        if region.label is not None:
+            x, box, lines = region.label
+            ink = _INK if place.value is None else _RAMP_LABEL_INK
+            look = _filled(_text_style(None, "Middle", _WORD_SIZE, "Normal"), ink)
+            for k, text in enumerate(lines):
+                y = _r2(box.y0 + _WORD_LINE * (k + 1) - _text_line_height(_WORD_SIZE, 0.25))
+                labels.append(_label(x, y, text, look))
+
+    extremes = ["No values"]
+    if valued:
+        least, most = min(valued, key=lambda held: held[1]), max(valued, key=lambda held: held[1])
+        if len(valued) > 1 and least[1] == most[1]:
+            extremes = [f"Every value {words(least[1])}"]
+        else:
+            extremes = [f"Highest {_said(most[0].name)}, {words(most[1])}"]
+            if len(valued) > 1:
+                extremes.insert(0, f"Lowest {_said(least[0].name)}, {words(least[1])}")
+    clauses = [
+        f"{_summary_kind_words(spec.kind, False, [])} of {_said(value_field)} by {_said(spec.x_field)}",
+        _counted(len(regions), "region", "regions"),
+        *extremes,
+        *([_counted(bare, "region without a value", "regions without a value")] if bare > 0 else []),
+        *_withheld_clause(withheld),
+        *astray,
+    ]
+    key_shapes = _ramp_column(shown, value_text, keys, plot.x1, plot.y0, ramp_foot)
+    wanted = sum(
+        (place.region.label_at is not None) + (wants_value and place.value is not None) for place in read.places
+    )
+    return _Lowered(
+        _on_canvas(spec.title, _summary_of(clauses), [*coloured, *bared, *labels, *key_shapes, *above]),
+        lambda: _LayoutMeasures(
+            suppressed_data_labels=wanted - len(labels),
+            unmatched_rows=read.unmatched,
+            legend_placement="Right",
+            plot_units=_plot_units(plot.width, plot.height),
         ),
     )

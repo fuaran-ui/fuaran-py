@@ -158,6 +158,18 @@ corpus, not by this file.
 - The reference stylesheet copy's vocabulary fingerprint moves to `fv1:b695b99cefe81265`.
 - `conformance/corpus` is re-synced to the corpus commit that adds the vectors.
 
+### additive & wire-shape change — a map of regions (Phase 3131, D96)
+
+- `fuaran_ui.schema.types`: the chart kinds gain `Choropleth`, and `Chart` gains `regions`, omitted from the wire when
+  empty, so every chart authored before it encodes byte-for-byte as it did. `ChartRegion` is one region: its key, its
+  outline as rings of `x, y, x, y` already projected with y running down, and an optional label and place for it.
+  `fuaran.chart(...)` gains the keyword.
+- `fuaran_ui.charts`: a map is drawn by the specification's rules (§3.6.52) with the heatmap's scale and ramp,
+  byte-identical to the reference on every `chart-lowering/marks/map*` vector (the drawing, the diagnostics and the
+  table). The layout findings gain `rows-unmatched`, and `charts.mark_rows` `region_problem` and the three bounds.
+- `fuaran_ui.validator`: `FUARAN218` covers a map's column, its regions and two rows for one region.
+- `conformance/corpus` is re-synced to the corpus commit that adds the vectors.
+
 ### behavioural — a withheld row's values stay out of the Markdown table
 
 - `fuaran_ui.renderer`: `render_markdown` under `MarkdownOptions(charts="table")` honours a chart's `withheldField`

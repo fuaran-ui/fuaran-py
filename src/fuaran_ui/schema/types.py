@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import calendar
 import datetime as _dt
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol, runtime_checkable
 
@@ -3349,6 +3349,30 @@ class ChartHandle:
         return _obj(None, {"label": self.label, "moves": self.moves, "stateKey": self.state_key, "step": self.step})
 
 
+@dataclass(frozen=True)
+class ChartRegion:
+    """One region of a map (Phase 3131, D96): the ``key`` a row names it by, and its
+    ``outline`` as rings of ``x, y, x, y``, already projected, with y running down. A ring
+    inside another is a hole. ``label`` is its name where the key is a code, written at
+    ``label_at`` where it fits."""
+
+    key: str
+    outline: Sequence[Sequence[float]]
+    label: TextInput | None = None
+    label_at: tuple[float, float] | None = None
+
+    def to_wire(self) -> Value:
+        return _obj(
+            None,
+            {
+                "key": self.key,
+                "label": self.label,
+                "labelAt": None if self.label_at is None else DrawPoint(*self.label_at),
+                "outline": [list(ring) for ring in self.outline],
+            },
+        )
+
+
 # ── The row feed (WIRE_FORMAT.md §5 "Row payloads") ────────────────────────
 #
 # Phase 1960 — "The two encode refusals". A row cell holding an ``int`` outside
@@ -3529,6 +3553,9 @@ class Chart:
     #: Phase 3129 (D94) — what a reader may drag on a live page. This host's pages draw
     #: each line and value at rest.
     handles: tuple[ChartHandle, ...] = ()
+    #: Phase 3131 (D96) — the regions a ``Choropleth`` colours, in the order a reader is told
+    #: them. A row's ``x_field`` holds the key of the region it is about.
+    regions: tuple[ChartRegion, ...] = ()
 
     def to_wire(self) -> Obj:
         return _obj(
@@ -3555,6 +3582,7 @@ class Chart:
                 "orientation": None if self.orientation == "Vertical" else self.orientation,
                 "outlierField": self.outlier_field,
                 "pathField": self.path_field,
+                "regions": list(self.regions) if self.regions else None,
                 "scale": self.scale,
                 "series": list(self.series) if self.series is not None else None,
                 "showNavigator": True if self.show_navigator else None,

@@ -2036,6 +2036,20 @@ def _authored() -> dict[str, t.UiNode]:
                 fact_field="factId",
             )
         ),
+        "chart-choropleth": node.bare(
+            fuaran.chart(
+                "chart-choropleth",
+                source=t.Query("rates"),
+                x_field="ward",
+                y_fields=["rate"],
+                kind="Choropleth",
+                scale=t.DivergingScale(midpoint=0),
+                regions=[
+                    t.ChartRegion("N", [[0, 0, 10, 0, 10, 8, 0, 8]], "North", (5, 4.5)),
+                    t.ChartRegion("S", [[0, 8, 10, 8, 10, 16, 0, 16], [2, 10, 4.25, 10, 4.25, 12]]),
+                ],
+            )
+        ),
         "chart-scales-and-curve": node.bare(
             fuaran.chart(
                 "chart-scales-and-curve",

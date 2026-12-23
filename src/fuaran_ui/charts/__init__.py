@@ -2081,14 +2081,17 @@ def scale_problem(scale: Obj, least: float | None, axis: str) -> str | None:
     return None
 
 
+def _line_handles(spec: ChartSpec) -> list[Obj]:
+    """A chart's handles that move a line of their own."""
+    return [h for i, h in enumerate(spec.handles) if _handle_move(h).tag != "Point" and handle_problem(spec, i) is None]
+
+
 def _with_handle_lines(spec: ChartSpec) -> ChartSpec:
     """A chart's handles that move a line of their own, as the annotations that draw it, each
     at rest. The line then has every rule an annotation has."""
     lines: list[Obj] = []
-    for i, handle in enumerate(spec.handles):
+    for handle in _line_handles(spec):
         moves = _handle_move(handle)
-        if moves.tag == "Point" or handle_problem(spec, i) is not None:
-            continue
         label = handle.fields.get("label")
         if moves.tag == "EventMarker":
             lines.append(Obj("EventMarker", {"at": Obj("Date", {"iso": moves.fields["at"]}), "label": label}))
@@ -2117,10 +2120,16 @@ class _DrawnHandle:
 
 
 def _drawn_handles(
-    spec: ChartSpec, plotted: Sequence[_PlottedSeries], categories: Sequence[str], series: Sequence[list[float | None]]
+    spec: ChartSpec,
+    plotted: Sequence[_PlottedSeries],
+    source: Sequence[Mapping[str, object]],
+    drawn_rows: Sequence[Mapping[str, object]],
+    series: Sequence[list[float | None]],
 ) -> list[_DrawnHandle]:
     """Each handle on a value the chart draws. A row the data has not got, and one that is
-    missing or withheld, has none, and widens nothing."""
+    missing or withheld, has none, and widens nothing. Of several rows with the x a handle
+    names it moves the FIRST in the ``source``, whatever order the chart draws them in: the
+    row a click on the mark gives."""
 
     def value_at(moves: Obj) -> tuple[tuple[int, int], float] | None:
         x = str(moves.fields.get("x"))
@@ -2128,8 +2137,10 @@ def _drawn_handles(
         for j, s in enumerate(plotted):
             if s.field != moves.fields.get("series"):
                 continue
-            for i, cell in enumerate(categories):
+            for row in source:
+                cell = _string_of(row, spec.x_field)
                 if (cell == x) if at is None else (_time_place(spec, cell) == at):
+                    i = next(i for i, r in enumerate(drawn_rows) if r is row)
                     v = series[j][i]
                     return None if v is None else ((j, i), v)
             return None
@@ -3720,6 +3731,9 @@ class _SeriesData:
     is_pie: bool
     declared: list[Obj]
     reference_lines: list[tuple[float, Value]]
+    #: Phase 3129 (D94) — how many of those the chart states itself. The rest are its handles'
+    #: own, which may stand at the top of the axis, so their labels need somewhere to go there.
+    stated_lines: int
     range_bands_declared: list[tuple[int, Obj, Value]]
     value_bands: list[tuple[int, float, float, Value]]
     intervals: list[list[tuple[float, float] | None]]
@@ -3746,7 +3760,8 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
     annotation members and the value extent.
     """
     # Phase 2654 (D39) — a declared order is applied BEFORE layout.
-    rows = _sorted_rows(spec, rows)
+    source = rows
+    rows = _sorted_rows(spec, source)
     categories = [_string_of(r, spec.x_field) for r in rows]
     n = len(rows)
     # Phase 2809 (D38) — a withheld row's values are never read, so they join the
@@ -3842,13 +3857,17 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
 
     declared = list(spec.annotations or ())
     reference_lines: list[tuple[float, Value]] = []
+    stated_lines = 0
+    # ``_with_handle_lines`` put the handles' own after the chart's.
+    stated = len(declared) - len(_line_handles(spec))
     if not is_pie:
-        for ann in declared:
+        for at, ann in enumerate(declared):
             if ann.tag != "ReferenceLine":
                 continue
             address = address_of(ann.fields.get("value"))
             if address is not None:
                 reference_lines.append((address, ann.fields.get("label")))
+                stated_lines += at < stated
     # ── Range bands (Phase 1492 — §4l) ───────────────────────────────────────
     #
     # The band subsequence in DOCUMENT ORDER, carrying its per-case index —
@@ -3947,7 +3966,7 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
         kind = None if scale is None else scale.get("$type")
         return (1.0, 10.0) if kind == "Log10" else (0.0, 1.0 if kind == "FitData" else 0.0)
 
-    handles = _drawn_handles(spec, plotted, categories, series)
+    handles = _drawn_handles(spec, plotted, source, rows, series)
 
     def reached_on(secondary: bool) -> list[float]:
         """The values an axis reaches for its handles: both ends of each, so that no drag
@@ -3992,6 +4011,7 @@ def _series_data(spec: ChartSpec, rows: list[Mapping[str, object]]) -> _SeriesDa
         is_pie=is_pie,
         declared=declared,
         reference_lines=reference_lines,
+        stated_lines=stated_lines,
         range_bands_declared=range_bands_declared,
         value_bands=value_bands,
         intervals=intervals,
@@ -6224,10 +6244,18 @@ def _annotation_marks(data: _SeriesData, x_axis: _CategoryAxis, frm: _Frame, plo
     event_marker_xs = [event_marker_x(i) for i in range(len(event_markers))]
     event_label_right = _label_right_of(event_marker_xs, plot_x1)
     annotation_label_shapes: list[Value] = []
-    for v, lbl in reference_lines:
+    for i, (v, lbl) in enumerate(reference_lines):
         if lbl is None:
             continue
-        baseline = y_scale(v) - _ANNOTATION_LABEL_NUDGE_Y
+        y = y_scale(v)
+        baseline = y - _ANNOTATION_LABEL_NUDGE_Y
+        room = max(0.0, baseline - plot_y0 - _ANNOTATION_LABEL_PADDING)
+        # Phase 3129 (D94) — a reader may leave a handle's line at the top of the axis, and
+        # its name goes with it: below the line where no line of text fits above. A line the
+        # chart states keeps Phase 1490's rule.
+        if i >= data.stated_lines and _text_line_height(_ANNOTATION_LABEL_FONT_SIZE, _TEXT_LINE_HEIGHT_FACTOR) > room:
+            baseline = y + _ANNOTATION_LABEL_FONT_SIZE + _ANNOTATION_LABEL_NUDGE_Y
+            room = max(0.0, plot_y1 - y - _ANNOTATION_LABEL_PADDING)
         x = plot_x0 + _ANNOTATION_LABEL_OFFSET_X
         annotation_label_shapes += annotation_label_shapes_for(
             x,
@@ -6236,7 +6264,7 @@ def _annotation_marks(data: _SeriesData, x_axis: _CategoryAxis, frm: _Frame, plo
             # legend column or the right margin, and a label that ran into either
             # is the collision the gate exists to refuse.
             max(0.0, plot_x1 - x - _ANNOTATION_LABEL_PADDING),
-            max(0.0, baseline - plot_y0 - _ANNOTATION_LABEL_PADDING),
+            room,
             lbl,
         )
     # Phase 1491 — the event markers' labels, after the reference lines' and in

@@ -4323,6 +4323,9 @@ class _CategoryAxis:
     #: Phase 3127 — the two halves of a tick's label where the axis is ticked by the clock:
     #: the time of day, and the day it falls on.
     x_clock: tuple[Callable[[float], str], Callable[[float], str]] | None
+    #: Phase 3130 (D95) — the rows whose bars stand on a time axis, whose slots the axis is
+    #: inset for; 0 where it draws no bar. A facet grid's panels share one.
+    bar_rows: int = 0
 
 
 def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
@@ -4524,6 +4527,7 @@ def _category_axis(spec: ChartSpec, data: _SeriesData) -> _CategoryAxis:
         x_ticks=x_ticks,
         x_tick_text=x_tick_text,
         x_clock=x_clock,
+        bar_rows=len(x_values) if is_temporal and any(s.kind == "Bar" for s in data.plotted) else 0,
     )
 
 
@@ -5062,6 +5066,12 @@ def _plot_area(
     marks_w = plot_w - legend_column_w - _AXIS_LABEL_PADDING if ends and v_axis.right is not None else plot_w
     band_w = marks_w / float(n) if n > 0 else marks_w
 
+    # Phase 3130 (D95) — a bar on a time axis stands over its date, so the axis's first and
+    # last dates stand half a slot in from the plot's ends, as the first and last categories
+    # of a band axis do, and never more than a quarter of the way.
+    inset = marks_w * min(0.25, 0.5 / x_axis.bar_rows) if x_axis.bar_rows > 0 else 0.0
+    scale_w = marks_w - 2.0 * inset
+
     def centre_x(i: int) -> float:
         return _r2(plot_x0 + band_w * (float(i) + 0.5))
 
@@ -5107,14 +5117,14 @@ def _plot_area(
         min_gap = span
         for a, b in zip(x_ticks[:-1], x_ticks[1:], strict=True):
             min_gap = min(min_gap, b - a)
-        x_label_pitch = marks_w * min_gap / span
+        x_label_pitch = scale_w * min_gap / span
 
     def x_scale_raw(v: float) -> float:
         """The x-scale before rounding. Split out by Phase 882 so the bar arms can
         derive an UNROUNDED slot origin from it: rounding a centre and then
         subtracting half a width would round twice, and the band arms' goldens pin
         the single-rounding form."""
-        return plot_x0 + (v - x_nice_lo) / (x_nice_hi - x_nice_lo) * marks_w
+        return plot_x0 + inset + (v - x_nice_lo) / (x_nice_hi - x_nice_lo) * scale_w
 
     def clock_rows(
         time_text: Callable[[float], str], day_text: Callable[[float], str]
@@ -7111,6 +7121,7 @@ def _lower_series(
             x_ticks=shared.x_axis.x_ticks,
             x_tick_text=shared.x_axis.x_tick_text,
             x_clock=shared.x_axis.x_clock,
+            bar_rows=shared.x_axis.bar_rows,
         )
     frm = _frame(spec, data, v_axis, x_axis, canvas)
     if _horizontal_applies(spec):
@@ -7672,6 +7683,10 @@ def _lower_faceted(  # noqa: PLR0914
     legend_box = _legend_layout(spec, data, frm)
     plot = _plot_area(spec, data, v_axis, x_axis, frm, legend_box)
     titles = _legend_and_titles(spec, frm, legend_box, plot)
+    # One scale for every panel, so its ends leave room for the widest slot.
+    if x_axis.bar_rows > 0:
+        fewest = min(sum(_string_of(r, facet_field) == key for r in rows) for key in keys)
+        x_axis = dataclasses.replace(x_axis, bar_rows=fewest)
     shared = _SharedScales(data_min=data.data_min, data_max=data.data_max, x_axis=x_axis)
 
     # The grid: the smallest square number of columns that holds the panels.

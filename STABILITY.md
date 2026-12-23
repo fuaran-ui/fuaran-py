@@ -13,7 +13,7 @@ The package is pre-1.0, so a minor version may break; this record is how a consu
 ones did. The wire format itself is governed by the shared specification and its conformance
 corpus, not by this file.
 
-## 0.15.0 (draft — the release act sets the version)
+## 0.15.0
 
 ### additive & wire-shape change — a horizontal Bar and facets under shared scales (Phase 2843, D86)
 

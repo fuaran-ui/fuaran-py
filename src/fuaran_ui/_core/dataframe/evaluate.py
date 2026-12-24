@@ -386,7 +386,9 @@ def _arith(op: str, a: Cell, b: Cell) -> Result[Cell, EvalError]:
             return Err(EvalError(TYPE_ERROR, "mod requires integer operands"))
         if int(y) == 0:
             return Ok(NULL)
-        return Ok(cell_int(int(x) % int(y)))
+        # The remainder of a truncating division, so it takes the dividend's sign; Python's ``%``
+        # floors and takes the divisor's. ``fmod`` is exact.
+        return _checked_int("mod", int(math.fmod(x, y)))
     return Err(EvalError(TYPE_ERROR, "not an arithmetic operator"))
 
 
@@ -466,6 +468,16 @@ def _cast_to_decimal(c: Cell) -> Result[Cell, EvalError]:
     return Err(EvalError(TYPE_ERROR, "cannot cast to decimal"))
 
 
+def _float_to_int(f: float) -> Result[Cell, EvalError]:
+    """A finite float inside the int32 band truncates toward zero; any other is refused by name. The
+    bound is on the float itself, before it is truncated."""
+    if not math.isfinite(f):
+        return Err(EvalError(TYPE_ERROR, "cannot cast a non-finite float to int"))
+    if not _INT32_MIN <= f <= _INT32_MAX:
+        return Err(EvalError(OVERFLOW_ERROR, f"float→int cast out of int32 range: {format_finite_double(f)}"))
+    return Ok(cell_int(int(f)))
+
+
 def _cast_cell(ty: str, c: Cell) -> Result[Cell, EvalError]:  # noqa: C901, PLR0911, PLR0912
     if is_null(c):
         return Ok(NULL)
@@ -494,7 +506,7 @@ def _cast_cell(ty: str, c: Cell) -> Result[Cell, EvalError]:  # noqa: C901, PLR0
         if c.kind == INT:
             return Ok(c)
         if c.kind == FLOAT:
-            return Ok(cell_int(int(c.value)))  # type: ignore[arg-type]
+            return _float_to_int(float(c.value))  # type: ignore[arg-type]
         if c.kind == DECIMAL:
             # Truncated toward zero, as a float is; outside int32 a named refusal.
             v = decimal_text.truncate_to_int(c.value)  # type: ignore[arg-type]

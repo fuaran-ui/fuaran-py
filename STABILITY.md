@@ -25,6 +25,15 @@ corpus, not by this file.
 - `fuaran_ui.dataframe.model` gains `OVERFLOW_ERROR`.
 - Every result inside the band, a null operand, and an int beside a float answer as they did.
 
+### breaking (evaluator) — an integer `mod` takes the dividend's sign, and a float cast to int is bounded
+
+- `mod` of two ints is the remainder of a truncating division, as the reference's is: `-7 mod 3` is `-1`, where it
+  answered `2`. Operands of one sign, and a zero divisor (`null`), answer as they did.
+- A cast to `int` of a NaN or an infinity is refused as `EvalError("TYPE_ERROR", "cannot cast a non-finite float to
+  int")`, where it raised a Python exception. A finite float outside the signed 32-bit band is refused as
+  `EvalError("OVERFLOW_ERROR", "float→int cast out of int32 range: <value>")`, where it answered an int no `int` column
+  holds. A float inside the band truncates toward zero, as it did.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

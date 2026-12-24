@@ -44,6 +44,7 @@ from .model import (
     INT,
     JOIN_ERROR,
     NO_METADATA,
+    OVERFLOW_ERROR,
     STRING,
     TIMESTAMP,
     TIMESTAMP_UNIT_DIGITS,
@@ -353,6 +354,14 @@ def _decimal_arith(op: str, x: str, y: str) -> Result[Cell, EvalError]:
     return Err(EvalError(TYPE_ERROR, "not an arithmetic operator"))
 
 
+def _checked_int(op: str, r: int) -> Result[Cell, EvalError]:
+    """An integer result inside the int32 band; any other is refused by name, never widened
+    (Phase 2444)."""
+    if _INT32_MIN <= r <= _INT32_MAX:
+        return Ok(cell_int(r))
+    return Err(EvalError(OVERFLOW_ERROR, f"{op} overflowed int32: {r}"))
+
+
 def _arith(op: str, a: Cell, b: Cell) -> Result[Cell, EvalError]:
     if is_null(a) or is_null(b):
         return Ok(NULL)
@@ -365,11 +374,11 @@ def _arith(op: str, a: Cell, b: Cell) -> Result[Cell, EvalError]:
         return Err(EvalError(TYPE_ERROR, "arithmetic on a non-numeric operand"))
     both_int = a.kind == INT and b.kind == INT
     if op == "add":
-        return Ok(cell_int(int(x) + int(y)) if both_int else cell_float(x + y))
+        return _checked_int("add", int(x) + int(y)) if both_int else Ok(cell_float(x + y))
     if op == "sub":
-        return Ok(cell_int(int(x) - int(y)) if both_int else cell_float(x - y))
+        return _checked_int("sub", int(x) - int(y)) if both_int else Ok(cell_float(x - y))
     if op == "mul":
-        return Ok(cell_int(int(x) * int(y)) if both_int else cell_float(x * y))
+        return _checked_int("mul", int(x) * int(y)) if both_int else Ok(cell_float(x * y))
     if op == "div":
         return Ok(NULL if y == 0.0 else cell_float(x / y))
     if op == "mod":
@@ -595,9 +604,6 @@ _SCALE0_MODES = {"round": decimal_text.HALF_UP, "floor": decimal_text.FLOOR, "ce
 # remains is this host's `math` module — within the bound the transform laws compare in
 # (`expected.tolerance`, in ulps).
 
-_INT32_MIN = -(2**31)
-_INT32_MAX = 2**31 - 1
-
 
 def _pow_go(b: float, k: int) -> float:
     """Binary exponentiation, the accumulator empty until the first set bit, so a power takes exactly
@@ -632,22 +638,20 @@ def _pow_int_exact(x: int, n: int) -> Result[Cell, EvalError]:
     if n == 0:
         return Ok(cell_int(1))
 
-    def overflow(v: int) -> Err[EvalError]:
-        return Err(EvalError(TYPE_ERROR, f"pow overflowed int32: {v}"))
-
-    acc: int | None = None
-    b, k = x, n
+    acc, b, k = 1, x, n
     while True:
         if k % 2 == 1:
-            acc = b if acc is None else acc * b
-            if not _INT32_MIN <= acc <= _INT32_MAX:
-                return overflow(acc)
+            acc = acc * b
+            r = _checked_int("pow", acc)
+            if not r.ok:
+                return r
         k //= 2
         if k == 0:
-            return Ok(cell_int(1 if acc is None else acc))
+            return Ok(cell_int(acc))
         b = b * b
-        if not _INT32_MIN <= b <= _INT32_MAX:
-            return overflow(b)
+        r = _checked_int("pow", b)
+        if not r.ok:
+            return r
 
 
 def _pow_float(x: float, y: float) -> Cell:  # noqa: PLR0911
@@ -826,11 +830,8 @@ def _apply_scalar(fn: str, args: list[Cell]) -> Result[Cell, EvalError]:  # noqa
             return Ok(NULL)
         if fn == "abs":
             if c.kind == INT:
-                magnitude = abs(int(c.value))  # type: ignore[arg-type]
                 # fuaran-core#623: the magnitude of the least int32 is past the band, refused by name.
-                if magnitude > 2147483647:
-                    return Err(EvalError(TYPE_ERROR, f"abs overflowed int32: {magnitude}"))
-                return Ok(cell_int(magnitude))
+                return _checked_int("abs", abs(int(c.value)))  # type: ignore[arg-type]
             if c.kind == FLOAT:
                 return Ok(cell_float(abs(c.value)))  # type: ignore[arg-type]
             if c.kind == DECIMAL:

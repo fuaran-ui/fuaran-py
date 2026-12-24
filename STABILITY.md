@@ -13,6 +13,18 @@ The package is pre-1.0, so a minor version may break; this record is how a consu
 ones did. The wire format itself is governed by the shared specification and its conformance
 corpus, not by this file.
 
+## 0.16.0 (draft — the release act sets the version)
+
+### breaking (evaluator) — an integer result outside the int32 band is refused (Phase 2444)
+
+- `fuaran_ui.dataframe.eval_pipeline` (and everything that evaluates through it) refuses `add`, `sub` and `mul` of two
+  ints whose result leaves the signed 32-bit band, where it answered an int no `int` column holds. The refusal is the
+  reference's: `EvalError("OVERFLOW_ERROR", "<op> overflowed int32: <value>")`.
+- `pow` over ints and `abs` of the least int32 were refused as `TYPE_ERROR`; their code is now `OVERFLOW_ERROR` and
+  their text is unchanged.
+- `fuaran_ui.dataframe.model` gains `OVERFLOW_ERROR`.
+- Every result inside the band, a null operand, and an int beside a float answer as they did.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

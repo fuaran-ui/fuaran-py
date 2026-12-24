@@ -1449,13 +1449,14 @@ def _rescaled_stddev(xs: list[float]) -> float:
 def _finite_or(name: str, what: str, f: float) -> Result[Cell, EvalError]:
     if math.isfinite(f):
         return Ok(cell_float(f))
-    return _agg_error(f"{name}: {what} overflowed the float range")
+    return Err(EvalError(OVERFLOW_ERROR, f"{name}: {what} overflowed the float range"))
 
 
 def _float_answer(fn: str, name: str, nums: list[float]) -> Result[Cell, EvalError]:  # noqa: PLR0911
     """``sum`` / ``mean`` / ``stddev`` / ``median`` over the present numbers, in row order. No float
     aggregate answers an infinity over FINITE input: where the plain formula overflows, the median
-    halves before it adds and the mean and deviation are recomputed by the scaled recurrence. A
+    halves before it adds and the mean and deviation are recomputed by the scaled recurrence; a sum,
+    which has no second form, is refused as an overflow. A
     deviation too small for its square is recomputed at a power of two (fuaran-core#623)."""
     if not nums:
         return Ok(NULL)
@@ -1568,7 +1569,8 @@ def aggregate(fn: str, column: Column) -> Result[Cell, EvalError]:  # noqa: PLR0
         return _agg_error(f"aggregate {fn} over a {column.type} column (expected int/float/decimal)")
     nums = [n for n in (_as_num(c) for c in present) if n is not None]
     if fn == "sum" and column.type == INT:
-        return Ok(cell_int(sum(int(n) for n in nums))) if nums else Ok(NULL)
+        # Exact, and checked once, at the end: a running total may leave the int32 band and return.
+        return _checked_int(fn, sum(int(n) for n in nums)) if nums else Ok(NULL)
     return _float_answer(fn, column.name, nums)
 
 

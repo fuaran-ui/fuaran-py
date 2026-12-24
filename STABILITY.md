@@ -25,6 +25,15 @@ corpus, not by this file.
 - `fuaran_ui.dataframe.model` gains `OVERFLOW_ERROR`.
 - Every result inside the band, a null operand, and an int beside a float answer as they did.
 
+### breaking (evaluator) — a sum past its range is refused as an overflow (Phase 3265)
+
+- `sum` over an `int` column whose final total leaves the signed 32-bit band is refused as
+  `EvalError("OVERFLOW_ERROR", "sum overflowed int32: <total>")`, where it answered an int no `int` column holds. A
+  running total that leaves the band and returns to it is answered.
+- `sum`, `mean`, `median` and `stddev` over finite floats were refused as `AGG_ERROR` where their answer leaves the
+  float range; their code is now `OVERFLOW_ERROR` and their text is unchanged.
+- Every other aggregate, and one over a column that holds an infinity or a NaN, answers as it did.
+
 ### breaking (evaluator) — an integer `mod` takes the dividend's sign, and a float cast to int is bounded
 
 - `mod` of two ints is the remainder of a truncating division, as the reference's is: `-7 mod 3` is `-1`, where it

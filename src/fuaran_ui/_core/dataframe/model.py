@@ -600,7 +600,8 @@ JOIN_ERROR = "JOIN_ERROR"
 ARITY_ERROR = "ARITY_ERROR"
 UNRESOLVED_SOURCE = "UNRESOLVED_SOURCE"
 UNBOUND_PARAM = "UNBOUND_PARAM"
-#: An integer result outside the int32 band (Phase 2444).
+#: An integer result outside the int32 band, or an aggregate over finite values outside the float
+#: range (Phases 2444, 3265).
 OVERFLOW_ERROR = "OVERFLOW_ERROR"
 #: Two units met where the rule requires one (Phase 2208).
 UNIT_MISMATCH = "UNIT_MISMATCH"

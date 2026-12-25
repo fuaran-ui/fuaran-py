@@ -34,6 +34,22 @@ corpus, not by this file.
   float range; their code is now `OVERFLOW_ERROR` and their text is unchanged.
 - Every other aggregate, and one over a column that holds an infinity or a NaN, answers as it did.
 
+### breaking (evaluator) — a cast to int, float, date and timestamp answers as the reference does (Phase 3266)
+
+- **Text to `int`** is an optional sign and ASCII digits inside the signed 32-bit band, with only a space or U+0009 to
+  U+000D around them. `1_000`, a non-ASCII digit, a number inside another Unicode space, and a value past the band were
+  answered and are refused as `EvalError("TYPE_ERROR", "cannot cast '<text>' to int")`. A text of any length is read: a
+  number behind thousands of leading zeros was refused.
+- **Text to `float`** takes the same white space and no other, and refuses `1_000`, `inf` and a non-ASCII digit. `NaN`,
+  `Infinity` and a number past the range, which is an infinity, answer as they did.
+- **Text to `date`** that is not a canonical `YYYY-MM-DD` naming a day that exists, and **text to a timestamp unit** that
+  is not a canonical instant the unit can hold, are refused as `TYPE_ERROR`, where any text was accepted.
+- **A timestamp to `date`** answers its UTC day, where it was refused.
+- A decimal outside the band to `int` was refused as `TYPE_ERROR`, and a `mean`, `median` or `stddev` over a decimal past
+  the float range as `AGG_ERROR`; their code is now `OVERFLOW_ERROR` and their text is unchanged.
+- **`datePart` over text** reads its slice as a cast to `int` does.
+- Every other cast answers, and is refused, as it was.
+
 ### breaking (evaluator) — an integer `mod` takes the dividend's sign, and a float cast to int is bounded
 
 - `mod` of two ints is the remainder of a truncating division, as the reference's is: `-7 mod 3` is `-1`, where it

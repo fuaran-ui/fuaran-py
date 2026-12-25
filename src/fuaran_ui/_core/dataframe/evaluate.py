@@ -28,13 +28,14 @@ pipeline — an unknown column / type error / arity error is a named ``EvalError
 from __future__ import annotations
 
 import math
+import re
 import sys
 from collections.abc import Callable
 from functools import cmp_to_key
 
 from ...canonical import format_finite_double
 from . import decimal_text
-from .codec import _days_in_month
+from .codec import _days_in_month, _instant_fraction_digits
 from .model import (
     AGG_ERROR,
     BOOL,
@@ -478,6 +479,50 @@ def _float_to_int(f: float) -> Result[Cell, EvalError]:
     return Ok(cell_int(int(f)))
 
 
+#: The white space a number may stand in: a space, or U+0009 to U+000D.
+_ASCII_SPACES = " \t\n\v\f\r"
+_INT_FORM = re.compile(r"([+-]?)([0-9]+)")
+_FLOAT_FORM = re.compile(
+    r"[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:e[+-]?[0-9]+)?|nan|infinity)", re.ASCII | re.IGNORECASE
+)
+
+
+def _text_to_int(s: str) -> int | None:
+    """The int32 a text holds: an optional sign and ASCII digits, white space allowed around them. The
+    one integer reading of text: a cast to int and ``datePart`` both call it. The digits past the
+    leading zeros are counted before ``int`` reads them, because it raises on a very long text."""
+    m = _INT_FORM.fullmatch(s.strip(_ASCII_SPACES))
+    digits = "" if m is None else m[2].lstrip("0")
+    if m is None or len(digits) > 10:
+        return None
+    i = int(m[1] + (digits or "0"))
+    return i if _INT32_MIN <= i <= _INT32_MAX else None
+
+
+def _text_to_float(s: str) -> float | None:
+    """The float a text holds, white space allowed around it: a decimal number, an infinity past the
+    range and a signed zero below it, or ``NaN`` / ``Infinity`` in any case, with an optional sign. The
+    form is checked first, because ``float`` also reads ``1_000``, ``inf`` and non-ASCII digits."""
+    t = s.strip(_ASCII_SPACES)
+    return float(t) if _FLOAT_FORM.fullmatch(t) else None
+
+
+def _cast_to_date(c: Cell) -> Result[Cell, EvalError]:
+    if c.kind == DATE:
+        return Ok(c)
+    s = str(c.value)
+    if c.kind == STRING:
+        if _days_of_civil_text(s) is None:
+            return Err(EvalError(TYPE_ERROR, f"cannot cast '{s}' to date: not a canonical YYYY-MM-DD"))
+        return Ok(cell_date(s))
+    if c.kind == TIMESTAMP:
+        # A canonical instant is UTC, so its first ten characters are its day, before 1970 as after.
+        if _instant_fraction_digits(s) is None:
+            return Err(EvalError(TYPE_ERROR, f"cannot cast '{s}' to date: not a canonical instant"))
+        return Ok(cell_date(s[:10]))
+    return Err(EvalError(TYPE_ERROR, "cannot cast to date"))
+
+
 def _cast_cell(ty: str, c: Cell) -> Result[Cell, EvalError]:  # noqa: C901, PLR0911, PLR0912
     if is_null(c):
         return Ok(NULL)
@@ -497,10 +542,10 @@ def _cast_cell(ty: str, c: Cell) -> Result[Cell, EvalError]:  # noqa: C901, PLR0
                 return Err(EvalError(TYPE_ERROR, f"cannot cast decimal '{c.value}' to float: outside the float range"))
             return Ok(cell_float(f))
         if c.kind == STRING:
-            try:
-                return Ok(cell_float(float(c.value)))  # type: ignore[arg-type]
-            except ValueError:
+            f = _text_to_float(str(c.value))
+            if f is None:
                 return Err(EvalError(TYPE_ERROR, f"cannot cast '{c.value}' to float"))
+            return Ok(cell_float(f))
         return Err(EvalError(TYPE_ERROR, "cannot cast to float"))
     if ty == INT:
         if c.kind == INT:
@@ -508,18 +553,18 @@ def _cast_cell(ty: str, c: Cell) -> Result[Cell, EvalError]:  # noqa: C901, PLR0
         if c.kind == FLOAT:
             return _float_to_int(float(c.value))  # type: ignore[arg-type]
         if c.kind == DECIMAL:
-            # Truncated toward zero, as a float is; outside int32 a named refusal.
+            # Truncated toward zero, as a float is; outside int32 a named overflow.
             v = decimal_text.truncate_to_int(c.value)  # type: ignore[arg-type]
             if v is None or not _INT32_MIN <= v <= _INT32_MAX:
-                return Err(EvalError(TYPE_ERROR, f"decimal→int cast out of int32 range: {c.value}"))
+                return Err(EvalError(OVERFLOW_ERROR, f"decimal→int cast out of int32 range: {c.value}"))
             return Ok(cell_int(v))
         if c.kind == BOOL:
             return Ok(cell_int(1 if c.value else 0))
         if c.kind == STRING:
-            try:
-                return Ok(cell_int(int(c.value)))  # type: ignore[arg-type]
-            except ValueError:
+            i = _text_to_int(str(c.value))
+            if i is None:
                 return Err(EvalError(TYPE_ERROR, f"cannot cast '{c.value}' to int"))
+            return Ok(cell_int(i))
         return Err(EvalError(TYPE_ERROR, "cannot cast to int"))
     if ty == BOOL:
         if c.kind == BOOL:
@@ -528,17 +573,18 @@ def _cast_cell(ty: str, c: Cell) -> Result[Cell, EvalError]:  # noqa: C901, PLR0
             return Ok(cell_bool(c.value != 0))
         return Err(EvalError(TYPE_ERROR, "cannot cast to bool"))
     if ty == DATE:
-        if c.kind == DATE:
-            return Ok(c)
-        if c.kind == STRING:
-            return Ok(cell_date(str(c.value)))
-        return Err(EvalError(TYPE_ERROR, "cannot cast to date"))
+        return _cast_to_date(c)
     if ty in TIMESTAMP_UNIT_DIGITS:
         # Phase 2206 — a cast to any unit keeps the instant's one canonical text; the
         # unit is a statement about the column, not the cell.
         if c.kind == TIMESTAMP:
             return Ok(c)
         if c.kind == STRING:
+            digits = _instant_fraction_digits(str(c.value))
+            if digits is None or digits > TIMESTAMP_UNIT_DIGITS[ty]:
+                return Err(
+                    EvalError(TYPE_ERROR, f"cannot cast '{c.value}' to timestamp: not a canonical instant of its unit")
+                )
             return Ok(cell_timestamp(str(c.value)))
         return Err(EvalError(TYPE_ERROR, f"cannot cast to {ty}"))
     return Err(EvalError(TYPE_ERROR, f"unknown cast type {ty}"))
@@ -906,10 +952,10 @@ def _apply_scalar(fn: str, args: list[Cell]) -> Result[Cell, EvalError]:  # noqa
                 return Err(EvalError(TYPE_ERROR, f"datePart: unknown part '{part.value}'"))
             lo, ln = span
             if len(ds) >= lo + ln:
-                try:
-                    return Ok(cell_int(int(ds[lo : lo + ln])))
-                except ValueError:
+                i = _text_to_int(ds[lo : lo + ln])
+                if i is None:
                     return Err(EvalError(TYPE_ERROR, f"datePart: unparseable component in '{ds}'"))
+                return Ok(cell_int(i))
             return Err(EvalError(TYPE_ERROR, f"datePart: '{ds}' too short for {part.value}"))
         return Err(EvalError(TYPE_ERROR, "datePart expects (string part, date/timestamp/string)"))
     if fn == "concat":
@@ -1541,7 +1587,8 @@ def _agg_decimals(fn: str, name: str, cells: list[Cell]) -> Result[Cell, EvalErr
     for c in present:
         f = decimal_text.to_float(c.value)  # type: ignore[arg-type]
         if f is None:
-            return _agg_error(f"{name}: the decimal {c.value} is past the float range, and {fn} is a float")
+            detail = f"{name}: the decimal {c.value} is past the float range, and {fn} is a float"
+            return Err(EvalError(OVERFLOW_ERROR, detail))
         nums.append(f)
     return _float_answer(fn, name, nums)
 

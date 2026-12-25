@@ -35,6 +35,8 @@ GREATEST = sys.float_info.max
 INF, NAN = math.inf, math.nan
 #: Twenty values of the greatest magnitude, whose deviation rounds past the range.
 DEVIATES = [GREATEST if sign == "+" else -GREATEST for sign in "++++-++---+---+---++"]
+#: A decimal no float holds.
+PAST = "1" + "0" * 400
 LARGE = Cell("decimal", "17" + "0" * 307)
 
 
@@ -72,6 +74,15 @@ def _aggregates(fn: str, ty: str, cells: list[Cell]) -> list[Result[Table, EvalE
         # A float total has no second form: one that left the range on the way is refused.
         ("sum", "float", _floats(1.7e308, 1.7e308, -1.7e308), "y: sum overflowed the float range"),
         ("stddev", "float", _floats(*DEVIATES), "y: stddev overflowed the float range"),
+        *(
+            (
+                fn,
+                "decimal",
+                [LARGE, Cell("decimal", PAST)],
+                f"y: the decimal {PAST} is past the float range, and {fn} is a float",
+            )
+            for fn in ("mean", "median", "stddev")
+        ),
         ("sum", "int", _ints(2147483647, 1), "sum overflowed int32: 2147483648"),
         ("sum", "int", [*_ints(-2147483648, -1), NULL], "sum overflowed int32: -2147483649"),
     ],

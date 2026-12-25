@@ -50,6 +50,16 @@ corpus, not by this file.
 - **`datePart` over text** reads its slice as a cast to `int` does.
 - Every other cast answers, and is refused, as it was.
 
+### breaking (evaluator) — `datePart` counts UTF-16 units, as the reference does (Phase 3267)
+
+- **`datePart` over text that holds a character above U+FFFF** finds the year, month or day at a count of UTF-16 units,
+  where such a character is two; it was counted as one. The month of `😀26-12-25`, which was refused, is now `12`. The
+  month of `202😀-12-25`, which was `12`, is now read from the characters `-1`. A part that would cut such a character in
+  two is refused as `EvalError("TYPE_ERROR", "datePart: unparseable component in '<text>'")`. Whether a text is too short
+  is judged by the same count.
+- Every other text, canonical dates and instants included, answers as it did. `dateDiffDays` does not change.
+- The corpus snapshot gains 100 parity vectors for the two functions.
+
 ### breaking (evaluator) — an integer `mod` takes the dividend's sign, and a float cast to int is bounded
 
 - `mod` of two ints is the remainder of a truncating division, as the reference's is: `-7 mod 3` is `-1`, where it

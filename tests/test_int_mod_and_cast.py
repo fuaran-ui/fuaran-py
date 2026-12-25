@@ -353,3 +353,89 @@ def test_date_part_reads_a_slice_as_a_cast_to_int_reads_a_text() -> None:
     assert _answer(_part("month", "2026-12-25")) == cell_int(12)
     for text in ("1_00-12-25", "\u00a0202-12-25", "202\x00-12-25"):
         assert _refusal(_part("year", text)) == EvalError(TYPE_ERROR, f"datePart: unparseable component in '{text}'")
+
+
+@pytest.mark.parametrize(
+    ("part", "text", "want"),
+    [
+        ("year", "0000-01-01", 0),
+        ("year", "9999-12-31", 9999),
+        ("month", "2024-02-29", 2),
+        ("day", "2024-02-29", 29),
+        ("day", "1969-12-31", 31),
+        # Text that names no day, which datePart answers.
+        ("day", "2026-02-31", 31),
+        ("month", "2026-13-01", 13),
+        # A character counts its UTF-16 units: one below U+10000, two above.
+        ("month", "202\u00e9-12-25", 12),
+        ("day", "202\u65e5-12-25", 25),
+        ("month", "\U0001f60026-12-25", 12),
+        ("day", "\U0001f60026-12-25", 25),
+        ("day", "2026-12-25\U0001f600", 25),
+    ],
+)
+def test_date_part_counts_utf16_units(part: str, text: str, want: int) -> None:
+    assert _answer(_part(part, text)) == cell_int(want)
+
+
+@pytest.mark.parametrize(
+    ("part", "text"),
+    [
+        ("year", "202\u00e9-12-25"),
+        # The slice cuts a surrogate pair: at its end, and at its start.
+        ("year", "202\U0001f600-12-25"),
+        ("month", "2026-1\U0001f600-25"),
+        ("day", "2026-12-2\U0001f600"),
+        ("day", "2026-12\U0001f60025"),
+        # Four units, and two code points.
+        ("year", "\U0001f600\U0001f600"),
+    ],
+)
+def test_date_part_refuses_a_slice_it_cannot_read(part: str, text: str) -> None:
+    assert _refusal(_part(part, text)) == EvalError(TYPE_ERROR, f"datePart: unparseable component in '{text}'")
+
+
+@pytest.mark.parametrize(("part", "text"), [("year", "\U0001f6002"), ("day", "2026-12\u00e92")])
+def test_date_part_refuses_a_text_too_short(part: str, text: str) -> None:
+    assert _refusal(_part(part, text)) == EvalError(TYPE_ERROR, f"datePart: '{text}' too short for {part}")
+
+
+_NO_SUCH_DATE = (
+    "2026-02-31",
+    "2025-02-29",
+    "1900-02-29",
+    "2026-13-01",
+    "2026-00-10",
+    "2026-01-00",
+    "+026-01-01",
+    "2026- 1-01",
+    "2026-02-31T10:20:30Z",
+    "2026-12-2\U0001f600",
+    "",
+)
+
+
+def _diff(start: str, end: str) -> ColExpr:
+    return ApplyFn("dateDiffDays", [Lit(cell_str(start)), Lit(cell_str(end))])
+
+
+@pytest.mark.parametrize("text", _NO_SUCH_DATE)
+def test_date_diff_days_refuses_text_that_names_no_day(text: str) -> None:
+    want = EvalError(TYPE_ERROR, f"dateDiffDays: '{text}' is not YYYY-MM-DD[...]")
+    assert _refusal(_diff(text, "2026-12-25")) == want
+    assert _refusal(_diff("2026-12-25", text)) == want
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "want"),
+    [
+        ("1970-01-01", "1969-12-31", -1),
+        ("2024-02-28", "2024-03-01", 2),
+        ("0000-01-01", "1970-01-01", 719528),
+        ("0000-01-01", "9999-12-31", 3652424),
+        # What follows the first ten characters is not read.
+        ("2026-12-24\u65e5", "2026-12-25 25:61\U0001f600", 1),
+    ],
+)
+def test_date_diff_days_answers(start: str, end: str, want: int) -> None:
+    assert _answer(_diff(start, end)) == cell_int(want)

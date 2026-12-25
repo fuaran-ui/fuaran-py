@@ -809,7 +809,7 @@ def _apply_power(fn: str, args: list[Cell]) -> Result[Cell, EvalError]:  # noqa:
 # ── text as the reference counts it ──────────────────────────────────────────
 #
 # The reference's strings are UTF-16, and every position and length the text functions answer is a
-# count of UTF-16 code units (`length`, `substr`, `indexOf`), the same count a JavaScript host makes.
+# count of UTF-16 code units (`length`, `substr`, `datePart`, `indexOf`), the same count a JavaScript host makes.
 # A Python `str` counts code points, which agree only below U+10000, so an astral character counts
 # two here as it does there. Case mapping is the reference's invariant SIMPLE mapping, one character
 # to one: a character whose full mapping is longer (`ß` upper-cased, `İ` lower-cased) is unchanged,
@@ -951,8 +951,10 @@ def _apply_scalar(fn: str, args: list[Cell]) -> Result[Cell, EvalError]:  # noqa
             if span is None:
                 return Err(EvalError(TYPE_ERROR, f"datePart: unknown part '{part.value}'"))
             lo, ln = span
-            if len(ds) >= lo + ln:
-                i = _text_to_int(ds[lo : lo + ln])
+            # The part stands at a count of UTF-16 units. Half a surrogate pair is no digit.
+            units = _code_units(ds)
+            if len(units) >= lo + ln:
+                i = _text_to_int(units[lo : lo + ln])
                 if i is None:
                     return Err(EvalError(TYPE_ERROR, f"datePart: unparseable component in '{ds}'"))
                 return Ok(cell_int(i))

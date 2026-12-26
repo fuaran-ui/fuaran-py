@@ -489,8 +489,8 @@ _FLOAT_FORM = re.compile(
 
 def _text_to_int(s: str) -> int | None:
     """The int32 a text holds: an optional sign and ASCII digits, white space allowed around them. The
-    one integer reading of text: a cast to int and ``datePart`` both call it. The digits past the
-    leading zeros are counted before ``int`` reads them, because it raises on a very long text."""
+    reading a cast to int makes; ``datePart`` reads digits alone. The digits past the leading zeros are
+    counted before ``int`` reads them, because it raises on a very long text."""
     m = _INT_FORM.fullmatch(s.strip(_ASCII_SPACES))
     digits = "" if m is None else m[2].lstrip("0")
     if m is None or len(digits) > 10:
@@ -828,7 +828,7 @@ def _code_units(s: str) -> str:
 
 
 def _from_code_units(units: str) -> str:
-    """Rejoin every surrogate pair; a lone surrogate (a cut through a pair) stays, as it does there."""
+    """Rejoin every surrogate pair; half a pair that stands alone in the text stays, as it does there."""
     return units.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "surrogatepass")
 
 
@@ -934,8 +934,12 @@ def _apply_scalar(fn: str, args: list[Cell]) -> Result[Cell, EvalError]:  # noqa
             stv, lnv = int(start.value), int(length.value)  # type: ignore[arg-type]
             units = _code_units(str(s.value))
             st = max(0, min(stv, len(units)))
-            ln = max(0, min(lnv, len(units) - st))
-            return Ok(cell_str(_from_code_units(units[st : st + ln])))
+            end = st + max(0, min(lnv, len(units) - st))
+            for at in (st, end):
+                # Half a character above U+FFFF is no text, so a cut through one is refused, the start first.
+                if "\ud800" <= units[at - 1 : at] <= "\udbff" and "\udc00" <= units[at : at + 1] <= "\udfff":
+                    return Err(EvalError(TYPE_ERROR, f"substr: a cut at position {at} splits a character above U+FFFF"))
+            return Ok(cell_str(_from_code_units(units[st:end])))
         return Err(EvalError(TYPE_ERROR, "substr expects (string, int, int)"))
     if fn == "datePart":
         a = arity(2)
@@ -951,14 +955,13 @@ def _apply_scalar(fn: str, args: list[Cell]) -> Result[Cell, EvalError]:  # noqa
             if span is None:
                 return Err(EvalError(TYPE_ERROR, f"datePart: unknown part '{part.value}'"))
             lo, ln = span
-            # The part stands at a count of UTF-16 units. Half a surrogate pair is no digit.
             units = _code_units(ds)
-            if len(units) >= lo + ln:
-                i = _text_to_int(units[lo : lo + ln])
-                if i is None:
-                    return Err(EvalError(TYPE_ERROR, f"datePart: unparseable component in '{ds}'"))
-                return Ok(cell_int(i))
-            return Err(EvalError(TYPE_ERROR, f"datePart: '{ds}' too short for {part.value}"))
+            if len(units) < lo + ln:
+                return Err(EvalError(TYPE_ERROR, f"datePart: '{ds}' too short for {part.value}"))
+            digits = units[lo : lo + ln]
+            if not (digits.isascii() and digits.isdigit()):
+                return Err(EvalError(TYPE_ERROR, f"datePart: unparseable component in '{ds}'"))
+            return Ok(cell_int(int(digits)))
         return Err(EvalError(TYPE_ERROR, "datePart expects (string part, date/timestamp/string)"))
     if fn == "concat":
         # fuaran-core#90 — variadic (at least one argument); any null argument propagates

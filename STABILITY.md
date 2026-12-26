@@ -47,18 +47,35 @@ corpus, not by this file.
 - **A timestamp to `date`** answers its UTC day, where it was refused.
 - A decimal outside the band to `int` was refused as `TYPE_ERROR`, and a `mean`, `median` or `stddev` over a decimal past
   the float range as `AGG_ERROR`; their code is now `OVERFLOW_ERROR` and their text is unchanged.
-- **`datePart` over text** reads its slice as a cast to `int` does.
+- **`datePart` over text** refuses a slice that a cast to `int` refuses. Phase 3268, below, refuses every slice that is not
+  all digits.
 - Every other cast answers, and is refused, as it was.
 
 ### breaking (evaluator) — `datePart` counts UTF-16 units, as the reference does (Phase 3267)
 
 - **`datePart` over text that holds a character above U+FFFF** finds the year, month or day at a count of UTF-16 units,
   where such a character is two; it was counted as one. The month of `😀26-12-25`, which was refused, is now `12`. The
-  month of `202😀-12-25`, which was `12`, is now read from the characters `-1`. A part that would cut such a character in
+  month of `202😀-12-25`, which was `12`, is now looked for in the characters `-1`. A part that would cut such a character in
   two is refused as `EvalError("TYPE_ERROR", "datePart: unparseable component in '<text>'")`. Whether a text is too short
   is judged by the same count.
 - Every other text, canonical dates and instants included, answers as it did. `dateDiffDays` does not change.
 - The corpus snapshot gains 100 parity vectors for the two functions.
+
+### breaking (evaluator) — `datePart` reads digits alone, and `substr` refuses a split character, as the reference does (Phase 3268)
+
+- **`datePart` refuses a year, month or day that is not all ASCII digits**, as
+  `EvalError("TYPE_ERROR", "datePart: unparseable component in '<text>'")`. It read the part as a signed number with white
+  space around it, so the month of `2026--5-07` was `-5`, the year of `+026-12-25` was `26` and the month of `2026- 5-07`
+  was `5`. A part of digits answers as it did, and is not held to a range: the day of `2026-02-31` is `31`.
+- **`substr` refuses a start or an end between the two halves of a character above U+FFFF**, as
+  `EvalError("TYPE_ERROR", "substr: a cut at position <n> splits a character above U+FFFF")`, also where the length is
+  zero or below. It answered half the character, a lone surrogate. The start and the length are held to the text first, as
+  before, and `<n>` counts UTF-16 units.
+- `length`, and `substr` over text with no character above U+FFFF, answer as they did. Half a character that the text
+  already holds is cut as it was.
+- The corpus snapshot gains 35 parity vectors. Three are declared not run, by name: `derive-upper-recent-letters`,
+  `derive-lower-recent-letters` and `derive-lower-i-letters`, because `upper` and `lower` do not yet answer as the
+  reference does.
 
 ### breaking (evaluator) — an integer `mod` takes the dividend's sign, and a float cast to int is bounded
 

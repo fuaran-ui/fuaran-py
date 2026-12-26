@@ -51,6 +51,7 @@ def _vectors() -> list[dict]:
 _NO_EFFECTIVE_N = "this host's evaluator has no weighted aggregate: its codec does not decode an effectiveN group-by"
 _NO_KMEANS = "this host's evaluator has no k-means step: its codec does not decode a kmeans pipeline"
 _NO_INT64 = "this host's table model holds no 64-bit integer column: its codec does not decode an int64 source"
+_NO_CASE = "this host does not yet change case as the reference does (Phase 3269)"
 
 #: The vectors this host does not evaluate, each by name and with its reason (Phase 356's rule: never
 #: a silent skip). A name the family does not carry fails the leg, so the list cannot go stale.
@@ -62,6 +63,9 @@ NOT_RUN = {
     "int64-derive-int-exact": _NO_INT64,
     "err-int64-beside-float": _NO_INT64,
     "effectiven-small-weights": _NO_EFFECTIVE_N,
+    "derive-upper-recent-letters": _NO_CASE,
+    "derive-lower-recent-letters": _NO_CASE,
+    "derive-lower-i-letters": _NO_CASE,
 }
 
 ALL_VECTORS = _vectors()

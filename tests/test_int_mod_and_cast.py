@@ -348,10 +348,9 @@ def _part(part: str, text: str) -> ColExpr:
     return ApplyFn("datePart", [Lit(cell_str(part)), Lit(cell_str(text))])
 
 
-def test_date_part_reads_a_slice_as_a_cast_to_int_reads_a_text() -> None:
-    assert _answer(_part("year", " 202-12-25")) == cell_int(202)
+def test_date_part_reads_digits_alone() -> None:
     assert _answer(_part("month", "2026-12-25")) == cell_int(12)
-    for text in ("1_00-12-25", "\u00a0202-12-25", "202\x00-12-25"):
+    for text in (" 202-12-25", "1_00-12-25", "\u00a0202-12-25", "202\x00-12-25"):
         assert _refusal(_part("year", text)) == EvalError(TYPE_ERROR, f"datePart: unparseable component in '{text}'")
 
 
@@ -439,3 +438,105 @@ def test_date_diff_days_refuses_text_that_names_no_day(text: str) -> None:
 )
 def test_date_diff_days_answers(start: str, end: str, want: int) -> None:
     assert _answer(_diff(start, end)) == cell_int(want)
+
+
+@pytest.mark.parametrize(
+    ("part", "text"),
+    [
+        # A signed part, and one with white space beside its digits.
+        ("year", "+026-12-25"),
+        ("year", "-026-12-25"),
+        ("month", "2026--5-07"),
+        ("month", "2026-+5-07"),
+        ("day", "2026-12-+5"),
+        ("year", " 026-12-25"),
+        ("month", "2026- 5-07"),
+        ("month", "2026-\t5-07"),
+        ("day", "2026-12-5 "),
+        ("month", "2026-0\u0665-07"),
+        # A superscript and a full-width digit, which other readings of a digit take.
+        ("month", "2026-0\u00b2-07"),
+        ("month", "2026-0\uff15-07"),
+        ("month", "\u00e92026-12-25"),
+    ],
+)
+def test_date_part_refuses_a_part_that_is_not_all_digits(part: str, text: str) -> None:
+    assert _refusal(_part(part, text)) == EvalError(TYPE_ERROR, f"datePart: unparseable component in '{text}'")
+
+
+@pytest.mark.parametrize(
+    ("part", "date", "want"),
+    [
+        ("year", Cell("string", "2026-12-25"), 2026),
+        ("month", Cell("date", "2026-05-07"), 5),
+        ("day", Cell("timestamp", "2026-05-07T23:59:59Z"), 7),
+        ("year", Cell("string", "0000-00-00"), 0),
+        # A part is not held to a range.
+        ("month", Cell("string", "2026-99-01"), 99),
+    ],
+)
+def test_date_part_answers_digits(part: str, date: Cell, want: int) -> None:
+    assert _answer(ApplyFn("datePart", [Lit(cell_str(part)), Lit(date)])) == cell_int(want)
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [("", 0), ("abc", 3), ("caf\u00e9", 4), ("\u20ac", 1), ("a\U0001f600b", 4), ("\ud83d", 1), ("\ude00\ud83d", 2)],
+)
+def test_length_counts_utf16_units(text: str, want: int) -> None:
+    assert _answer(ApplyFn("length", [Lit(cell_str(text))])) == cell_int(want)
+
+
+def _cut(text: str, start: int, length: int) -> ColExpr:
+    return ApplyFn("substr", [Lit(cell_str(text)), Lit(cell_int(start)), Lit(cell_int(length))])
+
+
+@pytest.mark.parametrize(
+    ("text", "start", "length", "want"),
+    [
+        # No character above U+FFFF: these answers do not move.
+        ("hello", 1, 3, "ell"),
+        ("hello", -2, 2, "he"),
+        ("hello", 3, 99, "lo"),
+        ("hello", 99, 1, ""),
+        ("hello", 2, 0, ""),
+        ("hello", 2, -1, ""),
+        ("", 0, 1, ""),
+        ("\u00e9\u20ac\uffff", 1, 2, "\u20ac\uffff"),
+        # One above it is two units, taken whole.
+        ("a\U0001f600b", 1, 2, "\U0001f600"),
+        ("a\U0001f600b", 3, 1, "b"),
+        ("\U0001f600hello", 0, 3, "\U0001f600h"),
+        ("a\U0001f600b", 1, 0, ""),
+        ("a\U0001f600b", 3, -1, ""),
+        ("a\U0001f600", 1, 99, "\U0001f600"),
+        ("\U0001f600\U0001f601", 2, 2, "\U0001f601"),
+        # Half a pair the text already holds is no character, so it is cut as any unit is.
+        ("a\ud83db", 1, 1, "\ud83d"),
+        ("a\ud83db", 2, 1, "b"),
+        ("a\ude00b", 1, 1, "\ude00"),
+        ("\ude00\ud83d", 1, 1, "\ud83d"),
+        ("\ud83d\ud83d\ude00", 1, 2, "\U0001f600"),
+    ],
+)
+def test_substr_answers(text: str, start: int, length: int, want: str) -> None:
+    assert _answer(_cut(text, start, length)) == cell_str(want)
+
+
+@pytest.mark.parametrize(
+    ("text", "start", "length", "at"),
+    [
+        ("a\U0001f600b", 2, 2, 2),  # the start
+        ("a\U0001f600b", 1, 1, 2),  # the end
+        ("a\U0001f600b", -5, 2, 2),  # the end, from a start below zero
+        ("a\U0001f600b", 2, 0, 2),  # no length
+        ("a\U0001f600b", 2, -1, 2),  # a negative length
+        ("a\U0001f600b", 2, 99, 2),  # a length past the end
+        ("\U0001f600\U0001f601", 1, 2, 1),  # both: the start is named
+        ("\U0001f600\U0001f601", 0, 3, 3),  # the end alone, inside the second
+        ("\ud83d\ud83d\ude00", 2, 1, 2),  # a pair after a half that stands alone
+    ],
+)
+def test_substr_refuses_a_cut_inside_a_character(text: str, start: int, length: int, at: int) -> None:
+    want = EvalError(TYPE_ERROR, f"substr: a cut at position {at} splits a character above U+FFFF")
+    assert _refusal(_cut(text, start, length)) == want

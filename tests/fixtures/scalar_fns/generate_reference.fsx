@@ -5,7 +5,7 @@
 // The vectors exercise every scalar function the ColExpr wire admits, one block per function, and
 // each answer is computed by the published reference package, never written by hand. A float result
 // is recorded as its IEEE-754 bit pattern so the comparison is exact rather than a text round-trip.
-#r "nuget: Fuaran.Compute.DataFrame, 0.47.0"
+#r "nuget: Fuaran.Compute.DataFrame, 0.57.0"
 
 open System
 open System.IO
@@ -13,7 +13,7 @@ open System.Text.Json.Nodes
 open Fuaran.Core
 open Fuaran.Compute
 
-let producer = "Fuaran.Compute.DataFrame 0.47.0"
+let producer = "Fuaran.Compute.DataFrame 0.57.0"
 
 let s (v: string) = Str v
 let i (v: int) = Int v

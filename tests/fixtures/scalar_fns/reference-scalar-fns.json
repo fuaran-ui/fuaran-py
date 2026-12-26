@@ -1,5 +1,5 @@
 {
-  "producer": "Fuaran.Compute.DataFrame 0.47.0",
+  "producer": "Fuaran.Compute.DataFrame 0.57.0",
   "vectors": [
     {
       "id": "trim-ascii-set",
@@ -1340,7 +1340,7 @@
       ],
       "ok": [
         "str",
-        "İ"
+        "i"
       ]
     },
     {

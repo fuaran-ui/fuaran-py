@@ -73,9 +73,24 @@ corpus, not by this file.
   before, and `<n>` counts UTF-16 units.
 - `length`, and `substr` over text with no character above U+FFFF, answer as they did. Half a character that the text
   already holds is cut as it was.
-- The corpus snapshot gains 35 parity vectors. Three are declared not run, by name: `derive-upper-recent-letters`,
-  `derive-lower-recent-letters` and `derive-lower-i-letters`, because `upper` and `lower` do not yet answer as the
-  reference does.
+- The corpus snapshot gains 35 parity vectors.
+
+### breaking (evaluator) — `upper` and `lower` answer from the reference's table (Phase 3269)
+
+- **`upper` and `lower` map one character to one character by the reference's fixed table**, the simple case mapping of
+  Unicode 16.0.0, and ask the interpreter nothing, so every Python answers the same. What moves:
+  - `lower` of `İ` (U+0130) is `i`, where it was unchanged.
+  - `upper` of the 27 small Greek letters with an iota beneath them that have one capital is that capital: `ᾳ` answers
+    `ᾼ`, where it was unchanged.
+  - A letter that Unicode paired in version 16, such as U+0264, is mapped, where an interpreter with older data left it;
+    one paired later, such as U+A7CF, is unchanged, where an interpreter with newer data maps it.
+- Two lone surrogates that stand together as a pair are read as the one character, as every other text function reads
+  them. One that stands alone is unchanged.
+- ASCII text, and every other letter, answers as it did: `upper` of `straße` is `STRAßE`. `length` does not move.
+- The parity vectors `derive-upper-recent-letters`, `derive-lower-recent-letters` and `derive-lower-i-letters` run and
+  hold.
+- The wheel and the source distribution ship `NOTICE` beside `LICENSE`: the package holds the case table, made from
+  Unicode data under the Unicode License v3.
 
 ### breaking (evaluator) — an integer `mod` takes the dividend's sign, and a float cast to int is bounded
 

@@ -109,6 +109,7 @@ from .model import (
     is_null,
     type_of,
 )
+from .text_case import change_case
 from .unit import (
     DIMENSIONLESS,
     UnitOfMeasure,
@@ -811,9 +812,7 @@ def _apply_power(fn: str, args: list[Cell]) -> Result[Cell, EvalError]:  # noqa:
 # The reference's strings are UTF-16, and every position and length the text functions answer is a
 # count of UTF-16 code units (`length`, `substr`, `datePart`, `indexOf`), the same count a JavaScript host makes.
 # A Python `str` counts code points, which agree only below U+10000, so an astral character counts
-# two here as it does there. Case mapping is the reference's invariant SIMPLE mapping, one character
-# to one: a character whose full mapping is longer (`ß` upper-cased, `İ` lower-cased) is unchanged,
-# and no mapping depends on its neighbours (Python's final-sigma rule is contextual).
+# two here as it does there. Case is the reference's too, from its own table (`text_case`).
 
 _TRIM_SET = " \t\r\n"  # pinned ASCII set: never str.strip()'s Unicode whitespace
 
@@ -830,16 +829,6 @@ def _code_units(s: str) -> str:
 def _from_code_units(units: str) -> str:
     """Rejoin every surrogate pair; half a pair that stands alone in the text stays, as it does there."""
     return units.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "surrogatepass")
-
-
-def _simple_case(s: str, upper: bool) -> str:  # noqa: FBT001
-    if s.isascii():
-        return s.upper() if upper else s.lower()
-    out = []
-    for ch in s:
-        m = ch.upper() if upper else ch.lower()
-        out.append(m if len(m) == 1 else ch)
-    return "".join(out)
 
 
 def _days_of_civil_text(s: str) -> int | None:
@@ -922,7 +911,7 @@ def _apply_scalar(fn: str, args: list[Cell]) -> Result[Cell, EvalError]:  # noqa
             return Ok(cell_int(len(_code_units(text))))
         if fn == "trim":
             return Ok(cell_str(text.strip(_TRIM_SET)))
-        return Ok(cell_str(_simple_case(text, fn == "upper")))
+        return Ok(cell_str(change_case(fn, text)))
     if fn == "substr":
         a = arity(3)
         if a is not None:

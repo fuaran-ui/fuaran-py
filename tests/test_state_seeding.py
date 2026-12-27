@@ -193,6 +193,17 @@ def test_rule4_the_first_declaration_wins() -> None:
     assert seed_of(box(second, first), "k") == (2, True), "reversing the pair did not reverse the winner"
 
 
+def test_rule4_the_first_slot_argument_is_the_first_by_its_names_units() -> None:
+    """Phase 3285: tree order is the wire's, whose keys stand by UTF-16 unit."""
+    args = {
+        name: {"$type": "SlotArg", "tree": json.loads(metric(node_id, "k", f'"defaultValue":{seed},'))}
+        for name, node_id, seed in [("\uff21", "second", 2), ("\U0001f600", "first", 1)]
+    }
+    ref = decode_node(json.dumps({"id": "r", "kind": {"$type": "FragmentRef", "name": "f", "args": args}}))
+    assert ref.ok
+    assert collect_state_seeds(ref.value) == {"k": 1}
+
+
 def test_rule4_an_empty_declaration_declares_nothing() -> None:
     """Rule 4, second half. The empty declaration must not WIN the race, or a
     badge spelling ``"defaultValue": []`` before the grid that carries the rows

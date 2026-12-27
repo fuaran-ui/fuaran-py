@@ -91,6 +91,13 @@ def test_slot_arguments_are_read_in_key_order_and_value_arguments_hold_nothing()
     ]
 
 
+def test_slot_arguments_are_read_in_the_order_of_their_names_units() -> None:
+    """Phase 3285: by UTF-16 unit, the wire's key order: an emoji stands before U+FF21."""
+    args = Obj(None, {name: Obj("SlotArg", {"tree": _md(name)}) for name in ["\uff21", "\U0001f600", "a"]})
+    ref = Node("ref", Obj("FragmentRef", {"args": args, "name": "f"}), {})
+    assert [s.node.id for s in slots(ref)] == ["a", "\U0001f600", "\uff21"]
+
+
 def test_each_reach_selects_its_classes() -> None:
     decl = Node("decl", Obj("FragmentDecl", {"body": _md("body"), "name": "f"}), {})
     box = _with_envelope("box", Obj("Box", {"children": Arr([_md("c"), decl])}))

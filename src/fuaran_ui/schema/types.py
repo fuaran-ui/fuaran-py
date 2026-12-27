@@ -28,7 +28,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol, runtime_checkable
 
-from ..canonical import encode_value
+from ..canonical import encode_value, utf16_order_key
 from ..model import Arr, Obj, Value
 from ..model import Node as WireNode
 from . import generated as _g
@@ -3442,7 +3442,9 @@ def _row_feed_value(value: Any) -> Any:
     if not isinstance(value, (list, tuple)):
         return value
     return [
-        {k: _row_cell(row[k], i, k) for k in sorted(row) if row[k] is not None} if isinstance(row, dict) else row
+        {k: _row_cell(row[k], i, k) for k in sorted(row, key=utf16_order_key) if row[k] is not None}
+        if isinstance(row, dict)
+        else row
         for i, row in enumerate(value)
     ]
 

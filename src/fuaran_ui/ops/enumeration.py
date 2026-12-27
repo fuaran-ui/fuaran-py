@@ -40,6 +40,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 
+from ..canonical import utf16_order_key
 from ..model import Arr, Node, Obj, Value
 from ..schema.generated import KIND_FIELDS, NODE_FIELDS, RECORD_FIELDS, UNION_CASE_FIELDS, F, T
 
@@ -176,7 +177,7 @@ class _Bag:
 
     def read(self, value: Value) -> Iterator[tuple[Node, tuple[str | int, ...]]]:
         if isinstance(value, Obj):
-            for key in sorted(value.fields):
+            for key in sorted(value.fields, key=utf16_order_key):
                 arg = value.fields[key]
                 if isinstance(arg, Obj):
                     for member in self.cases.get(arg.tag or "", ()):

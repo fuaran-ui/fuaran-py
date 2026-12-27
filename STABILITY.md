@@ -113,6 +113,20 @@ corpus, not by this file.
   every order of text that holds no character above U+FFFF.
 - A key order in a grid edit that holds a lone surrogate is answered, where it raised a Python exception.
 
+### breaking — names are ordered by UTF-16 unit, as the reference orders them (Phase 3285)
+
+- **A source with no `schema` has its columns in the order of their names' UTF-16 units**, where they were in the order
+  of their characters. Two names part only where, at the first character they differ in, one holds a character above
+  U+FFFF and the other U+E000 to U+FFFF: the first now stands before the second. The column `😀` (U+1F600) stands before
+  `Ａ` (U+FF21), where it stood after. It is so for a source written as columns and for one written as rows.
+- What moves with it: the `schema` such a source is written back with, the columns of every table computed from it, and
+  so the canonical bytes, and any digest, of a document that holds one. Of two columns whose type cannot be inferred,
+  the refusal names the first in the new order.
+- Four other places read names in the same order now, and move for the same names only: the first undeclared field an
+  elicitation answer is refused for, the first cell a row feed is refused for, the slot arguments of a node
+  (`fuaran_ui.ops.enumeration`), and which slot argument declares a state key first.
+- Names that hold no character above U+FFFF keep their order, and a source that states its `schema` answers as it did.
+
 ### breaking (evaluator) — an integer `mod` takes the dividend's sign, and a float cast to int is bounded
 
 - `mod` of two ints is the remainder of a truncating division, as the reference's is: `-7 mod 3` is `-1`, where it

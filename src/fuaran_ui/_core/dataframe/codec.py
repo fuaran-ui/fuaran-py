@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from ...canonical import encode_value
+from ...canonical import encode_value, utf16_order_key
 from ...model import Arr, Obj, Value
 from ...result import INVALID_JSON
 from ...shapeguard import check_shape, load_bounded
@@ -790,9 +790,10 @@ def _infer_column_type(name: str, values: list) -> Result[str, ColumnError]:
 
 def decode_source_json(el: object) -> Result[DataSource, ColumnError]:
     # fuaran-core#88 — `schema` may be OMITTED on an EMBEDDED source (inferred
-    # per `_infer_column_type`, columns in Ordinal key order); a `ref` source
-    # still requires it (no cells to infer from). The canonical encoder always
-    # emits the explicit schema, so the shorthand normalises on re-encode.
+    # per `_infer_column_type`, columns in the order of their names' UTF-16
+    # units); a `ref` source still requires it (no cells to infer from). The
+    # canonical encoder always emits the explicit schema, so the shorthand
+    # normalises on re-encode.
     fields: list[Field] | None = None
     if isinstance(el, dict) and "schema" in el:
         rschema = decode_schema(el["schema"])
@@ -817,7 +818,7 @@ def decode_source_json(el: object) -> Result[DataSource, ColumnError]:
         if not isinstance(columns_obj, dict):
             return _err(MALFORMED_SHAPE, "columns: expected object")
         fields = []
-        for name in sorted(columns_obj):
+        for name in sorted(columns_obj, key=utf16_order_key):
             rparts = _column_parts(name, columns_obj[name])
             if not rparts.ok:
                 return rparts  # type: ignore[return-value]

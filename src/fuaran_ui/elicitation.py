@@ -21,7 +21,7 @@ import json
 import math
 from dataclasses import dataclass
 
-from .canonical import encode_value
+from .canonical import encode_value, utf16_order_key
 from .model import Arr, Node, Obj, Value, from_json
 from .ops.enumeration import KEYED, walk
 from .result import (
@@ -279,7 +279,7 @@ def _decode_contract(raw: object, path: str) -> Contract:
 def _validate_answer(answer: dict, contract: Contract, path_prefix: str) -> None:
     """Run the §18.4 answer validation (undeclared keys first, then each field in order)."""
     declared = {f.name for f in contract.fields}
-    for key in sorted(answer):
+    for key in sorted(answer, key=utf16_order_key):
         if key not in declared:
             _fail(ANSWER_UNDECLARED_FIELD, f"{path_prefix}.{key}", f"undeclared answer key '{key}'")
     for field in contract.fields:

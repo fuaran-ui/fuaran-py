@@ -107,6 +107,17 @@ def test_answer_doc_accept_and_reject() -> None:
     assert not type_mismatch.ok and type_mismatch.error.code == ANSWER_TYPE_MISMATCH
 
 
+def test_the_first_undeclared_answer_field_is_the_first_by_its_units() -> None:
+    """Phase 3285: the answer's keys are read in Ordinal order (WIRE_FORMAT 18.4), by UTF-16 unit."""
+    contract = (
+        '"contract":{"fields":[{"name":"rating","nodeId":"n","required":false,'
+        '"space":{"$type":"anyString"},"stateKey":"r"}]}'
+    )
+    refused = decode_answer_doc('{"answer":{"\uff21":1,"\U0001f600":1},' + contract + "}")
+    assert not refused.ok
+    assert refused.error.path == "$.answer.\U0001f600"
+
+
 def test_int_satisfies_float_range() -> None:
     # JSON has one number type — a whole-valued number satisfies a floatRange (§18.4).
     contract = (

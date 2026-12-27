@@ -53,7 +53,7 @@ import json
 from dataclasses import replace
 from typing import cast
 
-from ..canonical import encode_value
+from ..canonical import encode_value, utf16_order_key
 from ..model import Arr, Node, Obj, Value
 from ..schema.decode import _decode_select_option_array, _Fail
 from ..schema.generated import KIND_FIELDS, NODE_FIELDS, RECORD_FIELDS, UNION_CASE_FIELDS, F, T
@@ -157,7 +157,7 @@ def _walk_typed(value: Value, t: T, seeds: BindingSeeds) -> None:
             _walk_typed(item, t.of, seeds)
         return
     if t.kind == "map" and t.of is not None and isinstance(value, Obj) and value.tag is None:
-        for name in sorted(value.fields):
+        for name in sorted(value.fields, key=utf16_order_key):
             _walk_typed(value.fields[name], t.of, seeds)
         return
     if t.kind == "record" and isinstance(value, Obj) and t.name in RECORD_FIELDS:

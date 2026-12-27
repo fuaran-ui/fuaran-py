@@ -28,6 +28,8 @@ import warnings
 import pytest
 
 from _corpus import CORPUS_ROOT
+from fuaran_ui import decode_node, encode_node
+from fuaran_ui._core.dataframe.codec import decode_source_json
 from fuaran_ui._core.dataframe.evaluate import _compare_text
 from fuaran_ui.canonical import utf16_order_key
 from fuaran_ui.dataframe import (
@@ -271,3 +273,55 @@ def test_the_order_of_text_is_the_order_of_its_units() -> None:
     lone_high, lone_low = "\ud83d", "\ude00"
     assert _compare_text("\ud7ff", lone_high) == _compare_text(lone_high, "\U0001f600") == -1
     assert _compare_text("\U0001f600", lone_low) == _compare_text(lone_low, "\ue000") == -1
+
+
+def _inferred(source: object) -> list[str]:
+    """The column order a source with no schema is given, inside a node's transform."""
+    kind = {"$type": "Metric", "label": "L", "value": {"$type": "Transform", "pipeline": [], "source": source}}
+    decoded = decode_node(json.dumps({"id": "m", "kind": kind}))
+    assert decoded.ok, decoded.error
+    return [f["name"] for f in json.loads(encode_node(decoded.value))["kind"]["value"]["source"]["schema"]]
+
+
+@pytest.mark.parametrize("form", ["columns", "rows"])
+def test_inferred_columns_stand_in_the_order_of_their_names_units(form: str) -> None:
+    """Phase 3285: with no schema, the columns are the names by UTF-16 unit."""
+    names = _IN_ORDER[::-1]
+    columns = {"columns": {name: [1] for name in names}}
+    assert _inferred(columns if form == "columns" else [dict.fromkeys(names, 1)]) == _IN_ORDER
+
+
+def test_a_source_decoded_alone_infers_the_same_order() -> None:
+    """Phase 3285: the table's columns stand as its schema does."""
+    names = _IN_ORDER[::-1]
+    decoded = decode_source(json.dumps({"columns": {name: [1] for name in names}}))
+    assert decoded.ok and isinstance(decoded.value, Embedded)
+    assert [c.name for c in decoded.value.table.columns] == _IN_ORDER
+
+
+@pytest.mark.parametrize("opening", ["", "ab"])
+@pytest.mark.parametrize("other", ["\ue000", "\uff21", "\uffff"], ids=ascii)
+def test_the_first_column_that_cannot_be_inferred_is_the_one_named(opening: str, other: str) -> None:
+    """Phase 3285: of two such columns, the refusal names the first in the order of the units."""
+    emoji = f"{opening}\U0001f600"
+    refused = decode_source(json.dumps({"columns": {f"{opening}{other}": [None], emoji: [None]}}))
+    assert not refused.ok
+    assert refused.error.detail.startswith(f"{emoji}: cannot infer")
+
+
+def test_names_with_no_character_above_the_bmp_keep_their_order() -> None:
+    """Phase 3285: those are inferred in the order of their characters, as they were."""
+    draw = random.Random(3285)
+    for _ in range(500):
+        names = ["".join(draw.choices("aZ0\u00e9\ud7ff\ue000\uff21\uffff", k=draw.randrange(1, 5))) for _ in range(6)]
+        assert _inferred({"columns": {name: [1] for name in names}}) == sorted(set(names)), names
+
+
+def test_a_lone_surrogate_in_a_name_is_answered_or_refused() -> None:
+    """Phase 3285: JSON text never holds one, but a source built in the process can."""
+    lone = "\ud83d"
+    answered = decode_source_json({"columns": {"\U0001f600": [1], lone: [1], "\uff21": [1], "a": [1]}})
+    assert answered.ok and isinstance(answered.value, Embedded)
+    assert [c.name for c in answered.value.table.columns] == ["a", lone, "\U0001f600", "\uff21"]
+    refused = decode_source_json({"columns": {"\uff21": [None], lone: [None]}})
+    assert not refused.ok and refused.error.detail.startswith(lone)

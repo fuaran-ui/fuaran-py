@@ -53,6 +53,14 @@ def test_row_encode_vector(vector: dict) -> None:
         assert encode_rows(rows) == vector["expected"]
 
 
+def test_the_first_refused_cell_is_the_first_by_its_columns_units() -> None:
+    """Phase 3285: a row's cells are read by UTF-16 unit: an emoji stands before U+FF21."""
+    naive = dt.datetime(2026, 1, 1)
+    with pytest.raises(RowCellRefused) as caught:
+        encode_rows([{"\uff21": naive, "\U0001f600": naive}])
+    assert caught.value.key == "\U0001f600"
+
+
 def test_a_chart_source_refuses_through_the_row_feed() -> None:
     chart = Chart(kind="Line", source=Static([{"at": dt.datetime(2026, 1, 1)}]), x_field="x", y_fields=["y"])
     with pytest.raises(RowCellRefused, match="row 0, cell 'at'"):

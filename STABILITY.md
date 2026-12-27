@@ -92,6 +92,15 @@ corpus, not by this file.
 - The wheel and the source distribution ship `NOTICE` beside `LICENSE`: the package holds the case table, made from
   Unicode data under the Unicode License v3.
 
+### breaking (evaluator) — a float that is not finite becomes its token, and a timestamp refusal names no unit (Phase 3277)
+
+- **A NaN or an infinity as text** is `"NaN"`, `"Infinity"` or `"-Infinity"`, the quote marks part of the text, as the
+  reference writes it. It was `nan`, `inf` or `-inf`. This is the answer of a cast to `string` and of `concat`, the name
+  of a pivot's column over such a value, and the word a refusal prints for one.
+- **A cell that is neither text nor a timestamp, cast to `timestamp_ms`, `timestamp_us` or `timestamp_ns`**, is refused
+  as `EvalError("TYPE_ERROR", "cannot cast to timestamp")`, where the text named the unit.
+- Every finite float, and every other cast, answers and is refused as it was.
+
 ### breaking (evaluator) — an integer `mod` takes the dividend's sign, and a float cast to int is bounded
 
 - `mod` of two ints is the remainder of a truncating division, as the reference's is: `-7 mod 3` is `-1`, where it

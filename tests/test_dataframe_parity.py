@@ -21,19 +21,33 @@ reads ``CORPUS_ROOT`` and never skips.
 from __future__ import annotations
 
 import json
+import math
 import warnings
 
 import pytest
 
 from _corpus import CORPUS_ROOT
 from fuaran_ui.dataframe import (
+    ApplyFn,
+    Cast,
+    Cell,
+    ColExpr,
+    Column,
+    Derive,
     Embedded,
+    EvalError,
+    Lit,
+    Table,
+    cell_float,
+    cell_int,
+    cell_str,
     decode_pipeline,
     decode_source,
     encode_pipeline,
     encode_source,
     eval_pipeline,
 )
+from fuaran_ui.dataframe.model import TYPE_ERROR
 
 FAMILY = "dataframeParity"
 
@@ -141,3 +155,25 @@ def test_a_standard_deviation_answers_small_values() -> None:
     assert _evaluated(group, "decimal", f'["{zeros}1","{zeros}3"]')["sd"] == [1e-200]
     means = _evaluated(window, "float", floats)["m"]
     assert [means[1], means[3]] == [2e-200, 4e-310]
+
+
+def _derived(expr: ColExpr) -> object:
+    """What ``expr`` answers over a one-row table: its cell, or its refusal."""
+    table = Table([("k", "int")], [Column("k", "int", [cell_int(1)])])
+    result = eval_pipeline([Derive("o", expr)], table)
+    return result.value.columns[1].cells[0] if result.ok else result.error
+
+
+@pytest.mark.parametrize(("f", "text"), [(math.nan, '"NaN"'), (math.inf, '"Infinity"'), (-math.inf, '"-Infinity"')])
+def test_a_float_that_is_not_finite_is_written_as_its_token(f: float, text: str) -> None:
+    """Phase 3277: the quote marks are part of the text, wherever a cell becomes text."""
+    lit = Lit(cell_float(f))
+    assert _derived(Cast("string", lit)) == cell_str(text)
+    assert _derived(ApplyFn("concat", [Lit(cell_str("a")), lit, Lit(cell_float(1.5))])) == cell_str(f"a{text}1.5")
+
+
+@pytest.mark.parametrize("ty", ["timestamp", "timestamp_ms", "timestamp_us", "timestamp_ns"])
+@pytest.mark.parametrize("cell", [cell_int(1), cell_float(1.5), Cell("bool", True), Cell("date", "2026-12-27")])
+def test_a_cast_to_any_timestamp_unit_is_refused_in_the_same_words(ty: str, cell: Cell) -> None:
+    """Phase 3277: the refusal does not name the unit."""
+    assert _derived(Cast(ty, Lit(cell))) == EvalError(TYPE_ERROR, "cannot cast to timestamp")

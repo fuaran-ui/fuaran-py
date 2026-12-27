@@ -33,7 +33,7 @@ import sys
 from collections.abc import Callable
 from functools import cmp_to_key
 
-from ...canonical import format_finite_double
+from ...canonical import encode_value, format_finite_double
 from . import decimal_text
 from .codec import _days_in_month, _instant_fraction_digits
 from .model import (
@@ -190,11 +190,12 @@ def _unknown(name: str, cols: Schema) -> Err[EvalError]:
 
 
 def cell_string(c: Cell) -> str:
-    """The canonical string of a cell (float via the shared cross-host layout)."""
+    """The canonical string of a cell (float via the shared cross-host layout: one that is not finite is
+    its token with the quote marks part of the text, ``"NaN"``)."""
     if c.kind == INT:
         return str(c.value)
     if c.kind == FLOAT:
-        return format_finite_double(float(c.value))  # type: ignore[arg-type]
+        return encode_value(float(c.value))  # type: ignore[arg-type]
     if c.kind == BOOL:
         return "true" if c.value else "false"
     if c.kind == DECIMAL:
@@ -587,7 +588,7 @@ def _cast_cell(ty: str, c: Cell) -> Result[Cell, EvalError]:  # noqa: C901, PLR0
                     EvalError(TYPE_ERROR, f"cannot cast '{c.value}' to timestamp: not a canonical instant of its unit")
                 )
             return Ok(cell_timestamp(str(c.value)))
-        return Err(EvalError(TYPE_ERROR, f"cannot cast to {ty}"))
+        return Err(EvalError(TYPE_ERROR, "cannot cast to timestamp"))
     return Err(EvalError(TYPE_ERROR, f"unknown cast type {ty}"))
 
 

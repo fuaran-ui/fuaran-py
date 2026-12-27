@@ -174,7 +174,7 @@ def _bits(c: Cell) -> object:
         ("bool", Cell("string", "true"), TYPE_ERROR, "cannot cast to bool"),
         ("date", Cell("int", 1), TYPE_ERROR, "cannot cast to date"),
         ("timestamp", Cell("date", "2026-12-25"), TYPE_ERROR, "cannot cast to timestamp"),
-        ("timestamp_ms", Cell("int", 1), TYPE_ERROR, "cannot cast to timestamp_ms"),
+        ("timestamp_ms", Cell("int", 1), TYPE_ERROR, "cannot cast to timestamp"),
         ("decimal", Cell("string", "1e3x"), TYPE_ERROR, "cannot cast '1e3x' to decimal"),
         ("decimal", Cell("float", math.inf), TYPE_ERROR, "cannot cast a non-finite float to decimal"),
     ],

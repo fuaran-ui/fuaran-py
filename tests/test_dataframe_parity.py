@@ -196,7 +196,8 @@ def test_a_cast_to_any_timestamp_unit_is_refused_in_the_same_words(ty: str, cell
 #: their characters.
 _IN_ORDER = [
     *["", "A", "a", "ab", "a\u00e9", "a\ud7ff", "a\U0001f600", "a\ue000", "a\uff21", "a\uffff", "b", "\u00e9"],
-    *["\ud7ff", "\U00010000", "\U0001f600", "\U0001f600a", "\U0001f601", "\U0010ffff", "\ue000", "\uff21", "\uff21a", "\uffff"],
+    *["\ud7ff", "\U00010000"],
+    *["\U0001f600", "\U0001f600a", "\U0001f601", "\U0010ffff", "\ue000", "\uff21", "\uff21a", "\uffff"],
 ]
 
 

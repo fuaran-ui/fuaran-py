@@ -19,11 +19,13 @@ import pytest
 
 from _corpus import AUTHORITY_ROOT
 from fuaran_ui.canonical import encode_value
-from fuaran_ui.dataframe import Embedded, Ok, Table, decode_source_json, encode_source
+from fuaran_ui.dataframe import Column, Embedded, Ok, Table, cell_int, cell_str, decode_source_json, encode_source
 from fuaran_ui.dataframe.grid_edit import (
     FullRefresh,
     GridEdit,
     GridEditHistory,
+    RowSet,
+    SetColumn,
     apply_op,
     decode_grid_edit,
     decode_grid_edit_json,
@@ -185,3 +187,13 @@ def test_absence_spells_no_identity_declared() -> None:
     r = decode_grid_edit(text)
     assert isinstance(r, Ok)
     assert encode_grid_edit(r.value) == text
+
+
+def test_the_rows_of_a_delta_stand_in_the_order_of_their_keys_units() -> None:
+    """Phase 3278: by UTF-16 unit, a lone surrogate among them, which raised."""
+    keys = ["\uff21", "\U0001f600", "\ude00", "\ud83d", "a"]
+    k = Column("k", "string", [cell_str(key) for key in keys])
+    before = Table([("k", "string"), ("n", "int")], [k, Column("n", "int", [cell_int(0)] * len(keys))])
+    delta = delta_of("k", before, SetColumn(Column("n", "int", [cell_int(1)] * len(keys))))
+    assert isinstance(delta, RowSet)
+    assert [row for row, _ in delta.rows] == ["s:a", "s:\ud83d", "s:\U0001f600", "s:\ude00", "s:\uff21"]

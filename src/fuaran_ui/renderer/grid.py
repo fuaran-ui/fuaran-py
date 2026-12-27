@@ -31,7 +31,10 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cmp_to_key
+from typing import Any
 
+from .._core.dataframe.text_case import change_case
+from ..canonical import utf16_order_key
 from ..model import Arr, Obj, Value
 from .bindings import BindingSourcesLike, as_sources, resolve_scalar_number
 
@@ -128,18 +131,14 @@ def _cell_rank(value: object) -> int:
     return 4
 
 
-def _compare_cells(a: object, b: object) -> int:
-    ra, rb = _cell_rank(a), _cell_rank(b)
-    if ra != rb:
-        return (ra > rb) - (ra < rb)
-    if ra == 3:
-        assert isinstance(a, str) and isinstance(b, str)
-        la, lb = a.lower(), b.lower()
-        return (la > lb) - (la < lb)
-    if ra in (0, 1):
-        assert isinstance(a, (int, float)) and isinstance(b, (int, float))
-        return (a > b) - (a < b)
-    return 0
+def _sort_key(value: object) -> tuple[int, Any]:
+    """A cell's rank, and what orders it within that rank. A text's is the evaluator's own: its
+    lower case from the fixed table, in the order of UTF-16 units (Phase 3279)."""
+    rank = _cell_rank(value)
+    if rank == 3:
+        assert isinstance(value, str)
+        return (rank, utf16_order_key(change_case("lower", value)))
+    return (rank, value)
 
 
 def _row_cell(row: object, field: str) -> object:
@@ -150,7 +149,8 @@ def _row_cell(row: object, field: str) -> object:
 def sort_rows[R](fields: Sequence[str | None], descriptor: tuple[int, str] | None, rows: Sequence[R]) -> list[R]:
     """Sort rows by a descriptor over the columns' ``field`` names. A column index
     outside the set, or a column with no field, leaves the authored order
-    standing. Empty cells sort LAST in both directions; the sort is stable."""
+    standing. Empty cells sort LAST in both directions; the sort is stable. A text
+    column sorts by its lower-cased value, as the evaluator lowers and orders text."""
     if descriptor is None:
         return list(rows)
     column, direction = descriptor
@@ -160,14 +160,16 @@ def sort_rows[R](fields: Sequence[str | None], descriptor: tuple[int, str] | Non
     assert field is not None
     sign = -1 if direction == "desc" else 1
 
-    def compare(a: R, b: R) -> int:
-        ka, kb = _row_cell(a, field), _row_cell(b, field)
-        empty_a, empty_b = _cell_rank(ka) == 4, _cell_rank(kb) == 4
-        if empty_a or empty_b:
-            return int(empty_a) - int(empty_b)
-        return sign * _compare_cells(ka, kb)
+    def compare(a: tuple[int, Any, R], b: tuple[int, Any, R]) -> int:
+        (rank_a, key_a, _), (rank_b, key_b, _) = a, b
+        if rank_a == 4 or rank_b == 4:
+            return (rank_a > rank_b) - (rank_a < rank_b)
+        if rank_a != rank_b:
+            return sign if rank_a > rank_b else -sign
+        return sign * ((key_a > key_b) - (key_a < key_b))
 
-    return sorted(rows, key=cmp_to_key(compare))
+    keyed = [(*_sort_key(_row_cell(row, field)), row) for row in rows]
+    return [row for _, _, row in sorted(keyed, key=cmp_to_key(compare))]
 
 
 # ── Page ─────────────────────────────────────────────────────────────────────

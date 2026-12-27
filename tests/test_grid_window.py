@@ -16,6 +16,7 @@ certified by reading nothing.
 from __future__ import annotations
 
 import json
+import random
 import re
 from pathlib import Path
 from typing import Any
@@ -295,3 +296,87 @@ def test_a_grid_that_neither_sorts_nor_pages_is_unchanged() -> None:
     html = _render(_grid())
     assert _row_ids(html) == [r["id"] for r in _ROWS]
     assert "fuaran-grid-paged" not in html
+
+
+# ── The order of text (Phase 3279) ────────────────────────────────────────────
+#
+# A text column in the grid's order is the column in the order the evaluator
+# gives it, sorted by its lower-cased value. Both sides are rendered grids.
+
+
+def _text_order(texts: list[str], pipeline: list[object], **grid: object) -> list[int]:
+    """The authored index of each row of ``texts``, in the order the grid renders them."""
+    valid = [True] * len(texts)
+    columns = {
+        "i": {"validity": valid, "values": [f"@{i}@" for i in range(len(texts))]},
+        "t": {"validity": valid, "values": texts},
+    }
+    source = {"columns": columns, "schema": [{"name": "i", "type": "string"}, {"name": "t", "type": "string"}]}
+    headers = [{"field": "t", "kind": {"$type": "Text"}, "label": "T"}]
+    headers.append({"field": "i", "kind": {"$type": "Text"}, "label": "I"})
+    transform = {"$type": "Transform", "pipeline": pipeline, "source": source}
+    kind = {"$type": "DataGrid", "columns": headers, "rowKeyField": "i", "source": transform, **grid}
+    return [int(i) for i in re.findall(r">@(\d+)@<", _render({"id": "g", "kind": kind}))]
+
+
+def _grid_order(texts: list[str], direction: str) -> list[int]:
+    return _text_order(texts, [], defaultSort={"column": 0, "direction": direction})
+
+
+def _evaluator_order(texts: list[str], direction: str) -> list[int]:
+    lowered = {"$type": "apply", "fn": "lower", "args": [{"$type": "col", "name": "t"}]}
+    derive = {"$type": "derive", "name": "s", "expr": lowered}
+    return _text_order(texts, [derive, {"$type": "sort", "by": [{"column": "s", "dir": direction}]}])
+
+
+def _drawn_texts(pool: str, lists: int) -> list[list[str]]:
+    draw = random.Random(3279)
+    return [
+        ["".join(draw.choices(pool, k=draw.randint(0, 4))) for _ in range(draw.randint(2, 8))] for _ in range(lists)
+    ]
+
+
+# Letters a runtime's own table may move otherwise, among their neighbours.
+_RARE = (
+    "\u0130iI\u0131\u03a3\u03c2\u03c3\ua7cb\u0264\u0265\ua7ce\ua7cf\ua7d2\ua7d4\ua7da\ua7dc\u019b\u1c89\u1c8a"
+    "\U00010d50\U00010d70\u1e9e\u00df"
+)
+# Either side of the surrogates: UTF-16 orders these otherwise than code points do.
+_WIDE = "\ud7ff\ue000\uff21\ufffd\U00010400\U00010428\U0001f600\U0010ffffaB"
+
+
+@pytest.mark.parametrize("direction", ["asc", "desc"])
+@pytest.mark.parametrize(
+    "lists",
+    [
+        pytest.param([["\u0130a", "ib"]], id="dotted-i"),
+        pytest.param([["\u039f\u0394\u039f\u03a3", "\u03bf\u03b4\u03bf\u03c2"]], id="final-sigma"),
+        pytest.param([["\ua7cba", "\u0265a"]], id="a7cb"),
+        pytest.param([["\ua7cfa", "\ua7ceb"]], id="a7cf"),
+        pytest.param([["\uff21", "\U0001f600"]], id="above-the-bmp"),
+        pytest.param(_drawn_texts(_RARE, 200), id="drawn-rare"),
+        pytest.param(_drawn_texts(_WIDE, 200), id="drawn-wide"),
+    ],
+)
+def test_a_grid_sorts_text_as_the_evaluator_does(lists: list[list[str]], direction: str) -> None:
+    for texts in lists:
+        evaluated = _evaluator_order(texts, direction)
+        assert len(evaluated) == len(texts)
+        assert _grid_order(texts, direction) == evaluated, texts
+
+
+@pytest.mark.parametrize("direction", ["asc", "desc"])
+@pytest.mark.parametrize(
+    "pool", ["abcXYZ019 _-~", "aZ\u00c0\u00e0\u00c9\u00e9\u00df\u00ff\u0178\u0100\u0101\u0141\u0142\u017d\u017e\u017f"]
+)
+def test_a_grid_sorts_ascii_and_latin_text_as_it_did(pool: str, direction: str) -> None:
+    for texts in _drawn_texts(pool, 100):
+        before = sorted(range(len(texts)), key=lambda i: texts[i].lower(), reverse=direction == "desc")
+        assert _grid_order(texts, direction) == before, texts
+
+
+def test_a_lone_surrogate_keeps_its_row() -> None:
+    # The decoder refuses half a pair, but a host's own rows have met no decoder.
+    rows: list[dict[str, Any]] = [{"t": "\ue000"}, {"t": "\ud800"}, {"t": None}, {"t": "A"}]
+    assert [r["t"] for r in sort_rows(["t"], (0, "asc"), rows)] == ["A", "\ud800", "\ue000", None]
+    assert [r["t"] for r in sort_rows(["t"], (0, "desc"), rows)] == ["\ue000", "\ud800", "A", None]

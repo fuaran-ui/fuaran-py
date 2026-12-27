@@ -136,6 +136,18 @@ corpus, not by this file.
   `EvalError("OVERFLOW_ERROR", "float→int cast out of int32 range: <value>")`, where it answered an int no `int` column
   holds. A float inside the band truncates toward zero, as it did.
 
+### breaking (renderer) — a grid sorts text as the evaluator does (Phase 3279)
+
+- A rendered `DataGrid` (and `renderer.grid.sort_rows`) sorts a text column by the text's lower case from the evaluator's
+  fixed table, in the evaluator's order, by UTF-16 unit. It asked `str.lower` and compared code points. So a pipeline that
+  derives `lower` and sorts by it gives exactly the rows the grid shows.
+- **Rows that move** hold a letter the two lower otherwise, or two texts that first differ where one holds a character
+  above U+FFFF and the other U+E000 to U+FFFF. `İa` stands before `ib`, where it stood after; `ΟΔΟΣ` sorts after `οδος`,
+  where the two were equal; U+A7CB sorts as U+0264, its lower case, and so do the other letters Unicode added after this
+  interpreter's data; `😀` stands before `Ａ` (U+FF21).
+- ASCII and Latin text sorts as it did, `İ` aside. Numbers, booleans, empty cells, ties and both directions are unchanged,
+  and so is every signature.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

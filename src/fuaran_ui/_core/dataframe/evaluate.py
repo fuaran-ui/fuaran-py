@@ -33,7 +33,7 @@ import sys
 from collections.abc import Callable
 from functools import cmp_to_key
 
-from ...canonical import encode_value, format_finite_double
+from ...canonical import encode_value, format_finite_double, utf16_order_key
 from . import decimal_text
 from .codec import _days_in_month, _instant_fraction_digits
 from .model import (
@@ -266,6 +266,16 @@ def _compare_float(x: float, y: float) -> int:
     return (x > y) - (x < y)
 
 
+def _compare_text(x: str, y: str) -> int:
+    """The order of text: by UTF-16 unit, as the reference orders it, so a character above U+FFFF
+    stands below U+E000 to U+FFFF. Beside a text that is all ASCII the order by character is the same
+    order, so only two texts that both hold more are encoded."""
+    if x.isascii() or y.isascii():
+        return (x > y) - (x < y)
+    a, b = utf16_order_key(x), utf16_order_key(y)
+    return (a > b) - (a < b)
+
+
 def _compare_cells(a: Cell, b: Cell) -> int | None:
     """Total comparison between two present, same-family cells (``None`` ⇒ incomparable). A decimal
     against a decimal or an int compares EXACTLY; against a float it is incomparable."""
@@ -277,10 +287,9 @@ def _compare_cells(a: Cell, b: Cell) -> int | None:
     if a.kind == BOOL and b.kind == BOOL:
         return (a.value > b.value) - (a.value < b.value)  # type: ignore[operator]
     if a.kind == TIMESTAMP and b.kind == TIMESTAMP:
-        x, y = _instant_key(a.value), _instant_key(b.value)  # type: ignore[arg-type]
-        return (x > y) - (x < y)
+        return _compare_text(_instant_key(a.value), _instant_key(b.value))  # type: ignore[arg-type]
     if a.kind == b.kind and a.kind in (STRING, DATE):
-        return (a.value > b.value) - (a.value < b.value)  # type: ignore[operator]
+        return _compare_text(a.value, b.value)  # type: ignore[arg-type]
     return None
 
 
@@ -2280,7 +2289,7 @@ def _eval_pivot(f: Frame, spec: Pivot) -> Result[Frame, EvalError]:
     # Two on values of one text are the one column they name when the cells are equal (two NaNs);
     # a text shared by cells the comparison keeps apart is refused below, with the index columns.
     on_values: list[Cell] = []
-    for c in sorted(seen_on, key=cell_string):
+    for c in sorted(seen_on, key=lambda on: utf16_order_key(cell_string(on))):
         if not any(cell_string(o) == cell_string(c) and _cell_eq(o, c) for o in on_values):
             on_values.append(c)
     refused = _repeated_output(

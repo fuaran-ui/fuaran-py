@@ -15,7 +15,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
-from ...canonical import encode_value
+from ...canonical import encode_value, utf16_order_key
 from ...model import Arr, Obj, Value
 from . import decimal_text
 from .codec import decode_pipeline_json, encode_transform_value
@@ -282,7 +282,7 @@ def _same(a: Cell, b: Cell) -> bool:
 
 
 def _row_set(scheme: str, rows: list[tuple[str, Literal["added", "changed", "removed"]]]) -> RowSet:
-    return RowSet(scheme, sorted(rows, key=lambda r: r[0].encode("utf-16-be")))
+    return RowSet(scheme, sorted(rows, key=lambda r: utf16_order_key(r[0])))
 
 
 def delta_of(key_field: str, before: Table, op: ColumnOp) -> TableDelta:  # noqa: PLR0911

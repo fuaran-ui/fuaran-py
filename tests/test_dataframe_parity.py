@@ -22,13 +22,18 @@ from __future__ import annotations
 
 import json
 import math
+import random
 import warnings
 
 import pytest
 
 from _corpus import CORPUS_ROOT
+from fuaran_ui._core.dataframe.evaluate import _compare_text
+from fuaran_ui.canonical import utf16_order_key
 from fuaran_ui.dataframe import (
+    Agg,
     ApplyFn,
+    Binary,
     Cast,
     Cell,
     ColExpr,
@@ -36,8 +41,15 @@ from fuaran_ui.dataframe import (
     Derive,
     Embedded,
     EvalError,
+    GroupBy,
     Lit,
+    Pivot,
+    PivotSpec,
+    Sort,
     Table,
+    Transform,
+    Window,
+    WindowSpec,
     cell_float,
     cell_int,
     cell_str,
@@ -177,3 +189,84 @@ def test_a_float_that_is_not_finite_is_written_as_its_token(f: float, text: str)
 def test_a_cast_to_any_timestamp_unit_is_refused_in_the_same_words(ty: str, cell: Cell) -> None:
     """Phase 3277: the refusal does not name the unit."""
     assert _derived(Cast(ty, Lit(cell))) == EvalError(TYPE_ERROR, "cannot cast to timestamp")
+
+
+#: Texts in the reference's order, by UTF-16 unit: a character above U+FFFF stands below U+E000 to
+#: U+FFFF, alone and after a shared opening. The texts that hold none above it stand in the order of
+#: their characters.
+_IN_ORDER = [
+    *["", "A", "a", "ab", "a\u00e9", "a\ud7ff", "a\U0001f600", "a\ue000", "a\uff21", "a\uffff", "b", "\u00e9"],
+    *["\ud7ff", "\U00010000", "\U0001f600", "\U0001f600a", "\U0001f601", "\U0010ffff", "\ue000", "\uff21", "\uff21a", "\uffff"],
+]
+
+
+def _over_the_texts(step: Transform) -> dict[str, list[object]]:
+    """What ``step`` answers over the texts from the last to the first (``x``), one key (``k``) and
+    the place of each text (``n``)."""
+    size = len(_IN_ORDER)
+    columns = [
+        Column("x", "string", [cell_str(s) for s in reversed(_IN_ORDER)]),
+        Column("k", "string", [cell_str("k")] * size),
+        Column("n", "int", [cell_int(i) for i in range(size, 0, -1)]),
+    ]
+    result = eval_pipeline([step], Table([(c.name, c.type) for c in columns], columns))
+    assert result.ok, getattr(result, "error", None)
+    return {c.name: [cell.value for cell in c.cells] for c in result.value.columns}
+
+
+def test_text_is_ordered_as_the_reference_orders_it() -> None:
+    """Phase 3278: every step that orders text orders it by UTF-16 unit."""
+    backwards = _IN_ORDER[::-1]
+    assert _over_the_texts(Sort([("x", "asc")]))["x"] == _IN_ORDER
+    assert _over_the_texts(Sort([("x", "desc")]))["x"] == backwards
+    assert _over_the_texts(Sort([("k", "asc"), ("x", "asc")]))["x"] == _IN_ORDER
+
+    def window(fn: str) -> list[object]:
+        return _over_the_texts(Window(WindowSpec(["k"], [("x", "asc")], fn, "x", "o")))["o"]
+
+    places = list(range(len(_IN_ORDER), 0, -1))
+    assert window("rank") == window("rowNumber") == places
+    assert window("lag") == [*backwards[1:], None]
+    assert window("lead") == [None, *backwards[:-1]]
+    assert list(_over_the_texts(Pivot(PivotSpec(["k"], "x", "n", "min")))) == ["k", *_IN_ORDER]
+
+
+@pytest.mark.parametrize("i", range(len(_IN_ORDER)), ids=ascii)
+def test_two_texts_compare_as_the_reference_compares_them(i: int) -> None:
+    """Phase 3278: the comparisons, ``least`` and ``greatest``, ``min`` and ``max``."""
+    a = cell_str(_IN_ORDER[i])
+    for j, text in enumerate(_IN_ORDER):
+        b = cell_str(text)
+        wants = {"eq": i == j, "ne": i != j, "lt": i < j, "le": i <= j, "gt": i > j, "ge": i >= j}
+        for op, want in wants.items():
+            assert _derived(Binary(op, Lit(a), Lit(b))) == Cell("bool", want), (op, text)
+        low, high = cell_str(_IN_ORDER[min(i, j)]), cell_str(_IN_ORDER[max(i, j)])
+        assert _derived(ApplyFn("least", [Lit(a), Lit(b)])) == low
+        assert _derived(ApplyFn("greatest", [Lit(a), Lit(b)])) == high
+        two = Table([("x", "string")], [Column("x", "string", [a, b])])
+        result = eval_pipeline([GroupBy([], [Agg("lo", "min", "x"), Agg("hi", "max", "x")])], two)
+        assert result.ok
+        assert [c.cells for c in result.value.columns] == [[low], [high]]
+
+
+def test_the_order_of_text_is_the_order_of_its_units() -> None:
+    """Phase 3278: ``_compare_text`` answers the canonical key order for every two texts, a lone
+    surrogate among them, and the order by character where neither holds one above U+FFFF."""
+    below = "\0ab\x7f\x80\u00e9\u07ff\u0800\ud7ff\ue000\uefff\uff21\uffff"
+    every = below + "\ud83d\ude00\U00010000\U0001f600\U0001f601\U0010ffff"
+    draw = random.Random(3278)
+
+    def text(characters: str) -> str:
+        return "".join(draw.choices(characters, k=draw.randrange(5)))
+
+    def order(x: object, y: object) -> int:
+        return (x > y) - (x < y)  # type: ignore[operator]
+
+    for _ in range(20000):
+        a, b = text(every), text(every)
+        assert _compare_text(a, b) == order(utf16_order_key(a), utf16_order_key(b)), (a, b)
+        a, b = text(below), text(below)
+        assert _compare_text(a, b) == order(a, b), (a, b)
+    lone_high, lone_low = "\ud83d", "\ude00"
+    assert _compare_text("\ud7ff", lone_high) == _compare_text(lone_high, "\U0001f600") == -1
+    assert _compare_text("\U0001f600", lone_low) == _compare_text(lone_low, "\ue000") == -1

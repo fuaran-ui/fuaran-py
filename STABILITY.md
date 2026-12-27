@@ -101,6 +101,18 @@ corpus, not by this file.
   as `EvalError("TYPE_ERROR", "cannot cast to timestamp")`, where the text named the unit.
 - Every finite float, and every other cast, answers and is refused as it was.
 
+### breaking (evaluator) — text is ordered by UTF-16 unit, as the reference orders it (Phase 3278)
+
+- **Two texts are ordered by the UTF-16 units of the first character they differ in**, where they were ordered by
+  character. The two part only where one of those characters is above U+FFFF and the other is U+E000 to U+FFFF: the first
+  now stands below the second. `😀` (U+1F600) sorts before `Ａ` (U+FF21), where it sorted after.
+- What moves with it: a sort, the order inside a window (`rank`, `rowNumber`, `lag`, `lead` and the rest), `lt`, `le`,
+  `gt` and `ge` over text, `min` and `max`, `least` and `greatest`, and the order of a pivot's columns. A stored result
+  over such text can differ from one computed now.
+- `eq`, `ne`, `in`, the grouping of rows, a join, `distinct`, `intersect` and `except` answer as they did, and so does
+  every order of text that holds no character above U+FFFF.
+- A key order in a grid edit that holds a lone surrogate is answered, where it raised a Python exception.
+
 ### breaking (evaluator) — an integer `mod` takes the dividend's sign, and a float cast to int is bounded
 
 - `mod` of two ints is the remainder of a truncating division, as the reference's is: `-7 mod 3` is `-1`, where it

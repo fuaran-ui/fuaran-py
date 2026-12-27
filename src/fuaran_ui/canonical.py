@@ -24,6 +24,7 @@ which this function pins.
 from __future__ import annotations
 
 import math
+from codecs import utf_16_be_encode
 
 from .model import Arr, Node, Obj, Value
 
@@ -193,7 +194,7 @@ def utf16_order_key(key: str) -> bytes:
     on a lone surrogate — the decoder refuses one under §20.2 row 6, but a value
     constructed in-process has met no decoder.
     """
-    return key.encode("utf-16-be", errors="surrogatepass")
+    return utf_16_be_encode(key, "surrogatepass")[0]
 
 
 def _write_object(fields: dict[str, Value], out: list[str]) -> None:

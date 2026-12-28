@@ -566,6 +566,14 @@ def _int32_token(v: object) -> int | None:
     return _int32_value(v) if isinstance(v, int) else None
 
 
+def _float_value(v: int | float) -> float | None:
+    """The value as a float, or ``None`` for a whole number past the range of one."""
+    try:
+        return float(v)
+    except OverflowError:
+        return None
+
+
 def _decode_cell_value(col: str, ty: str, v: object) -> Result[Cell, ColumnError]:
     """Decode a present value into a cell of the declared column type. A float column
     accepts an integer token (lossless widening); a timestamp column of any unit reads
@@ -1313,7 +1321,10 @@ def decode_transform(el: object) -> Result[Transform, ColumnError]:  # noqa: C90
                 elif isinstance(v, (int, float)):
                     # The value declares no type: a whole number past int32 is a float, as it
                     # is in an inferred column.
-                    cell = cell_float(float(v))
+                    f = _float_value(v)
+                    if f is None:
+                        return _err(MALFORMED_SHAPE, 'flat filter step: "value" is past the range of a float')
+                    cell = cell_float(f)
                 elif isinstance(v, str):
                     cell = cell_str(v)
                 else:

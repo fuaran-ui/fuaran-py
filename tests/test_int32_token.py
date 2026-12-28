@@ -6,10 +6,12 @@ error the place already gave for a value of the wrong kind."""
 from __future__ import annotations
 
 import json
+import sys
 
 import pytest
 
-from fuaran_ui._core.dataframe.grid_edit import decode_op_json, encode_op
+from fuaran_ui._core.dataframe.codec import decode_pipeline_json
+from fuaran_ui._core.dataframe.grid_edit import decode_grid_edit, decode_op_json, encode_op
 from fuaran_ui.dataframe import Embedded, decode_pipeline, decode_source, eval_pipeline
 from fuaran_ui.dataframe.codec import encode_pipeline
 from fuaran_ui.elicitation import decode_elicitation, encode_elicitation
@@ -266,3 +268,35 @@ def test_authoring_lifts_a_whole_number_past_int32_to_a_float() -> None:
             text = frame({"x": [1]}).filter(predicate).to_pipeline_json()
             assert literal in text
             assert decode_pipeline(text).ok
+
+
+FLOAT_MAX = int(sys.float_info.max)
+PAST_FLOAT = (10**400, -(10**400), 2**1024)
+
+
+def test_a_flat_filter_value_past_the_range_of_a_float_is_refused_and_never_raises() -> None:
+    def step(value: int) -> list[object]:
+        return [{"$type": "filter", "column": "x", "op": "gt", "value": value}]
+
+    def edit(value: int) -> str:
+        op = {"$type": "applyTransform", "pipeline": step(value)}
+        return json.dumps({"$type": "GridEdit", "key": "k", "op": op})
+
+    for n in (FLOAT_MAX, -FLOAT_MAX):
+        assert decode_pipeline_json(step(n)).ok
+        assert decode_grid_edit(edit(n)).ok
+    for n in PAST_FLOAT:
+        r = decode_pipeline_json(step(n))
+        assert not r.ok and r.error.code == "MALFORMED_SHAPE"
+        assert decode_grid_edit(edit(n)).error == 'GridEdit: op: flat filter step: "value" is past the range of a float'
+
+
+def test_a_grid_edit_float_cell_past_the_range_of_a_float_is_refused_and_never_raises() -> None:
+    def edit(value: int) -> str:
+        op = {"$type": "setCell", "col": "x", "row": 0, "value": {"$type": "Float", "v": value}}
+        return json.dumps({"$type": "GridEdit", "key": "k", "op": op})
+
+    for n in (FLOAT_MAX, -FLOAT_MAX):
+        assert decode_grid_edit(edit(n)).ok
+    for n in PAST_FLOAT:
+        assert decode_grid_edit(edit(n)).error == "GridEdit: op: cell: expected float"

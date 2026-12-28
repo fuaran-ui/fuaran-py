@@ -18,7 +18,7 @@ from typing import Literal
 from ...canonical import encode_value, utf16_order_key
 from ...model import Arr, Obj, Value
 from . import decimal_text
-from .codec import _int32_token, decode_pipeline_json, encode_transform_value
+from .codec import _float_value, _int32_token, decode_pipeline_json, encode_transform_value
 from .evaluate import cell_token, eval_pipeline
 from .model import (
     COLUMN_TYPES,
@@ -391,11 +391,8 @@ def _decode_cell(el: object) -> Result[Cell, str]:  # noqa: PLR0911
     if kind == "Int":
         return Ok(Cell(INT, i)) if i is not None else Err("cell: expected int")
     if kind == "Float":
-        return (
-            Ok(Cell(FLOAT, float(v)))
-            if isinstance(v, int | float) and not isinstance(v, bool)
-            else Err("cell: expected float")
-        )
+        f = _float_value(v) if isinstance(v, int | float) and not isinstance(v, bool) else None
+        return Ok(Cell(FLOAT, f)) if f is not None else Err("cell: expected float")
     if kind == "Bool":
         return Ok(Cell("bool", v)) if isinstance(v, bool) else Err("cell: expected bool")
     if kind in ("Str", "Date", "Timestamp"):

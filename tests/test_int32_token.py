@@ -223,6 +223,16 @@ SLOTS = {
         '"holes":[{"$type":"Value","name":"h","space":{"$type":"StringLen","maxLen":9,"minLen":#}}],"name":"n"}}',
         "$.kind.holes[0].space.minLen",
     ),
+    "a hole's default": (
+        '{"id":"d","kind":{"$type":"FragmentDecl","body":{"id":"b","kind":{"$type":"Markdown","text":"t"}},'
+        '"holes":[{"$type":"Value","default":{"$type":"Int","value":#},"name":"h",'
+        '"space":{"$type":"IntRange","max":9,"min":0}}],"name":"n"}}',
+        "$.kind.holes[0].default.value",
+    ),
+    "a fragment's argument": (
+        '{"id":"r","kind":{"$type":"FragmentRef","args":{"rows":{"$type":"Int","value":#}},"name":"n"}}',
+        "$.kind.args.rows.value",
+    ),
 }
 
 

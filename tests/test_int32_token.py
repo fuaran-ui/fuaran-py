@@ -11,7 +11,7 @@ import sys
 import pytest
 
 from fuaran_ui._core.dataframe.codec import decode_pipeline_json
-from fuaran_ui._core.dataframe.grid_edit import decode_grid_edit, decode_op_json, encode_op
+from fuaran_ui._core.dataframe.grid_edit import decode_grid_edit, decode_grid_edit_json, decode_op_json, encode_op
 from fuaran_ui.dataframe import Embedded, decode_pipeline, decode_source, eval_pipeline
 from fuaran_ui.dataframe.codec import encode_pipeline
 from fuaran_ui.elicitation import decode_elicitation, encode_elicitation
@@ -278,25 +278,31 @@ def test_a_flat_filter_value_past_the_range_of_a_float_is_refused_and_never_rais
     def step(value: int) -> list[object]:
         return [{"$type": "filter", "column": "x", "op": "gt", "value": value}]
 
-    def edit(value: int) -> str:
+    def edit(value: int) -> dict[str, object]:
         op = {"$type": "applyTransform", "pipeline": step(value)}
-        return json.dumps({"$type": "GridEdit", "key": "k", "op": op})
+        return {"$type": "GridEdit", "key": "k", "op": op}
 
     for n in (FLOAT_MAX, -FLOAT_MAX):
         assert decode_pipeline_json(step(n)).ok
-        assert decode_grid_edit(edit(n)).ok
+        assert decode_grid_edit_json(edit(n)).ok
     for n in PAST_FLOAT:
         r = decode_pipeline_json(step(n))
         assert not r.ok and r.error.code == "MALFORMED_SHAPE"
-        assert decode_grid_edit(edit(n)).error == 'GridEdit: op: flat filter step: "value" is past the range of a float'
+        refused = decode_grid_edit_json(edit(n))
+        assert refused.error == 'GridEdit: op: flat filter step: "value" is past the range of a float'
+    # As text, a whole number past 2^53 is no number the wire carries (Phase 3291).
+    for n in (FLOAT_MAX, -FLOAT_MAX, *PAST_FLOAT):
+        assert decode_grid_edit(json.dumps(edit(n))).error.startswith("GridEdit: not json: ")
 
 
 def test_a_grid_edit_float_cell_past_the_range_of_a_float_is_refused_and_never_raises() -> None:
-    def edit(value: int) -> str:
+    def edit(value: int) -> dict[str, object]:
         op = {"$type": "setCell", "col": "x", "row": 0, "value": {"$type": "Float", "v": value}}
-        return json.dumps({"$type": "GridEdit", "key": "k", "op": op})
+        return {"$type": "GridEdit", "key": "k", "op": op}
 
     for n in (FLOAT_MAX, -FLOAT_MAX):
-        assert decode_grid_edit(edit(n)).ok
+        assert decode_grid_edit_json(edit(n)).ok
     for n in PAST_FLOAT:
-        assert decode_grid_edit(edit(n)).error == "GridEdit: op: cell: expected float"
+        assert decode_grid_edit_json(edit(n)).error == "GridEdit: op: cell: expected float"
+    for n in (FLOAT_MAX, -FLOAT_MAX, *PAST_FLOAT):
+        assert decode_grid_edit(json.dumps(edit(n))).error.startswith("GridEdit: not json: ")

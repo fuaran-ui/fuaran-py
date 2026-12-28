@@ -357,7 +357,7 @@ def encode_pipeline(pipeline: list[Transform]) -> str:
 
 
 def _guarded_parse(text: str) -> tuple[object, Err[ColumnError] | None]:
-    """The one guarded parse for this module's two text readers (§20.1).
+    """The one guarded parse for this package's text readers: a source, a pipeline, a grid edit (§20.1).
 
     A §20 row binds an entry point, so a dataframe payload must answer a
     repeated member or an unpaired surrogate exactly as ``decode_node`` does;
@@ -574,6 +574,14 @@ def _float_value(v: int | float) -> float | None:
         return None
 
 
+def _shown_value(v: object) -> str:
+    """A value as a refusal prints it. A whole number past the range of a float is named and never
+    written out: Python refuses to print one of more than 4300 digits."""
+    if isinstance(v, int) and _float_value(v) is None:
+        return "a whole number past the range of a float"
+    return repr(v)
+
+
 def _decode_cell_value(col: str, ty: str, v: object) -> Result[Cell, ColumnError]:
     """Decode a present value into a cell of the declared column type. A float column
     accepts an integer token (lossless widening); a timestamp column of any unit reads
@@ -585,11 +593,14 @@ def _decode_cell_value(col: str, ty: str, v: object) -> Result[Cell, ColumnError
         if i is None:
             return _err(
                 TYPE_MISMATCH,
-                f"column '{col}': an int column holds signed 32-bit integers, and {v!r} is not one",
+                f"column '{col}': an int column holds signed 32-bit integers, and {_shown_value(v)} is not one",
             )
         return Ok(cell_int(i))
     if ty == "float" and isinstance(v, bool) is False and isinstance(v, (int, float)):
-        return Ok(cell_float(float(v)))
+        f = _float_value(v)
+        if f is None:
+            return _err(TYPE_MISMATCH, f"column '{col}': the value is past the range of a float")
+        return Ok(cell_float(f))
     if ty == "bool" and isinstance(v, bool):
         return Ok(cell_bool(v))
     if ty == "string" and isinstance(v, str):
@@ -873,7 +884,10 @@ def _decode_cell_literal(el: object) -> Result[Cell, ColumnError]:
     if tag == "Int" and i is not None:
         return Ok(cell_int(i))
     if tag == "Float" and not isinstance(v, bool) and isinstance(v, (int, float)):
-        return Ok(cell_float(float(v)))
+        f = _float_value(v)
+        if f is None:
+            return _err(TYPE_MISMATCH, "lit: bad value for Float: it is past the range of a float")
+        return Ok(cell_float(f))
     if tag == "Bool" and isinstance(v, bool):
         return Ok(cell_bool(v))
     if tag == "Str" and isinstance(v, str):

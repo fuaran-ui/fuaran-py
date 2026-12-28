@@ -28,7 +28,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Protocol, runtime_checkable
 
-from .._core.dataframe.codec import _int32_value
+from .._core.dataframe.codec import _float_value, _int32_value, _shown_value
 from ..canonical import encode_value
 from ..dataframe import (
     Agg,
@@ -85,6 +85,15 @@ from ..schema.types import State as _State
 # ── Expression DSL ───────────────────────────────────────────────────────────
 
 
+def _float_cell(value: int | float) -> Cell:
+    f = _float_value(value)
+    if f is None:
+        raise ValueError(
+            "a whole number past the range of a float is neither a float literal nor a float column's value"
+        )
+    return cell_float(f)
+
+
 def _to_cell(value: object) -> Cell:
     """Coerce a bare Python scalar into a literal cell (``None`` ⇒ null)."""
     if value is None:
@@ -96,7 +105,7 @@ def _to_cell(value: object) -> Cell:
     if isinstance(value, (int, float)):
         # An Int literal is a signed 32-bit integer; a whole number past the range is a float,
         # as `_infer_type` reads it in a column.
-        return cell_float(float(value))
+        return _float_cell(value)
     if isinstance(value, str):
         return cell_str(value)
     raise TypeError(f"cannot lift {type(value)!r} to a literal — use lit(...) with an explicit type")
@@ -503,11 +512,13 @@ def _cell_of(ty: str, v: object) -> Cell:
     if ty == "int":
         i = _int32_value(v)
         if i is None:
-            raise ValueError(f"an int column holds signed 32-bit integers, and {v!r} is not one (WIRE_FORMAT §3.6.28)")
+            raise ValueError(
+                f"an int column holds signed 32-bit integers, and {_shown_value(v)} is not one (WIRE_FORMAT §3.6.28)"
+            )
         return cell_int(i)
     if ty == "float":
         assert isinstance(v, (int, float))
-        return cell_float(float(v))
+        return _float_cell(v)
     if ty == "bool":
         return cell_bool(bool(v))
     if ty == "date":

@@ -10,7 +10,6 @@ an immutable edit history (apply, undo, redo). A twin of the reference's columna
 
 from __future__ import annotations
 
-import json
 import math
 from dataclasses import dataclass, field
 from typing import Literal
@@ -18,13 +17,14 @@ from typing import Literal
 from ...canonical import encode_value, utf16_order_key
 from ...model import Arr, Obj, Value
 from . import decimal_text
-from .codec import _float_value, _int32_token, decode_pipeline_json, encode_transform_value
+from .codec import _float_value, _guarded_parse, _int32_token, decode_pipeline_json, encode_transform_value
 from .evaluate import cell_token, eval_pipeline
 from .model import (
     COLUMN_TYPES,
     DECIMAL,
     FLOAT,
     INT,
+    LIMIT_EXCEEDED,
     NULL,
     TIMESTAMP,
     TIMESTAMP_UNIT_DIGITS,
@@ -502,11 +502,13 @@ def decode_grid_edit_json(el: object) -> Result[GridEdit, str]:  # noqa: PLR0911
 
 
 def decode_grid_edit(text: str) -> Result[GridEdit, str]:
-    """Decode a ``GridEdit`` from its wire text."""
-    try:
-        el = json.loads(text)
-    except ValueError:
-        return Err("GridEdit: not json")
+    """Decode a ``GridEdit`` from its wire text, parsed as every other wire text is: a number the wire
+    does not carry, a repeated member, half a surrogate pair and a breach of a wire limit are refused."""
+    el, refused = _guarded_parse(text)
+    if refused is not None:
+        # §21.2 rule 2: a document past a limit is well-formed, and is not told it is not.
+        limit = " within the wire limits (LIMIT_EXCEEDED)" if refused.error.code == LIMIT_EXCEEDED else ""
+        return Err(f"GridEdit: not json{limit}: {refused.error.detail}")
     return decode_grid_edit_json(el)
 
 

@@ -197,6 +197,35 @@ corpus, not by this file.
 - A `State` at a binding position seeds as it did, an argument of an `I18n` text and the label of an option or of a map
   marker included. What decodes, what is refused, every encoded byte and every signature are as they were.
 
+### breaking (decoder and authoring) — a number too large for a float is refused, and a grid edit's text is parsed as all wire text is (Phase 3291)
+
+- **`fuaran_ui.dataframe.grid_edit.decode_grid_edit` parses its text as `decode_pipeline` and `decode_source` do.** Refused
+  now, as `GridEdit: not json: <reason>`:
+  - a whole number past 2^53 that is not written as the canonical text of a float, in a `Float` cell and in a `Float`
+    literal of an `applyTransform`, where it was read. `9007199254740993` is refused; `9007199254740994` is read. Every
+    integer slot refused both, and does;
+  - a number past the range of a float, such as `1e400`, and a bare `NaN` or `Infinity`, which were read. The quoted
+    tokens are text and do not change;
+  - an object that names a member twice, where the last one won, and half of a surrogate pair written as an escape.
+  - A `Float` literal holding a whole number past the range of a float raised `OverflowError`, and an edit nested thousands
+    of levels deep raised `RecursionError`. Both are refused.
+- **The wire limits hold for a grid edit too** (WIRE_FORMAT §21): text that nests more than 256 levels, a string of more
+  than 1,048,576 characters, an array or object of more than 100,000 members, and a document of more than 32 MiB are
+  refused as `GridEdit: not json within the wire limits (LIMIT_EXCEEDED): <reason>`. They were read.
+- **A refusal of text that is not JSON** was `GridEdit: not json` and now has the reason after it. Code that compares the
+  whole text should compare its start.
+- **A value that is parsed already** and holds a whole number past the range of a float is refused as
+  `ColumnError("TYPE_MISMATCH", …)` in a `Float` literal, an item of an `in` list included, in a `float` column and in a
+  column whose type is inferred. It raised `OverflowError`. It is so for `decode_expr`, `decode_transform`,
+  `decode_pipeline_json`, `decode_source_json` and `decode_grid_edit_json`, whose refusal is `GridEdit: op: …`.
+- **Authoring raises `ValueError`, naming the reason, for such a number**, where it raised `OverflowError`: `ui.lit`, a
+  comparison or arithmetic with a bare number, `is_in`, and a `float` or inferred column of `ui.frame`. A float that is
+  infinite or NaN is taken as it was.
+- An `int` column given a number past the range of a float is refused with the code and the exception it had. The text names
+  such a number and does not print it; past 4,300 digits Python raised its own `ValueError` from the printing.
+- Every other edit, pipeline and source reads, writes and is refused as it was, and so does every whole number a float can
+  hold that is parsed already.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

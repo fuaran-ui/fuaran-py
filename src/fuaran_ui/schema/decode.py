@@ -957,7 +957,8 @@ def _check_select_groups(fields: dict[str, Value], path: str) -> None:
                     at,
                     f"option value '{value}' names no option of this Select: "
                     "a group can only gather the options its Select carries",
-                    "the value of one of this Select's options: " + ", ".join(f"'{v}'" for v in sorted(known)),
+                    "the value of one of this Select's options: "
+                    + ", ".join(f"'{v}'" for v in sorted(known, key=utf16_order_key)),
                 )
             seen[value] = (gi, label)
 
@@ -2050,8 +2051,8 @@ def _decode_expr_params(raw_params: object, path: str) -> list[Value]:
     entries: list[Value] = []
     if isinstance(raw_params, dict):
         # Map form - a name-keyed set, coerced to the canonical array in key
-        # order (deterministic: F# Map.toList is key-sorted).
-        for name in sorted(raw_params):
+        # order (deterministic: F# Map.toList is key-sorted, by UTF-16 unit).
+        for name in sorted(raw_params, key=utf16_order_key):
             binding = _decode_binding(raw_params[name], f"{path}.params.{name}.from")
             entries.append(Obj(None, {"from": binding, "name": name}))
         return entries

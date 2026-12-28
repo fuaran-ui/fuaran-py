@@ -169,6 +169,17 @@ corpus, not by this file.
   what it writes is read back.
 - A document whose numbers are inside the range reads, writes and answers as it did, both bounds included.
 
+### breaking (decoder) — two more lists of names are ordered by UTF-16 unit, as the reference orders them (Phase 3288)
+
+- **The `params` of a `Transform` or an `Expr` written as an object** are read in the order of their names' UTF-16 units,
+  where they were in the order of their characters. The param `😀` (U+1F600) stands before `Ａ` (U+FF21), where it stood
+  after. The binding is written back as a list in that order, so the canonical bytes, and any digest, of a document that
+  holds such names change. Of two params that are refused, the refusal names the first in the new order.
+- **The option values a `Select` refusal lists** (`expected_shape`, where a group names a value that no option has) stand
+  in the same order.
+- Both move only for names that first differ where one holds a character above U+FFFF and the other U+E000 to U+FFFF.
+  Every other document reads and writes as it did, and nothing newly is refused or accepted.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

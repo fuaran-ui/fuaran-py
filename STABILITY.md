@@ -180,6 +180,23 @@ corpus, not by this file.
 - Both move only for names that first differ where one holds a character above U+FFFF and the other U+E000 to U+FFFF.
   Every other document reads and writes as it did, and nothing newly is refused or accepted.
 
+### breaking (evaluator and renderer) — a pivot has one row for NaN, and only a binding seeds state (Phase 3290)
+
+- **A `pivot` gives one row for every NaN in an index column**, as `groupBy` gives one group and `distinct` one row. It
+  gave a row for each. The row stands where the first NaN stood, and its cells aggregate the rows of all of them. With
+  more than one index column, two rows are one key where their NaNs and their other cells agree. A pivot whose index holds
+  no NaN answers as it did, and so does every other step.
+- **A `State` object inside a literal value seeds nothing.** `collect_state_seeds`, and so every renderer that seeds,
+  read an object spelled `{"$type":"State","key":…,"defaultValue":…}` as a declaration wherever it stood. It is data, and
+  no declaration, where the schema types the value as plain JSON: a custom node's `props`, the `value` an
+  `Action.SetState` writes, the `payload` of a `Notify`, the `args` of an `AiTool`, and what a `Static` binding or another
+  default holds. So it is in a member the schema does not declare, such as a `payload` on a `Call`.
+- **Pages that move** read such a key and declare it nowhere else: the reader is empty where it showed the literal's
+  default. Where a real declaration of the key stands after the literal, the reader shows that declaration's default.
+  To keep the old page, declare the key at a binding, or give the renderer its value.
+- A `State` at a binding position seeds as it did, an argument of an `I18n` text and the label of an option or of a map
+  marker included. What decodes, what is refused, every encoded byte and every signature are as they were.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

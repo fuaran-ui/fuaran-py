@@ -380,3 +380,10 @@ def test_a_lone_surrogate_keeps_its_row() -> None:
     rows: list[dict[str, Any]] = [{"t": "\ue000"}, {"t": "\ud800"}, {"t": None}, {"t": "A"}]
     assert [r["t"] for r in sort_rows(["t"], (0, "asc"), rows)] == ["A", "\ud800", "\ue000", None]
     assert [r["t"] for r in sort_rows(["t"], (0, "desc"), rows)] == ["\ue000", "\ud800", "A", None]
+
+
+@pytest.mark.parametrize("held", [{"column": 9, "direction": "asc"}, {"column": 1, "direction": "up"}, {}, "asc"])
+def test_a_held_sort_that_is_not_usable_shows_the_authored_order(held: object) -> None:
+    """The declared default is what an empty slot falls back to, not a slot that holds something else."""
+    doc = _grid(defaultSort={"column": 1, "direction": "desc"}, sortStateKey="s")
+    assert _row_ids(_render(doc, {"s": held})) == [r["id"] for r in _ROWS]

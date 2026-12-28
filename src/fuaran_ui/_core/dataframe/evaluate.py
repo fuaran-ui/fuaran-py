@@ -2278,9 +2278,6 @@ def _eval_pivot(f: Frame, spec: Pivot) -> Result[Frame, EvalError]:
         return _unknown(s.values, f.cols)
     val_type = f.cols[val_idx][1]
 
-    def index_key(row: Row) -> tuple[Cell, ...]:
-        return tuple(row[i] for i in idx_idx)
-
     seen_on: list[Cell] = []
     for row in f.rows:
         c = row[on_idx]
@@ -2300,21 +2297,19 @@ def _eval_pivot(f: Frame, spec: Pivot) -> Result[Frame, EvalError]:
     if refused is not None:
         return refused  # type: ignore[return-value]
 
-    order: list[tuple[Cell, ...]] = []
-    seen_keys: set[tuple[Cell, ...]] = set()
+    # The rows of each index key, in the order the keys are first seen. The key is the token groupBy
+    # partitions by, so every NaN is one key.
+    members: dict[tuple[str, ...], list[Row]] = {}
     for row in f.rows:
-        k = index_key(row)
-        if k not in seen_keys:
-            seen_keys.add(k)
-            order.append(k)
+        members.setdefault(_row_token([row[i] for i in idx_idx]), []).append(row)
 
     idx_cols: Schema = [(n, _col_type(f.cols, n) or STRING) for n in s.index]
     pivot_cols: Schema = [(cell_string(ov), _agg_type(s.agg, val_type)) for ov in on_values]
     rows: list[Row] = []
-    for k in order:
-        cells: list[Cell] = list(k)
+    for group in members.values():
+        cells: list[Cell] = [group[0][i] for i in idx_idx]
         for ov in on_values:
-            matching = [row[val_idx] for row in f.rows if index_key(row) == k and _cell_eq(row[on_idx], ov)]
+            matching = [row[val_idx] for row in group if _cell_eq(row[on_idx], ov)]
             r = aggregate(s.agg, Column(s.values, val_type, matching))
             if not r.ok:
                 return r  # type: ignore[return-value]

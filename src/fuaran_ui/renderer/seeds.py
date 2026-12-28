@@ -33,18 +33,23 @@ does not:
 5. **A host-reserved key is never seeded** — a seed is a tree-originated write,
    and §12's reserved ``host.`` namespace refuses those on every path.
 
-The walk is TYPED BY THE GENERATED FIELD ROWS, and structural wherever they
-cannot type it (Phase 2945). Rule 1 counts a default only where the slot can
-READ it: a ``State`` default the slot's parser cannot read — a number or an
-object where a string is typed, a string where a boolean is — declares nothing
-(§5, *An unreadable* ``defaultValue`` *is a VALUE*, rule 2; §24.9). So the walk
-carries each value's declared type down from ``schema/generated.py`` (kinds,
-records, union cases, the node envelope), and at a ``Binding<str|bool|int|float>``
-reads the default as that scalar (``bindings._read_default``).
-Where no row types a value (a ``json`` position, a hosted ``json`` payload, a
-member no row declares) the descent is structural, as it always was, so a
-``State`` in any slot is still found — including one a later ``Spec`` case adds —
-and no hand-kept list of slots exists for a new binding-bearing field to miss.
+The walk is TYPED BY THE GENERATED FIELD ROWS (Phase 2945), and a declaration is
+a ``State`` standing where a row puts a binding. The walk carries each value's
+declared type down from ``schema/generated.py`` (kinds, records, union cases, the
+node envelope), so no hand-kept list of slots exists for a new binding-bearing
+field to miss. Two rules follow from the types.
+
+Rule 1 counts a default only where the slot can READ it: a ``State`` default the
+slot's parser cannot read — a number or an object where a string is typed, a
+string where a boolean is — declares nothing (§5, *An unreadable* ``defaultValue``
+*is a VALUE*, rule 2; §24.9). At a ``Binding<str|bool|int|float>`` the default is
+read as that scalar (``bindings._read_default``).
+
+A LITERAL VALUE holds no declaration (Phase 3290). At a position the rows type as
+``json`` — a custom node's prop, the value an ``Action.SetState`` writes, what a
+``Static`` or a default carries at a ``Binding<json>`` — an object spelled like a
+``State`` is data, and so is a member no row declares, which is carried and not
+read. The walk enters neither.
 """
 
 from __future__ import annotations
@@ -63,6 +68,10 @@ from .bindings import BindingSources, BindingSourcesLike, _read_default, as_sour
 #: these keys is refused, so a tree-originated SEED naming one must be too.
 HOST_RESERVED_STATE_PREFIX = "host."
 
+#: A value the rows do not type, and the binding over one.
+_JSON = T("json")
+_BINDING_OF_JSON = T("union", "Binding", args=(_JSON,))
+
 type BindingSeeds = dict[str, object]
 
 
@@ -73,7 +82,7 @@ def collect_state_seeds(node: Node) -> BindingSeeds:
     Empty when the tree declares nothing.
     """
     seeds: BindingSeeds = {}
-    _walk(node, seeds)
+    _walk_node(node, seeds)
     return seeds
 
 
@@ -102,29 +111,6 @@ def with_state_seeds(node: Node, sources: BindingSourcesLike | None) -> BindingS
     return replace(normalised, values=merged)
 
 
-def _walk(value: Value, seeds: BindingSeeds) -> None:
-    """Descend one decoded value at an UNTYPED position, recording the first
-    declaration of each key.
-
-    Object members are visited in SORTED KEY ORDER — the canonical document's
-    own member order, which the encoder reproduces — so "first in tree order" is
-    a property of the BYTES rather than of this host's dict construction order.
-    Array order is the wire's own and is honoured as it stands. The typed walk
-    visits in the same order, so typing a position never moves which declaration
-    is first.
-    """
-    if isinstance(value, Node):
-        _walk_node(value, seeds)
-    elif isinstance(value, Arr):
-        for item in value.items:
-            _walk(item, seeds)
-    elif isinstance(value, Obj):
-        if value.tag == "State" and "defaultValue" in value.fields:
-            _record(value, value.fields["defaultValue"], seeds)
-        for name in sorted(value.fields):
-            _walk(value.fields[name], seeds)
-
-
 def _walk_node(node: Node, seeds: BindingSeeds) -> None:
     """Type a node by its kind's rows and its envelope's."""
     _walk_fields(node.kind.fields, KIND_FIELDS.get(node.kind.tag or "", ()), None, seeds)
@@ -132,61 +118,58 @@ def _walk_node(node: Node, seeds: BindingSeeds) -> None:
 
 
 def _walk_fields(fields: dict[str, Value], rows: tuple[F, ...], arg: T | None, seeds: BindingSeeds) -> None:
-    """Each member in sorted order at the type its row declares (a union's type
-    variable bound to ``arg``), and structurally where no row declares it."""
+    """Each member at the type its row declares (a union's type variable bound to
+    ``arg``). A member no row declares is carried, not read, so it is not walked.
+
+    Object members are visited in SORTED KEY ORDER — the canonical document's
+    own member order, which the encoder reproduces — so "first in tree order" is
+    a property of the BYTES rather than of this host's dict construction order.
+    Array order is the wire's own and is honoured as it stands.
+    """
     by_name = {row.name: row.type for row in rows}
     for name in sorted(fields):
         declared = by_name.get(name)
-        if declared is None:
-            _walk(fields[name], seeds)
-        else:
+        if declared is not None:
             _walk_typed(fields[name], _bind(declared, arg), seeds)
 
 
 def _walk_typed(value: Value, t: T, seeds: BindingSeeds) -> None:
-    """Descend one value at the type its position declares; a value whose shape
-    is not the one ``t`` describes is walked structurally."""
+    """Descend one value at the type its position declares. A literal value, and a
+    value whose shape is not the one ``t`` describes, holds no declaration."""
+    if t.kind == "json":
+        return
     if isinstance(value, Node):
         _walk_node(value, seeds)
-        return
-    if t.kind == "hosted" and t.wire_type is not None:
-        _walk_typed(value, t.wire_type, seeds)
-        return
-    if t.kind == "list" and t.of is not None and isinstance(value, Arr):
+    elif t.kind == "hosted":
+        # A host-surface member is read as its wire type; one the rows state only as `json`
+        # (a Transform's source, a Range's value, an I18n argument) is a binding where it is
+        # spelled as one, over a value the rows do not type.
+        _walk_typed(value, t.wire_type or _BINDING_OF_JSON, seeds)
+    elif t.kind == "list" and t.of is not None and isinstance(value, Arr):
         for item in value.items:
             _walk_typed(item, t.of, seeds)
-        return
-    if t.kind == "map" and t.of is not None and isinstance(value, Obj) and value.tag is None:
+    elif t.kind == "map" and t.of is not None and isinstance(value, Obj):
         for name in sorted(value.fields, key=utf16_order_key):
             _walk_typed(value.fields[name], t.of, seeds)
-        return
-    if t.kind == "record" and isinstance(value, Obj) and t.name in RECORD_FIELDS:
-        _walk_fields(value.fields, RECORD_FIELDS[t.name], None, seeds)
-        return
-    if t.kind == "union" and isinstance(value, Obj) and t.name is not None:
-        cases = UNION_CASE_FIELDS.get(t.name, {})
-        if value.tag is not None and value.tag in cases:
-            arg = t.args[0] if len(t.args) == 1 else None
-            if t.name == "Binding" and value.tag == "State":
-                _walk_state(value, arg, seeds)
-            else:
-                _walk_fields(value.fields, cases[value.tag], arg, seeds)
-            return
-    _walk(value, seeds)
+    elif t.kind == "record" and isinstance(value, Obj) and t.name is not None:
+        _walk_fields(value.fields, RECORD_FIELDS.get(t.name, ()), None, seeds)
+    elif t.kind == "union" and isinstance(value, Obj) and t.name is not None:
+        arg = t.args[0] if len(t.args) == 1 else None
+        if arg is not None and arg.kind == "hosted" and arg.wire_type is None:
+            arg = _JSON  # what a binding over a host's value carries is data.
+        if arg is not None and t.name == "Binding" and value.tag == "State":
+            _walk_state(value, arg, seeds)
+        else:
+            _walk_fields(value.fields, UNION_CASE_FIELDS.get(t.name, {}).get(value.tag or "", ()), arg, seeds)
 
 
-def _walk_state(obj: Obj, arg: T | None, seeds: BindingSeeds) -> None:
+def _walk_state(obj: Obj, arg: T, seeds: BindingSeeds) -> None:
     """A ``State`` at a typed position: its default seeds only where the slot can
     read it. An unreadable default declares nothing and is not walked into — it
     resolves to nothing, so nothing inside it is a declaration."""
     if "defaultValue" not in obj.fields:
         return
-    declared = obj.fields["defaultValue"]
-    if arg is None:
-        _record(obj, declared, seeds)
-        _walk(declared, seeds)
-        return
-    readable, read = _read_seed(arg, declared)
+    readable, read = _read_seed(arg, obj.fields["defaultValue"])
     if readable:
         _record(obj, cast(Value, read), seeds)
         _walk_typed(cast(Value, read), arg, seeds)

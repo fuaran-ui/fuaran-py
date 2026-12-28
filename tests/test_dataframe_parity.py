@@ -325,3 +325,45 @@ def test_a_lone_surrogate_in_a_name_is_answered_or_refused() -> None:
     assert [c.name for c in answered.value.table.columns] == ["a", lone, "\U0001f600", "\uff21"]
     refused = decode_source_json({"columns": {"\uff21": [None], lone: [None]}})
     assert not refused.ok and refused.error.detail.startswith(lone)
+
+
+_NAN = float("nan")
+
+
+def _nan_pivot(index: list[str]) -> dict[str, list[object]]:
+    i = [_NAN, 1.5, _NAN, None, _NAN, 0.0, -0.0, math.inf, None, math.inf]
+    j = ["p", "p", "q", "p", "p", "p", "p", "p", "p", "p"]
+    on = ["a", "a", "a", "a", "b", "a", "a", "a", "a", "a"]
+    columns = [
+        Column("i", "float", [Cell("null", None) if v is None else cell_float(v) for v in i]),
+        Column("j", "string", [cell_str(v) for v in j]),
+        Column("on", "string", [cell_str(v) for v in on]),
+        Column("v", "int", [cell_int(2**n) for n in range(len(i))]),
+    ]
+    source = Table([(c.name, c.type) for c in columns], columns)
+    result = eval_pipeline([Pivot(PivotSpec(index, "on", "v", "sum"))], source)
+    assert result.ok, getattr(result, "error", None)
+    return {c.name: [cell.value for cell in c.cells] for c in result.value.columns}
+
+
+def test_a_pivot_gives_one_row_for_every_nan_in_its_index() -> None:
+    """Phase 3290: wherever the NaNs stand, their row aggregates all of them. The zeros are one key,
+    and so are the nulls and the infinities, as they were."""
+    one = _nan_pivot(["i"])
+    assert [repr(v) for v in one["i"]] == ["nan", "1.5", "None", "0.0", "inf"]
+    assert one["a"] == [1 + 4, 2, 8 + 256, 32 + 64, 128 + 512]
+    assert one["b"] == [16, None, None, None, None]
+
+
+def test_a_pivot_keys_a_nan_beside_another_index_column() -> None:
+    two = _nan_pivot(["i", "j"])
+    assert [(repr(i), j) for i, j in zip(two["i"], two["j"], strict=True)] == [
+        ("nan", "p"),
+        ("1.5", "p"),
+        ("nan", "q"),
+        ("None", "p"),
+        ("0.0", "p"),
+        ("inf", "p"),
+    ]
+    assert two["a"] == [1, 2, 4, 8 + 256, 32 + 64, 128 + 512]
+    assert two["b"] == [16, None, None, None, None, None]

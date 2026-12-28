@@ -226,6 +226,18 @@ corpus, not by this file.
 - Every other edit, pipeline and source reads, writes and is refused as it was, and so does every whole number a float can
   hold that is parsed already.
 
+### breaking (evaluator) — a cast of an instant is refused where the timestamp unit cannot hold it (Phase 3294)
+
+- **A cast of an instant to `timestamp`, `timestamp_ms`, `timestamp_us` or `timestamp_ns` whose fraction is finer than
+  that unit holds is refused**, as `EvalError("TYPE_ERROR", "cannot cast '<instant>' to <unit>: a <unit> value's fraction
+  is finer than the target unit holds: <unit that does> or finer is needed")`. It kept the instant, so a pipeline could
+  write a column that no reader takes back. The refusal is the cast's own: a comparison, a filter, `isNull` or a further
+  cast over it is refused too.
+- The value decides, not the type of its column: `10:20:30Z` in a `timestamp_ms` column casts to `timestamp` as it did,
+  and `10:20:30.5Z` beside it does not. **Cast to a unit that holds the instant instead**; no cast rounds one.
+- An instant the unit holds, a null, and every cast from text answer, and are refused, as they were.
+- The corpus snapshot gains 12 parity vectors.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

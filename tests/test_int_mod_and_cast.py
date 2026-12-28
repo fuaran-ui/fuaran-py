@@ -31,6 +31,7 @@ from fuaran_ui.dataframe import (
     cell_float,
     cell_int,
     cell_str,
+    cell_timestamp,
     eval_pipeline,
 )
 from fuaran_ui.dataframe.model import OVERFLOW_ERROR, TYPE_ERROR
@@ -342,6 +343,65 @@ def test_text_that_is_no_canonical_instant_of_its_unit_is_refused(ty: str, text:
 )
 def test_a_cast_answers(ty: str, cell: Cell, want: Cell) -> None:
     assert _answer(Cast(ty, Lit(cell))) == _bits(want)
+
+
+# ── a cast of an instant to a timestamp unit (Phase 3294) ────────────────────────────────────────────
+# The unit holds the instant's fraction, or the cast is refused. The value decides, not its column's type.
+
+UNITS = ("timestamp", "timestamp_ms", "timestamp_us", "timestamp_ns")
+
+
+def _finer(text: str, ty: str, need: str) -> EvalError:
+    return EvalError(
+        TYPE_ERROR,
+        f"cannot cast '{text}' to {ty}: a {ty} value's fraction is finer than the target unit holds: "
+        f"{need} or finer is needed",
+    )
+
+
+@pytest.mark.parametrize("ty", UNITS)
+@pytest.mark.parametrize(
+    ("fraction", "coarsest"),
+    [("", 0), (".5", 1), (".123", 1), (".1234", 2), (".000001", 2), (".1234567", 3), (".000000001", 3)],
+)
+def test_an_instant_is_cast_only_to_a_unit_that_holds_it(ty: str, fraction: str, coarsest: int) -> None:
+    text = f"1969-12-31T23:59:59{fraction}Z"
+    cast = Cast(ty, Lit(cell_timestamp(text)))
+    if UNITS.index(ty) >= coarsest:
+        assert _answer(cast) == cell_timestamp(text)
+    else:
+        assert _refusal(cast) == _finer(text, ty, UNITS[coarsest])
+
+
+@pytest.mark.parametrize("ty", UNITS)
+@pytest.mark.parametrize("cell", [NULL, cell_timestamp("2026-12-25"), cell_timestamp("2026-12-25T10:20:30.50Z")])
+def test_a_null_and_a_cell_that_is_no_canonical_instant_are_cast_as_they_were(ty: str, cell: Cell) -> None:
+    assert _answer(Cast(ty, Lit(cell))) == cell
+
+
+_TO_SECOND = Cast("timestamp", Col("a"))
+
+
+@pytest.mark.parametrize(
+    "expr",
+    [
+        _TO_SECOND,
+        Binary("eq", _TO_SECOND, Col("a")),
+        IsNull(_TO_SECOND),
+        Cast("timestamp_ms", _TO_SECOND),
+        Cast("string", _TO_SECOND),
+        Cast("date", _TO_SECOND),
+    ],
+)
+def test_the_refusal_is_the_casts_own_though_no_column_takes_its_answer(expr: ColExpr) -> None:
+    def over(text: str) -> Result[Table, EvalError]:
+        column = Column("a", "timestamp_ms", [cell_timestamp(text)])
+        return eval_pipeline([Derive("o", expr)], Table([("a", "timestamp_ms")], [column]))
+
+    refused = over("2026-12-25T10:20:30.5Z")
+    assert not refused.ok, refused
+    assert refused.error == _finer("2026-12-25T10:20:30.5Z", "timestamp", "timestamp_ms")
+    assert over("2026-12-25T10:20:30Z").ok
 
 
 def _part(part: str, text: str) -> ColExpr:

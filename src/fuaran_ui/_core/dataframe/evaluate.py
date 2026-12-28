@@ -35,7 +35,7 @@ from functools import cmp_to_key
 
 from ...canonical import encode_value, format_finite_double, utf16_order_key
 from . import decimal_text
-from .codec import _days_in_month, _instant_fraction_digits
+from .codec import _TIMESTAMP_TAG_OF_DIGITS, _days_in_month, _instant_fraction_digits
 from .model import (
     AGG_ERROR,
     BOOL,
@@ -586,9 +586,19 @@ def _cast_cell(ty: str, c: Cell) -> Result[Cell, EvalError]:  # noqa: C901, PLR0
     if ty == DATE:
         return _cast_to_date(c)
     if ty in TIMESTAMP_UNIT_DIGITS:
-        # Phase 2206 — a cast to any unit keeps the instant's one canonical text; the
-        # unit is a statement about the column, not the cell.
+        # Phase 3294 — an instant keeps its one canonical text where the unit holds its
+        # fraction, and is refused, never rounded, where it does not.
         if c.kind == TIMESTAMP:
+            digits = _instant_fraction_digits(str(c.value))
+            if digits is not None and digits > TIMESTAMP_UNIT_DIGITS[ty]:
+                need = _TIMESTAMP_TAG_OF_DIGITS[(digits + 2) // 3]
+                return Err(
+                    EvalError(
+                        TYPE_ERROR,
+                        f"cannot cast '{c.value}' to {ty}: a {ty} value's fraction is finer than the target unit "
+                        f"holds: {need} or finer is needed",
+                    )
+                )
             return Ok(c)
         if c.kind == STRING:
             digits = _instant_fraction_digits(str(c.value))

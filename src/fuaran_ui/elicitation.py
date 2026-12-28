@@ -139,6 +139,11 @@ def _decode_space(raw: object, path: str) -> Space:
             _fail(MISSING_FIELD, f"{path}.max", "missing/invalid 'max'")
         min_f = float(min_v)  # type: ignore[arg-type]
         max_f = float(max_v)  # type: ignore[arg-type]
+        if tag != "floatRange":
+            # An intRange and a stringLen have 32-bit ends.
+            for name, end in (("min", min_f), ("max", max_f)):
+                if not _INT32_MIN <= end <= _INT32_MAX:
+                    _fail(WRONG_TYPE, f"{path}.{name}", f"'{name}' must be a 32-bit integer")
         if min_f > max_f:
             _fail(WRONG_TYPE, path, "min must be <= max")
         return Space(kind=tag, min=min_f, max=max_f)
@@ -376,8 +381,7 @@ def _decode_elicitation(text: str) -> Elicitation:
     timeout_ms: int | None = None
     raw_timeout = obj.get("timeoutMs", _MISSING)
     if raw_timeout is not _MISSING:
-        t = float(raw_timeout) if _is_number(raw_timeout) else None  # type: ignore[arg-type]
-        if t is None or t < 1 or t != math.floor(t):
+        if not _is_whole_int32(raw_timeout) or raw_timeout < 1:  # type: ignore[operator]
             _fail(WRONG_TYPE, "$.timeoutMs", "timeoutMs must be an integer >= 1")
         timeout_ms = int(raw_timeout)  # type: ignore[arg-type]
     # 8 — default (conformance → DEFAULT_NONCONFORMANT).

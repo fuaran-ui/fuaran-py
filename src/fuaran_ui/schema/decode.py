@@ -173,6 +173,9 @@ def _structural(
     ``path`` the conversion is rule-12 STRICT for what the shape declares: a ``null`` in a declared
     position is refused at its own path (``_from_json_strict``), as the action payloads are, while
     an undeclared member holding one is still dropped rather than refused.
+
+    ``_depth_path`` is the position alone, with no strictness about ``null``. Where the position
+    is known by either, a number at a declared integer is held to the §7.1 integer slot.
     """
     dpath = path if _depth_path is None else _depth_path
     if t.kind == "hosted" and t.wire_type is not None:
@@ -196,6 +199,8 @@ def _structural(
                 [_structural(item, t.of, at(f"[{i}]"), _depth_path=dat(f"[{i}]")) for i, item in enumerate(value)]
             )
         return from_json(value) if path is None else _from_json_strict(value, path)
+    if t.kind == "int" and dpath is not None and isinstance(value, (int, float)) and not isinstance(value, bool):
+        return _integer_slot(value, dpath)
     if not isinstance(value, dict):
         return from_json(value) if path is None else _from_json_strict(value, path)
     if t.kind == "map" and t.of is not None:
@@ -1045,7 +1050,7 @@ def _decode_cell_format(value: object, path: str) -> Value:
         # a §16 lenient alias, decoded to the same value and re-encoded canonical.
         fmt = _expect_string(_require(obj, "format", path), f"{path}.format")
         return Obj("DateTime", {"format": fmt})
-    return _structural(value, _g.T("union", "CellFormat"))
+    return _structural(value, _g.T("union", "CellFormat"), _depth_path=path)
 
 
 GUEST_CHANNEL_DIRECTION = _g.ENUM_SETS["ChannelDirection"]
@@ -1191,7 +1196,7 @@ def _decode_json_list(value: object, path: str) -> Value:
     """A list member carried structurally (``FragmentDecl.holes``): the array is checked, its items
     preserved. Its omission at the empty list is the IDL default, applied by the schema."""
     _expect_array(value, path)
-    return _structural(value, _g.T("list", of=_g.T("union", "HoleDecl")))
+    return _structural(value, _g.T("list", of=_g.T("union", "HoleDecl")), _depth_path=path)
 
 
 def _decode_json_object(value: object, path: str) -> Value:
@@ -1244,7 +1249,7 @@ def _omit_default_width(value: object, path: str) -> object:
         _fail(MISSING_FIELD, f"{path}.$type", "missing $type discriminator")
     if obj.get("$type") == "Auto":
         return _DROP
-    return _structural(value, _g.T("union", "ColumnWidth"))
+    return _structural(value, _g.T("union", "ColumnWidth"), _depth_path=path)
 
 
 # ── Image srcSet + MediaKind (WIRE_FORMAT §3.6.4 / §3.6.6) ─────────────────
@@ -2355,7 +2360,7 @@ def _decode_fragment_args(value: object, path: str) -> Value:
                     arg[key] = from_json(inner)
             fields[name] = Obj("SlotArg", arg)
         else:
-            fields[name] = _structural(raw, _FRAGMENT_ARG)
+            fields[name] = _structural(raw, _FRAGMENT_ARG, _depth_path=f"{path}.{name}")
     return Obj(None, fields)
 
 
@@ -5059,7 +5064,7 @@ def _decode_form_field_kind(value: object, path: str, auto: tuple[str, str] | No
                 "nothing to draw and no keystroke that could change anything (WIRE_FORMAT §3.6.17)",
                 "JSON number (integer scale of 1 or more)",
             )
-        fields["max"] = cast(Value, raw_max)
+        fields["max"] = _integer_slot(raw_max, f"{path}.max")
         # Omits at `false`, and the polarity is load-bearing: the SHORTEST rating
         # document is the WHOLE-STAR one. It governs ENTRY, never DISPLAY — the
         # granularity of a keystroke and of a pointer commit — and a host must

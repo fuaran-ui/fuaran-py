@@ -18,7 +18,7 @@ from typing import Literal
 from ...canonical import encode_value, utf16_order_key
 from ...model import Arr, Obj, Value
 from . import decimal_text
-from .codec import decode_pipeline_json, encode_transform_value
+from .codec import _int32_token, decode_pipeline_json, encode_transform_value
 from .evaluate import cell_token, eval_pipeline
 from .model import (
     COLUMN_TYPES,
@@ -378,10 +378,6 @@ def encode_delta(d: TableDelta) -> str:
     return encode_value(Obj("rowSet", {"scheme": d.scheme, "rows": Arr(rows), "columns": Arr([])}))
 
 
-def _is_int(v: object) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool)
-
-
 def _decode_cell(el: object) -> Result[Cell, str]:  # noqa: PLR0911
     if not isinstance(el, dict):
         return Err("cell: expected an object")
@@ -391,8 +387,9 @@ def _decode_cell(el: object) -> Result[Cell, str]:  # noqa: PLR0911
     if "v" not in el:
         return Err("cell: missing field: v")
     v = el["v"]
+    i = _int32_token(v)
     if kind == "Int":
-        return Ok(Cell(INT, v)) if _is_int(v) and -(2**31) <= v < 2**31 else Err("cell: expected int")
+        return Ok(Cell(INT, i)) if i is not None else Err("cell: expected int")
     if kind == "Float":
         return (
             Ok(Cell(FLOAT, float(v)))
@@ -405,7 +402,7 @@ def _decode_cell(el: object) -> Result[Cell, str]:  # noqa: PLR0911
         ty = {"Str": "string", "Date": "date", "Timestamp": TIMESTAMP}[kind]
         return Ok(Cell(ty, v)) if isinstance(v, str) else Err("cell: expected string")
     if kind == "Decimal":
-        text = decimal_text.try_canonical(v) if isinstance(v, str) else str(v) if _is_int(v) else None
+        text = decimal_text.try_canonical(v) if isinstance(v, str) else str(i) if i is not None else None
         return Ok(Cell(DECIMAL, text)) if text is not None else Err("cell: not decimal text")
     return Err(f"unknown cell kind: {kind}")
 
@@ -435,19 +432,21 @@ def decode_op_json(el: object) -> Result[ColumnOp, str]:  # noqa: C901, PLR0911,
         return Err("op: expected an object")
     kind = el.get("$type")
     if kind == "setCell":
-        col, row, value = el.get("col"), el.get("row"), el.get("value")
-        if not isinstance(col, str) or not _is_int(row) or value is None:
+        col, row, value = el.get("col"), _int32_token(el.get("row")), el.get("value")
+        if not isinstance(col, str) or row is None or value is None:
             return Err("setCell: expected {col, row, value}")
         cell = _decode_cell(value)
-        return Ok(SetCell(col, row, cell.value)) if isinstance(cell, Ok) else cell  # type: ignore[arg-type]
+        return Ok(SetCell(col, row, cell.value)) if isinstance(cell, Ok) else cell
     if kind in ("setColumn", "insertColumn"):
         column = _decode_column(el.get("column"))
         if isinstance(column, Err):
             return column
         if kind == "setColumn":
             return Ok(SetColumn(column.value))
-        index = el.get("index")
-        return Ok(InsertColumn(index, column.value)) if _is_int(index) else Err("insertColumn: expected an int index")  # type: ignore[arg-type]
+        index = _int32_token(el.get("index"))
+        if index is None:
+            return Err("insertColumn: expected an int index")
+        return Ok(InsertColumn(index, column.value))
     if kind == "removeColumn":
         name = el.get("name")
         return Ok(RemoveColumn(name)) if isinstance(name, str) else Err("removeColumn: expected a name")

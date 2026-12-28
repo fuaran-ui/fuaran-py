@@ -148,6 +148,27 @@ corpus, not by this file.
 - ASCII and Latin text sorts as it did, `İ` aside. Numbers, booleans, empty cells, ties and both directions are unchanged,
   and so is every signature.
 
+### breaking (decoder and authoring) — a whole number past int32 is refused, as the reference refuses it (Phase 3287)
+
+- A document that writes a whole number below -2147483648 or above 2147483647 where a signed 32-bit integer is meant is
+  refused, where it was read and the number kept. **Now refused:**
+  - an `Int` literal and a `Decimal` literal written as a number, wherever an expression holds one, the items of an `in`
+    list included, and the `scale` of a rounding or a quotient: `EvalError("TYPE_MISMATCH", …)` or `MALFORMED_SHAPE` from
+    `fuaran_ui.dataframe`, and `WRONG_TYPE` at the pipeline or the expression from `decode_node`;
+  - the `n`, `count` and `offset` of a `limit`, with the same two answers;
+  - the `row` of a `setCell`, the `index` of an `insertColumn`, and a `Decimal` cell written as a number, in a grid edit;
+  - the `min` and `max` of an elicitation's `intRange` and `stringLen`, and its `timeoutMs`: `WRONG_TYPE` at the member;
+  - the digits of a number format, a fixed column width, the milliseconds of a debounce, the `max` of a `Rating`, and the
+    ends of a fragment hole's `IntRange` and `StringLen`: `WRONG_TYPE` at the member. A number with a fraction is refused
+    in these too.
+- **A flat filter's `value` past the range is a `Float` literal**, where it was an `Int` one. It declares no type, so it is
+  read as an inferred column reads it, and it is written back as `Float`. A comparison with an int or a float column answers
+  as it did. A comparison with a decimal column is refused at evaluation, as a decimal beside a float is, and an arithmetic
+  `op` over an int column is float arithmetic, which does not overflow.
+- **Authoring lifts a Python `int` past the range to a `Float` literal** (`col("x") > 2**31`, `lit(2**31)`, `is_in`), so
+  what it writes is read back.
+- A document whose numbers are inside the range reads, writes and answers as it did, both bounds included.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

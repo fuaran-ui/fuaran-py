@@ -559,6 +559,13 @@ def _int32_value(v: object) -> int | None:
     return i if _INT32_MIN <= i <= _INT32_MAX else None
 
 
+def _int32_token(v: object) -> int | None:
+    """The value of an integer token (no point, no exponent) inside the signed 32-bit range, or
+    ``None``. It reads by spelling where ``_int32_value`` reads by value: a literal, a row limit,
+    a rounding scale and a grid edit's index refuse ``10.0``, an ``int`` column does not."""
+    return _int32_value(v) if isinstance(v, int) else None
+
+
 def _decode_cell_value(col: str, ty: str, v: object) -> Result[Cell, ColumnError]:
     """Decode a present value into a cell of the declared column type. A float column
     accepts an integer token (lossless widening); a timestamp column of any unit reads
@@ -854,8 +861,9 @@ def _decode_cell_literal(el: object) -> Result[Cell, ColumnError]:
     if tag == "Null":
         return Ok(_null())
     v = el.get("value")
-    if tag == "Int" and isinstance(v, int) and not isinstance(v, bool):
-        return Ok(cell_int(v))
+    i = _int32_token(v)
+    if tag == "Int" and i is not None:
+        return Ok(cell_int(i))
     if tag == "Float" and not isinstance(v, bool) and isinstance(v, (int, float)):
         return Ok(cell_float(float(v)))
     if tag == "Bool" and isinstance(v, bool):
@@ -866,14 +874,14 @@ def _decode_cell_literal(el: object) -> Result[Cell, ColumnError]:
         return Ok(cell_date(v))
     if tag == "Timestamp" and isinstance(v, str):
         return Ok(cell_timestamp(v))
-    # Decimal text, canonicalised on read; an integer token is exact and read too, and anything
-    # else — a fractional number token included — is refused.
+    # Decimal text, canonicalised on read; an integer token inside int32 is read too, and any
+    # other number token is refused.
     if tag == "Decimal" and isinstance(v, str):
         canonical = decimal_text.try_canonical(v)
         if canonical is not None:
             return Ok(cell_decimal(canonical))
-    if tag == "Decimal" and isinstance(v, int) and not isinstance(v, bool):
-        return Ok(cell_decimal(str(v)))
+    if tag == "Decimal" and i is not None:
+        return Ok(cell_decimal(str(i)))
     return _err(TYPE_MISMATCH, f"lit: bad value for {tag}")
 
 
@@ -1121,14 +1129,15 @@ def _decode_rounding(el: object) -> Result[Rounding, ColumnError]:
     rs = _field(el, "scale")
     if not rs.ok:
         return rs  # type: ignore[return-value]
-    scale = rs.value
-    if isinstance(scale, dict):
-        if "$param" not in scale:
+    if isinstance(rs.value, dict):
+        slot = rs.value
+        if "$param" not in slot:
             return _err(MALFORMED_SHAPE, 'rounding scale: an object here is a parameter slot and must carry "$param"')
-        if not isinstance(scale["$param"], str):
+        if not isinstance(slot["$param"], str):
             return _err(MALFORMED_SHAPE, '"$param" must be a JSON string (rounding scale)')
-        return Ok(Rounding(Param(scale["$param"]), rm.value))
-    if isinstance(scale, bool) or not isinstance(scale, int):
+        return Ok(Rounding(Param(slot["$param"]), rm.value))
+    scale = _int32_token(rs.value)
+    if scale is None:
         return _err(MALFORMED_SHAPE, "rounding scale: expected int")
     return Ok(Rounding(scale, rm.value))
 
@@ -1296,12 +1305,15 @@ def decode_transform(el: object) -> Result[Transform, ColumnError]:  # noqa: C90
             if value_el:
                 assert isinstance(el, dict)
                 v = el["value"]
+                i = _int32_token(v)
                 if isinstance(v, bool):
                     cell = cell_bool(v)
-                elif isinstance(v, int):
-                    cell = cell_int(v)
-                elif isinstance(v, float):
-                    cell = cell_float(v)
+                elif i is not None:
+                    cell = cell_int(i)
+                elif isinstance(v, (int, float)):
+                    # The value declares no type: a whole number past int32 is a float, as it
+                    # is in an inferred column.
+                    cell = cell_float(float(v))
                 elif isinstance(v, str):
                     cell = cell_str(v)
                 else:
@@ -1446,15 +1458,11 @@ def decode_transform(el: object) -> Result[Transform, ColumnError]:  # noqa: C90
         if not rn.ok:
             return rn  # type: ignore[return-value]
         off_el = _try_field(el, "offset")
-        offset = 0 if off_el is None else off_el
-        if (
-            isinstance(rn.value, bool)
-            or not isinstance(rn.value, int)
-            or isinstance(offset, bool)
-            or not isinstance(offset, int)
-        ):
+        n = _int32_token(rn.value)
+        offset = 0 if off_el is None else _int32_token(off_el)
+        if n is None or offset is None:
             return _err(MALFORMED_SHAPE, "limit: expected ints")
-        return Ok(Limit(rn.value, offset))
+        return Ok(Limit(n, offset))
     if k == "union":
         r = _field(el, "source")
         if not r.ok:

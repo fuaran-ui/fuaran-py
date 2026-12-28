@@ -91,10 +91,12 @@ def _to_cell(value: object) -> Cell:
         return NULL
     if isinstance(value, bool):
         return cell_bool(value)
-    if isinstance(value, int):
+    if isinstance(value, int) and _int32_value(value) is not None:
         return cell_int(value)
-    if isinstance(value, float):
-        return cell_float(value)
+    if isinstance(value, (int, float)):
+        # An Int literal is a signed 32-bit integer; a whole number past the range is a float,
+        # as `_infer_type` reads it in a column.
+        return cell_float(float(value))
     if isinstance(value, str):
         return cell_str(value)
     raise TypeError(f"cannot lift {type(value)!r} to a literal — use lit(...) with an explicit type")

@@ -301,23 +301,40 @@ def test_a_required_field(name: str) -> None:
 
 @pytest.mark.parametrize("name", KINDS)
 def test_a_field_with_a_bound_value(name: str) -> None:
-    """A state's default, a host's value for it, a filter, and a buffer over that state all draw the value; so
+    """A state's default, a host's value for it, a filter, and a buffer over a value all draw the value; so
     does the state the field's own id names when the field declares no value."""
     value, drawn = KINDS[name][1], KINDS[name][2]
     assert _draw(_kind(name, _state("k", value))) == drawn
     assert _draw(_kind(name, _state("k")), {"k": value}) == drawn
     assert _draw(_kind(name, {"$type": "Filter", "name": "k"}), {"k": value}) == drawn
-    assert _draw(_kind(name, _local(_state("k", value)))) == drawn
+    assert _draw(_kind(name, _local(_local(_static(value))))) == drawn
     assert _draw(_kind(name), {"f": value}) == drawn
 
 
 @pytest.mark.parametrize("name", KINDS)
+def test_a_buffer_over_a_state(name: str) -> None:
+    """A control of one value stands at its empty value over it. A pair and a curve draw what the state holds."""
+    value, drawn, empty = KINDS[name][1:4]
+    if name in ("Range", "DateTimeRange", "Curve"):
+        empty = drawn
+    assert _draw(_kind(name, _local(_state("k", value)))) == empty
+
+
+@pytest.mark.parametrize("name", KINDS)
 def test_a_value_no_control_can_show_leaves_it_empty(name: str) -> None:
-    """The page is drawn whatever the slot holds: a value of another type, or one no decoded tree computes."""
+    """The page is drawn whatever the slot holds: a value of another type, a table, or one no decoded tree
+    computes."""
     empty = _values(KINDS[name][3])
     if name == "Range":  # Only a range that declares no value starts at nought to nought.
         empty = ["", ""]
-    for binding in ({"$type": "Computed", "fn": "<closure>"}, {"$type": "I18n", "key": "k"}, _expr("Bool", False)):
+    table = {"columns": {"c": {"type": "string", "values": ["a"]}}}
+    bindings = [
+        {"$type": "Computed", "fn": "<closure>"},
+        {"$type": "I18n", "key": "k"},
+        {"$type": "Transform", "source": table, "pipeline": []},
+        _expr("Bool", False),
+    ]
+    for binding in bindings:
         assert _values(_draw(_kind(name, binding), {"k": KINDS[name][1]})) == empty
     assert _values(_draw(_kind(name, _state("k")), {"k": object()})) == empty
 

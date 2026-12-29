@@ -592,5 +592,10 @@ def conversion_factor(source: UnitOfMeasure, target: UnitOfMeasure) -> tuple[int
 
 def ratio_to_float(num: int, den: int) -> float:
     """A ratio read into a float literal as the reference reads it: each side to its nearest double,
-    then divided (never the correctly-rounded quotient, which can differ in the last place)."""
-    return float(num) / float(den)
+    then divided (never the correctly-rounded quotient, which can differ in the last place). A side
+    past the range of a float reads as an infinity, so the factor is an infinity, zero or NaN."""
+    from .codec import _float_value  # codec imports this module
+
+    # Both sides of a factor are positive, so an infinity here has one sign.
+    n, d = (math.inf if f is None else f for f in (_float_value(num), _float_value(den)))
+    return n / d

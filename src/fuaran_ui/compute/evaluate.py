@@ -61,9 +61,11 @@ Semantics pinned to the reference host:
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import dataclass
 from typing import Literal, cast
 
+from .._core.dataframe.codec import _float_value, _shown_value
 from ..canonical import encode_value
 from ..dataframe import (
     ApplyFn,
@@ -97,7 +99,7 @@ from ..dataframe import (
     decode_source,
     eval_pipeline,
 )
-from ..dataframe.model import NULL, UNRESOLVED_SOURCE, is_null
+from ..dataframe.model import NOT_JSON, NULL, UNRESOLVED_SOURCE, is_null
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import KEYED, walk
 
@@ -239,6 +241,30 @@ def _scalar_to_cell(whose: str, value: object) -> ParamResolution:
     if not cells:
         return ParamUnbound()
     return ParamResolvedList(cells)
+
+
+def _culprit(fault: OverflowError | ValueError, value: object) -> int | None:
+    """The whole number past the range of a float that a value is, or holds, and that explains
+    ``fault``: any such number an overflow, and only one too long to print a ``ValueError``."""
+    limit = sys.get_int_max_str_digits() if isinstance(fault, ValueError) else None
+    seen: set[int] = set()
+    pending = [value]
+    while pending:
+        v = pending.pop()
+        if isinstance(v, int):
+            if _float_value(v) is None and (limit is None or (limit > 0 and abs(v) >= 10**limit)):
+                return v
+        elif id(v) not in seen:
+            seen.add(id(v))
+            if isinstance(v, (list, tuple)):
+                pending.extend(v)
+            elif isinstance(v, dict):
+                pending.extend(v.values())
+            elif isinstance(v, Arr):
+                pending.extend(v.items)
+            elif isinstance(v, Obj):
+                pending.extend(v.fields.values())
+    return None
 
 
 # A host state store: parameter name → its current scalar value.
@@ -595,18 +621,41 @@ def _lift_store_value(raw: object) -> object:
     return raw
 
 
+def _stored_source(source_value: Obj, state: ComputeState) -> object:
+    """What the host store holds for a live source, or ``None``."""
+    key = source_value.fields.get(_LIVE_SOURCE_KEYS[source_value.tag or ""])
+    return state.get(key) if isinstance(key, str) else None
+
+
 def _live_source(source_value: Obj, state: ComputeState) -> object:
     """Materialise a live source's current data as raw columnar JSON: the
     host-seeded store value when present, else the carried defaultValue, else
     the empty table."""
-    key = source_value.fields.get(_LIVE_SOURCE_KEYS[source_value.tag or ""])
-    raw: object | None = _lift_store_value(state.get(key)) if isinstance(key, str) else None
+    raw: object | None = _lift_store_value(_stored_source(source_value, state))
     if raw is None:
         dv = source_value.fields.get("defaultValue")
         raw = json.loads(encode_value(dv)) if dv is not None else None
     if raw is None:
         return {"columns": {}}
     return _transpose_row_major(raw)
+
+
+def _param_refusal(
+    fault: OverflowError | ValueError, pipeline: list[Transform], params: dict[str, tuple[str, list[Cell]]]
+) -> str | None:
+    """The refusal for the first parameter the pipeline reads whose number explains ``fault``, or
+    ``None``. ``params`` is each resolved parameter's words and its cells, by name."""
+    read: set[str] = set()
+    for step in pipeline:
+        if isinstance(step, Filter):
+            read |= _expr_param_names(step.pred)
+        elif isinstance(step, Derive):
+            read |= _expr_param_names(step.expr)
+    for name, (whose, cells) in params.items():
+        number = _culprit(fault, [c.value for c in cells]) if name in read else None
+        if number is not None:
+            return f"{whose} holds {_shown_value(number)}"
+    return None
 
 
 def evaluate_transform(transform: Obj, state: ComputeState) -> ComputeResult:
@@ -621,7 +670,14 @@ def evaluate_transform(transform: Obj, state: ComputeState) -> ComputeResult:
         # (host-seeded store value, else the initial snapshot). A non-tabular
         # live value surfaces the columnar codec's own didactic — loud, never a
         # silent wrong value.
-        src = decode_source(json.dumps(_live_source(source_value, state), separators=(",", ":")))
+        try:
+            live = json.dumps(_live_source(source_value, state), separators=(",", ":"))
+        except (OverflowError, ValueError) as fault:
+            number = _culprit(fault, _stored_source(source_value, state))
+            if number is None:
+                raise
+            return ComputeErr(EvalError(NOT_JSON, f"the live source holds {_shown_value(number)}"))
+        src = decode_source(live)
     else:
         src = decode_source(encode_value(source_value))
     if not src.ok:
@@ -635,6 +691,7 @@ def evaluate_transform(transform: Obj, state: ComputeState) -> ComputeResult:
 
     env: dict[str, Cell] = {}
     list_env: dict[str, list[Cell]] = {}
+    held: dict[str, tuple[str, list[Cell]]] = {}
     # The DECLARED names that did not resolve. This is what the prune keys on, and it is
     # deliberately not the complement of `env` — see `_prune_and_substitute`. A name that
     # appears in no `params` entry is neither bound nor unbound: it is undeclared, and
@@ -647,24 +704,33 @@ def evaluate_transform(transform: Obj, state: ComputeState) -> ComputeResult:
                 name = entry.fields.get("name")
                 if isinstance(name, str):
                     member = entry.fields.get("field")
-                    resolution = resolve_param_binding(
-                        name, entry.fields.get("from"), state, member if isinstance(member, str) else None
-                    )
+                    param_field = member if isinstance(member, str) else None
+                    resolution = resolve_param_binding(name, entry.fields.get("from"), state, param_field)
                     if resolution.kind == "nonScalar":
                         return ComputeErr(EvalError("TYPE_ERROR", resolution.detail))
                     if resolution.kind == "resolved":
                         env[name] = resolution.cell
+                        held[name] = (_param_words(name, param_field), [resolution.cell])
                     elif resolution.kind == "resolvedList":
                         # Phase 610 — a LIST param resolves by SUBSTITUTION, so it never
                         # enters the scalar env.
                         list_env[name] = resolution.cells
+                        held[name] = (_param_words(name, param_field), resolution.cells)
                     else:
                         # `unbound`, and the EMPTY list selection, which is unbound rather
                         # than an empty membership set (the reference records the same).
                         unbound.add(name)
 
     effective = _prune_and_substitute(pipe.value, env, list_env, unbound)
-    result = eval_pipeline(effective, src.value.table)
+    try:
+        result = eval_pipeline(effective, src.value.table)
+    except (OverflowError, ValueError) as fault:
+        # Refused here and not where the parameter resolves: a pipeline that never reads such a
+        # number as a float, nor prints it, has an answer. Any other fault stays one.
+        refusal = _param_refusal(fault, pipe.value, held)
+        if refusal is None:
+            raise
+        return ComputeErr(EvalError("TYPE_ERROR", refusal))
     if not result.ok:
         return ComputeErr(result.error)
     return ComputeOk(rows_of(result.value))

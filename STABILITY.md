@@ -238,6 +238,25 @@ corpus, not by this file.
 - An instant the unit holds, a null, and every cast from text answer, and are refused, as they were.
 - The corpus snapshot gains 12 parity vectors.
 
+### breaking (evaluator) — a conversion, and a transform over host state, answer past the range of a float (Phase 3297)
+
+- **A `convert` whose factor is past the range of a float answers**, where it raised `OverflowError`. Each side of the
+  factor is read as a float and then divided, as before, and a side no float holds is an infinity. So a conversion from
+  `Ym13` to `m13` answers an infinity, the way back answers zero, and one where both sides are past the range answers NaN.
+  This is the reference's answer. `fuaran_ui.dataframe.unit.ratio_to_float` answers the same.
+- **`fuaran_ui.compute.evaluate_transform` and `evaluate_tree` refuse a parameter that holds a whole number past the range
+  of a float** where evaluating it raised, as
+  `EvalError("TYPE_ERROR", "Transform param '<name>' holds a whole number past the range of a float")`. The number may be
+  the value itself, the member a `field` names, or an item of a list. A comparison, `in` and a cast to `float` raised
+  `OverflowError`; a number of more than 4,300 digits also raised `ValueError` where it was written as text.
+- **A live table in the state store that holds such a number is refused where it raised**, as
+  `EvalError("NOT_JSON", "the live source holds a whole number past the range of a float")`: one of more than 4,300 digits,
+  or any such number in a table held as `Arr` and `Obj`. A shorter one was refused already, and its text does not change.
+- **The renderer and the runtime** show these as they show every refused transform, and do not raise.
+- A transform that never needs the number as a float, or as text, answers as it did: a parameter no step reads, one asked
+  only whether it is null, or a table with no rows. So does every number a float can hold, and an error with another cause
+  is raised as it was.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

@@ -273,6 +273,24 @@ corpus, not by this file.
 - **A `Drawing` leaves out an `opacity` or a `strokeWidth` too long to print.** A shorter one keeps its digits as it did.
 - Every value that rendered renders the same bytes, an infinity and NaN given as floats included.
 
+### additive (renderer) — a duration and a relative time show an infinity and NaN (Phase 3304)
+
+- **The `Duration` and `RelativeTime` formats show "Infinity", "-Infinity" and "NaN" for those values**, in every unit and
+  style, where they raised `OverflowError` or `ValueError`. The word stands alone: no unit, no "in" and no "ago". A
+  `Metric` in such a format whose value is `NaN` stopped its page. `Format.Since` shows the same words.
+- **A finite duration whose seconds pass the range of a float**, such as 1e308 hours, shows "Infinity" with its sign.
+  `format_duration` answers so for a whole number past that range, and `format_relative_english` for one too long to print.
+- Every value that rendered renders the same text, and no signature moves.
+
+### breaking (renderer) — a bound grid in email and markdown shows its headings and its formatted cells (Phase 3304)
+
+- **Email**: a bound `DataGrid`'s table shows its columns' labels and, in every cell, the text the cell has in HTML. The
+  headings, the numbers and the booleans were blank, and only text was shown. A column's `format` applies.
+- **Markdown**: the table shows its columns' labels, where they were blank. **Output changes for every column with a
+  `format`**: its cell shows the text the cell has in HTML, `GBP 1234.50` or `1m 30s`, where it showed the plain number,
+  `1234.5` or `90`. A cell in a column without a `format` is unchanged.
+- A column with no `label` has an empty heading. HTML, speech, a `staticRows` table and every signature are unchanged.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

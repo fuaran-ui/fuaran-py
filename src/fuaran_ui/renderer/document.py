@@ -397,9 +397,10 @@ class _MarkdownRenderer:
         self.options = options
         self.sources = sources
         self.fragments = fragments
-        # The HTML renderer, held solely for its drawing/lowering geometry. It shares this
-        # projection's sources and policy so a chart lowered here is the chart the page
-        # shows; nothing else on it is called.
+        # The HTML renderer, held for its drawing/lowering geometry and its grid cell reader.
+        # It shares this projection's sources and policy, so a chart lowered here is the chart
+        # the page shows and a formatted cell reads as the page's does; nothing else on it is
+        # called.
         self._html = Renderer(sources, fragments, options.egress_policy)
         self._expanding: set[str] = set()
         self._expanded_nodes: int = 0
@@ -709,14 +710,18 @@ class _MarkdownRenderer:
         columns = fields.get("columns")
         cols = [c for c in (columns.items if isinstance(columns, Arr) else []) if isinstance(c, Obj)]
         if isinstance(resolved, Arr) and any(isinstance(c.fields.get("field"), str) for c in cols):
-            headers = [escape_cell(self._text(c.fields.get("header"))) for c in cols]
+            headers = [escape_cell(self._text(c.fields.get("label"))) for c in cols]
             rows: list[list[str]] = []
             for row in resolved.items:
                 cells: list[str] = []
                 for c in cols:
                     field_name = c.fields.get("field")
-                    raw = row.fields.get(field_name) if isinstance(row, Obj) and isinstance(field_name, str) else None
-                    cells.append("" if raw is None else escape_cell(_cell_text(raw)))
+                    if not isinstance(row, Obj) or not isinstance(field_name, str):
+                        cells.append("")
+                    elif "format" in c.fields:
+                        cells.append(escape_cell(self._html._grid_cell_text(c.fields, row)))
+                    else:
+                        cells.append(escape_cell(_cell_text(row.fields.get(field_name))))
                 rows.append(cells)
             return self._gfm_table(headers, rows)
         return self._open_live(node, "Table")

@@ -91,7 +91,7 @@ from .projection import Disposition, disposition_of, omitted, open_live, rendere
 # call that module's internal text and number projections, "so a digest cannot disagree
 # with the page it links to". A second copy of `_as_node` here would be a second answer to
 # what counts as a child node.
-from .render import _EM_DASH, _a11y_name, _as_node, _child_nodes, _collect_fragments, table_citations
+from .render import _EM_DASH, Renderer, _a11y_name, _as_node, _child_nodes, _collect_fragments, table_citations
 from .sanitize import sanitize_markdown_html, sanitize_url_or_blank
 from .seeds import with_state_seeds
 
@@ -521,6 +521,9 @@ class _EmailRenderer:
         self.options = options
         self.sources = sources
         self.fragments = fragments
+        # The HTML renderer, held solely for its grid cell reader, so a cell in a digest reads
+        # as the page's does; nothing else on it is called.
+        self._html = Renderer(sources, fragments, options.egress_policy)
         self._expanding: set[str] = set()
         self._expanded_nodes: int = 0
 
@@ -1252,16 +1255,13 @@ class _EmailRenderer:
         columns = fields.get("columns")
         cols = [c for c in (columns.items if isinstance(columns, Arr) else []) if isinstance(c, Obj)]
         if isinstance(resolved, Arr) and any(isinstance(c.fields.get("field"), str) for c in cols):
-            bound_headers: list[Value] = [c.fields.get("header") for c in cols]
-            bound_rows: list[Value] = []
-            for row in resolved.items:
-                cells: list[Value] = []
-                for c in cols:
-                    field_name = c.fields.get("field")
-                    cell = row.fields.get(field_name) if isinstance(row, Obj) and isinstance(field_name, str) else None
-                    cells.append("" if cell is None else cell)
-                bound_rows.append(Arr(cells))
-            return self._static_table(bound_headers, bound_rows)
+            return self._static_table(
+                [c.fields.get("label") for c in cols],
+                [
+                    Arr([self._html._grid_cell_text(c.fields, row) if isinstance(row, Obj) else "" for c in cols])
+                    for row in resolved.items
+                ],
+            )
         # Nothing server-side to draw. Link.
         return self._open_live(node, "Table")
 

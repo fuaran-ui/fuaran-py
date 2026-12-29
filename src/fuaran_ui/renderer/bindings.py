@@ -220,7 +220,7 @@ def since_unit_and_count(declared: str | None, delta_seconds: float) -> tuple[st
     ladder above. The count TRUNCATES toward zero rather than rounding, so 3599
     seconds is "59 minutes" and never "1 hour" — the ladder and the count then
     agree at every boundary, which rounding would break exactly at the point a
-    reader is most likely to check.
+    reader is most likely to check. A delta that is not finite is its own count (Phase 3304).
     """
     unit = declared
     if unit is None:
@@ -230,7 +230,8 @@ def since_unit_and_count(declared: str | None, delta_seconds: float) -> tuple[st
             if magnitude < threshold:
                 unit = candidate
                 break
-    return unit, float(int(delta_seconds / _RELATIVE_UNIT_SECONDS.get(unit, 1.0)))
+    count = delta_seconds / _RELATIVE_UNIT_SECONDS.get(unit, 1.0)
+    return unit, float(int(count)) if math.isfinite(count) else count
 
 
 class WireSurvivabilityError(Exception):
@@ -766,14 +767,27 @@ def _plain_number(value: float) -> str:
 # exactly (shared hand-rolled implementations — a duration is deliberately
 # LOCALE-INDEPENDENT, and the cell vocabulary has no locale dimension, so the
 # English relative form IS the canonical cell rendering). Rounding is
-# half-to-even — CPython's built-in ``round`` matches .NET ``round``.
+# half-to-even — CPython's built-in ``round`` matches .NET ``round``. A value
+# that is not finite has no count of units, and shows :func:`_non_finite`'s word
+# alone: no unit, no "in", no "ago" (Phase 3304).
 
 _DURATION_UNIT_SECONDS = {"Seconds": 1.0, "Minutes": 60.0, "Hours": 3600.0}
 
 
+def _float_or_infinity(value: float) -> float:
+    """``value`` as a float: the infinity of its sign for a whole number past the range of one."""
+    number = _float_value(value)
+    if number is None:
+        return math.inf if value > 0 else -math.inf
+    return number
+
+
 def format_duration(unit: str, style: str, value: float) -> str:
     """Render ``value`` (a signed count of ``unit``s) per the bounded ``DurationStyle``."""
-    total_seconds = value * _DURATION_UNIT_SECONDS.get(unit, 1.0)
+    total_seconds = _float_or_infinity(value) * _DURATION_UNIT_SECONDS.get(unit, 1.0)
+    spelled = _non_finite(total_seconds)
+    if spelled is not None:
+        return spelled
     total = int(round(abs(total_seconds)))  # half-to-even, matching .NET `round`
     sign = "-" if total_seconds < 0.0 and total > 0 else ""
     hours = total // 3600
@@ -804,6 +818,11 @@ def format_duration(unit: str, style: str, value: float) -> str:
 def format_relative_english(unit: str, value: float) -> str:
     """English relative-time rendering over a signed count of ``unit`` — "in 2
     hours" / "3 minutes ago" / "this minute" (Phase 819)."""
+    # A whole number Python can print keeps its digits, however large.
+    if not isinstance(value, int) or _printed(value) == _PAST_FLOAT_TEXT:
+        spelled = _non_finite(_float_or_infinity(value))
+        if spelled is not None:
+            return spelled
     n = int(round(value))  # half-to-even, matching .NET `round`
     unit_word = unit.lower()
     if n == 0:

@@ -66,13 +66,6 @@ class Slot:
     def required_attr(self) -> Attrs:
         return [("required", "")] if self.required else []
 
-    @property
-    def held(self) -> Value:
-        """The binding that a control of one value reads. An edit buffer over a ``State`` is not read here: it
-        stands at the control's own empty value. A pair and a curve read ``value`` itself."""
-        local, source = isinstance(self.value, Obj) and self.value.tag == "Local", _unbuffered(self.value)
-        return None if local and isinstance(source, Obj) and source.tag == "State" else source
-
 
 # ── What a slot holds ────────────────────────────────────────────────────────
 
@@ -87,23 +80,17 @@ def field_value(kind: Obj, field_id: str) -> Value:
     return Obj("State", {"key": field_id, **start})
 
 
-def _unbuffered(binding: Value) -> Value:
-    """``binding``, or what a ``Local`` edit buffer is filled from."""
+def held_value(binding: Value, sources: Sources) -> object | None:
+    """What a control's binding holds, or ``None`` where it holds nothing a control can show.
+
+    A ``Local`` edit buffer holds what its source does (WIRE_FORMAT §3.3.3). A pipeline is a table, which is no
+    control's value. It, a translation and a value no decoded tree can compute leave the control empty: it is
+    there to be filled in, so the page is drawn.
+    """
     for _ in range(MAX_NODE_DEPTH):
         if not isinstance(binding, Obj) or binding.tag != "Local":
             break
         binding = binding.fields.get("initialFrom")
-    return binding
-
-
-def held_value(binding: Value, sources: Sources) -> object | None:
-    """What a control's binding holds, or ``None`` where it holds nothing a control can show.
-
-    A ``Local`` holds what its source does. A pipeline is a table, which is no control's value. It, a
-    translation and a value no decoded tree can compute leave the control empty: it is there to be filled in,
-    so the page is drawn.
-    """
-    binding = _unbuffered(binding)
     if not isinstance(binding, Obj) or binding.tag in ("I18n", "Transform"):
         return None
     if binding.tag is None:
@@ -286,7 +273,7 @@ def _input(css: str, input_type: str, ident: Attrs, rest: Iterable[tuple[str, st
 
 def _text(slot: Slot) -> str:
     input_type = _text_input_type(slot.rule)
-    attrs = [*slot.required_attr, ("value", held_text(slot.held, slot.sources))]
+    attrs = [*slot.required_attr, ("value", held_text(slot.value, slot.sources))]
     if input_type == "password":
         attrs += [("autocomplete", "off"), ("spellcheck", "false")]
     return _input("fuaran-form-input", input_type, slot.ident, [*attrs, *rule_attrs(slot.rule)])
@@ -298,12 +285,12 @@ def _text_area(slot: Slot) -> str:
     if isinstance(rows, int):
         attrs.append(("rows", _printed(rows)))
     attrs += rule_attrs(slot.rule, pattern=False)
-    return text_element("textarea", attrs, held_text(slot.held, slot.sources))
+    return text_element("textarea", attrs, held_text(slot.value, slot.sources))
 
 
 def _number(slot: Slot) -> str:
     """A ``Number``, and a ``RangedNumber`` with the bounds it declares."""
-    value = _number_text(held_number(slot.held, slot.sources))
+    value = _number_text(held_number(slot.value, slot.sources))
     rest = [*slot.required_attr, ("value", value), *_bounds(slot.kind), *rule_attrs(slot.rule)]
     return _input("fuaran-form-input", "number", slot.ident, rest)
 
@@ -313,7 +300,7 @@ def _slider(slot: Slot) -> str:
     low = _as_number(slot.kind.fields.get("min"))
     high = _as_number(slot.kind.fields.get("max"))
     low, high = 0.0 if low is None else low, 100.0 if high is None else high
-    raw = held_number(slot.held, slot.sources)
+    raw = held_number(slot.value, slot.sources)
     shown = _number_text(min(high, max(low, raw)) if math.isfinite(raw) else low)
     attrs = [*slot.required_attr, ("value", shown), *_bounds(slot.kind)]
     attrs += [("aria-valuemin", _number_text(low)), ("aria-valuemax", _number_text(high)), ("aria-valuenow", shown)]
@@ -324,19 +311,19 @@ def _slider(slot: Slot) -> str:
 
 
 def _checkbox(slot: Slot) -> str:
-    checked = [("checked", "")] if held_flag(slot.held, slot.sources) else []
+    checked = [("checked", "")] if held_flag(slot.value, slot.sources) else []
     return _input("fuaran-form-checkbox", "checkbox", slot.ident, [*checked, *rule_attrs(slot.rule)])
 
 
 def _toggle(slot: Slot) -> str:
-    on = held_flag(slot.held, slot.sources)
+    on = held_flag(slot.value, slot.sources)
     attrs = [("role", "switch"), ("aria-checked", "true" if on else "false"), *([("checked", "")] if on else [])]
     return _input("fuaran-form-toggle", "checkbox", slot.ident, attrs)
 
 
 def _choice(slot: Slot) -> str:
     """A ``<select>`` whose first option, ``—``, makes "no choice" something a reader can pick again."""
-    chosen = held_text(slot.held, slot.sources)
+    chosen = held_text(slot.value, slot.sources)
     options = [ChoiceOption("", "—").html(chosen == "")]
     options += [o.html(chosen != "" and o.value == chosen) for o in _options(slot)]
     attrs = [("class", "fuaran-form-select"), *slot.ident, *slot.required_attr]
@@ -348,7 +335,7 @@ def _segmented_choice(slot: Slot) -> str:
     option, or the first while none is. Down, a fieldset of native radios. Neither can carry ``required``,
     which its label says."""
     options = _options(slot)
-    chosen = held_text(slot.held, slot.sources)
+    chosen = held_text(slot.value, slot.sources)
     if slot.kind.fields.get("orientation") == "Vertical":
         rows = [text_element("legend", [("class", "fuaran-segmented-legend")], slot.id)]
         for k, o in enumerate(options):
@@ -419,7 +406,7 @@ def _date_input_type(kind: Obj) -> str:
 
 
 def _date_time(slot: Slot) -> str:
-    rest = [*slot.required_attr, ("value", held_text(slot.held, slot.sources))]
+    rest = [*slot.required_attr, ("value", held_text(slot.value, slot.sources))]
     rest += [*_bounds(slot.kind), *rule_attrs(slot.rule)]
     return _input("fuaran-form-input fuaran-form-date", _date_input_type(slot.kind), slot.ident, rest)
 
@@ -449,12 +436,12 @@ def _suggesting(slot: Slot, name: str, slot_name: str, value: str, constrained: 
 
 def _combobox(slot: Slot) -> str:
     constrained = slot.kind.fields.get("allowFreeText") is not True
-    return _suggesting(slot, "combobox", "options", held_text(slot.held, slot.sources), constrained)
+    return _suggesting(slot, "combobox", "options", held_text(slot.value, slot.sources), constrained)
 
 
 def _tokens(slot: Slot) -> str:
     constrained = slot.kind.fields.get("allowFreeText") is False
-    return _suggesting(slot, "tokens", "suggestions", ", ".join(held_texts(slot.held, slot.sources)), constrained)
+    return _suggesting(slot, "tokens", "suggestions", ", ".join(held_texts(slot.value, slot.sources)), constrained)
 
 
 _HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
@@ -463,7 +450,7 @@ _HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 def _color(slot: Slot) -> str:
     """The platform's colour picker. It holds ``#rrggbb`` and nothing else, and has no empty state, so any other
     value is black, which every browser takes for "unset"."""
-    held = held_text(slot.held, slot.sources)
+    held = held_text(slot.value, slot.sources)
     value = held if _HEX_COLOR.fullmatch(held) else "#000000"
     rest = [*slot.required_attr, ("value", value), *rule_attrs(slot.rule)]
     return _input("fuaran-form-input fuaran-color-input", "color", slot.ident, rest)
@@ -486,7 +473,7 @@ def _rating(slot: Slot) -> str:
     """A row of stars, and beside it a radio for each value a reader can give where the rating can be changed."""
     declared = slot.kind.fields.get("max")
     top = declared if isinstance(declared, int) else 5
-    held = held_number(slot.held, slot.sources)
+    held = held_number(slot.value, slot.sources)
     shown = min(held if held > 0.0 else 0.0, float(top))
 
     def name(value: float) -> str:

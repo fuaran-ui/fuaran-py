@@ -313,11 +313,13 @@ def test_a_field_with_a_bound_value(name: str) -> None:
 
 @pytest.mark.parametrize("name", KINDS)
 def test_a_buffer_over_a_state(name: str) -> None:
-    """A control of one value stands at its empty value over it. A pair and a curve draw what the state holds."""
-    value, drawn, empty = KINDS[name][1:4]
-    if name in ("Range", "DateTimeRange", "Curve"):
-        empty = drawn
-    assert _draw(_kind(name, _local(_state("k", value)))) == empty
+    """An edit buffer is filled from its source (WIRE_FORMAT §3.3.3): the state's default, the host's value for
+    it over that default, and a buffer over such a buffer. A state that holds nothing leaves the control empty."""
+    value, drawn = KINDS[name][1:3]
+    assert _draw(_kind(name, _local(_state("k", value)))) == drawn
+    assert _draw(_kind(name, _local(_state("k"))), {"k": value}) == drawn
+    assert _draw(_kind(name, _local(_local(_state("k", value))))) == drawn
+    assert _draw(_kind(name, _local(_state("k")))) == _draw(_kind(name, _state("k")))
 
 
 @pytest.mark.parametrize("name", KINDS)

@@ -299,18 +299,18 @@ corpus, not by this file.
   `Range` and `DateTimeRange` two inputs with a dash between; `Combobox` and `Tokens` a text input with a `<datalist>`;
   `Rating` its stars, with a radio for each value where a reader can change it; `Curve` its drawing above a table of its
   knots. `min`, `max`, `step` and `rows` are written where a field declares them.
-- **The value shown is the one the field's binding holds.** A field that declares no value reads the state its id names. A
-  value of the wrong type, a `Transform`, which is a table, a `Computed` value and a number past the range of a float
-  leave the control empty, or at 0, and the page is drawn; a `Slider` over a `Computed` value stopped its page. A `Local`
-  edit buffer over a `State` leaves it empty too, in every kind but `Range`, `DateTimeRange` and `Curve`.
+- **The value shown is the one the field's binding holds.** A `Local` edit buffer shows what its source holds, a `State`
+  included, and a field that declares no value reads the state its id names. A value of the wrong type, a `Transform`,
+  which is a table, a `Computed` value and a number past the range of a float leave the control empty, or at 0, and the
+  page is drawn; a `Slider` over a `Computed` value stopped its page.
 - **The class of the control follows its kind**: `fuaran-form-input`, `fuaran-form-select`, `fuaran-form-textarea` and the
   others the stylesheet has. `fuaran-form-field-control` stays on `Combobox`, `Tokens` and `Rating` alone, so a selector
   over it matches fewer fields. `id` and `data-fuaran-field` are where they were.
 - **`required` is written on every control that can carry it**: not on a `Checkbox`, a `Toggle`, a `SegmentedChoice`, a
   `Rating` or a `Curve`, whose label still says it. A rule is written on `Text`, `TextArea`, `Number`, `RangedNumber`,
   `Slider`, `Checkbox`, `Range`, `DateTime` and `Color`, and only a `Text` field takes its `type` from the rule's `format`.
-- **`Slider`** reads a `Local` binding, and no longer the one cell of a `Transform`. A value that is not finite stands at `min`, where it stood at 0; `min`, `max` and
-  `step` follow `value` in the markup; and a `unit` of spaces alone is none.
+- **`Slider`** reads a `Local` binding, and no longer the one cell of a `Transform`. A value that is not finite stands
+  at `min`, where it stood at 0; `min`, `max` and `step` follow `value` in the markup; and a `unit` of spaces alone is none.
 - **A `Select` node marks its chosen options `selected`**, and no longer offers an option named `<opaque>` for a source
   that could not cross the wire. A browser showed its first option whatever was chosen.
 - `Filters` is unchanged, and so are email, markdown and speech, which draw no control. No signature moves.

@@ -7,8 +7,8 @@ resolve, one list item per marker (R12). The old ``span.fuaran-form-field-label`
 inside a wrapping ``<label>`` is retired, so a host that still emits it serves a
 class the reference vocabulary no longer spells.
 
-This host keeps its UNIFORM control floor (one ``<input>`` per field, see
-``_form_field``); what moves is the wrapper, the label and the control's ``id``.
+The control each kind draws is ``test_form_controls.py``'s; here a plain text field stands
+for all of them, and the wrapper, the label and the help text are what is held.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def test_a_required_field_is_the_ruled_wrapper_label_and_control() -> None:
     html = _render(_form('{"id":"x","kind":{"$type":"Text","onChange":"<closure>"},"label":"Name","required":true}'))
     assert (
         '<div class="fuaran-form-field"><label class="fuaran-form-label" for="x">Name *</label>'
-        '<input class="fuaran-form-field-control" id="x" data-fuaran-field="x" /></div>'
+        '<input class="fuaran-form-input" id="x" data-fuaran-field="x" type="text" required="" value="" /></div>'
     ) in html
 
 
@@ -49,7 +49,7 @@ def test_the_help_text_follows_the_control() -> None:
         _form('{"id":"x","kind":{"$type":"Text","onChange":"<closure>"},"label":"Name","help":"As on your passport"}')
     )
     assert (
-        '<input class="fuaran-form-field-control" id="x" data-fuaran-field="x" />'
+        '<input class="fuaran-form-input" id="x" data-fuaran-field="x" type="text" value="" />'
         '<div class="fuaran-form-help">As on your passport</div></div>'
     ) in html
 

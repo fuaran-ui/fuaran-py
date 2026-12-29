@@ -23,7 +23,6 @@ honest by exercising what it claims.
 from __future__ import annotations
 
 import json
-import re
 
 import pytest
 
@@ -251,11 +250,11 @@ def test_the_corpus_fixture_projects_the_reference_constraint_attributes() -> No
     assert result.ok
     html = render_html(result.value)
     assert (
-        '<input class="fuaran-form-field-control" id="work-email" data-fuaran-field="work-email" type="email" />'
-        in html
-    )
-    assert 'data-fuaran-field="postcode" pattern="[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}" />' in html
-    assert 'data-fuaran-field="username" minlength="3" maxlength="24" />' in html
+        '<input class="fuaran-form-input" id="work-email" data-fuaran-field="work-email" type="email" required="" '
+        'value="" />'
+    ) in html
+    assert ' value="" pattern="[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}" />' in html
+    assert ' value="" minlength="3" maxlength="24" />' in html
 
 
 @corpus_required
@@ -270,18 +269,12 @@ def test_compare_is_DECLARED_rather_than_claimed() -> None:
     assert 'data-fuaran-field-compare="gte:hire-start-date"' in render_html(result.value)
 
 
-def test_a_ruleless_field_renders_byte_unchanged() -> None:
-    """The whole point of the slot being optional: a form authored before it
-    existed renders exactly the bytes it rendered before. That includes the
-    control `type`, which this host's baseline has never emitted and which a
-    declared `format` — and only a declared `format` — now adds."""
+def test_a_ruleless_field_carries_no_constraint() -> None:
     wire = _form('{"id":"x","kind":{"$type":"Text","onChange":"<closure>"},"label":"L","required":true}')
     result = decode_node(wire)
     assert result.ok
     html = render_html(result.value)
-    assert '<input class="fuaran-form-field-control" id="x" data-fuaran-field="x" />' in html
-    # Scoped to the INPUT: the submit button legitimately carries `type="submit"`.
-    assert not re.search(r"<input[^>]*type=", html)
+    assert '<input class="fuaran-form-input" id="x" data-fuaran-field="x" type="text" required="" value="" />' in html
 
 
 def test_a_textarea_gets_no_pattern_attribute() -> None:

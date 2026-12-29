@@ -36,10 +36,9 @@ The renderer emits the **body fragment** only — the host owns ``<html>`` /
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from typing import TYPE_CHECKING
 
-from ..canonical import format_finite_double
 from ..limits import MAX_NODE_DEPTH, MAX_NODES, MAX_SKELETON_ROWS
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import FRAGMENT_SCOPE, walk
@@ -70,6 +69,7 @@ from .egress import (
     sanitize_embed_src_for_egress,
     sanitize_url_for_egress,
 )
+from .form_controls import Slot, draw_control, field_value, held_text, held_texts, read_options
 from .grid import (
     PresentedWindow,
     effective_sort,
@@ -139,67 +139,6 @@ def metric_value_text(fields: dict[str, Value], value: object, sources: BindingS
     for its loading branch does not resolve twice.
     """
     return format_number(fields.get("format"), value, sources) if value is not None else _EM_DASH
-
-
-# ── FormField.rule → the platform's own constraint attributes (fuaran#864) ───
-#
-# A static emitter MUST project a declared rule into the PLATFORM's constraint
-# vocabulary, so the platform — here, the browser receiving this HTML — is what
-# enforces it: `pattern` carries ECMA-262 source with HTML `pattern` semantics
-# (implicitly anchored to the whole value), and `minlength` / `maxlength` are the
-# native length bounds. Emitted in the same order as the reference server
-# renderer, the Phase 801 discipline: a progressive-enhancement script that reads
-# one host's markup reads the other's unchanged.
-#
-# TWO RECORDED LIMITS, each a declaration rather than a silent drop.
-#
-# `compare` has NO HTML equivalent. It is emitted as a
-# `data-fuaran-field-compare` DECLARATION — matching the reference renderers'
-# marker — so a reader can see the constraint was carried and not dropped, and it
-# is NOT claimed as coverage: nothing in the platform reads that attribute, and
-# this emitter produces inert markup with no gate of its own. A cross-field
-# comparison is enforced by a rendering host's submit gate and, non-bypassably,
-# by a server-side re-check.
-#
-# And `type` is emitted only WHERE A FORMAT RULE DECLARES IT. The reference host
-# always emits a control `type`; this host's baseline form projection never has,
-# so emitting `type="text"` now would change the bytes of every form this host
-# has ever rendered in order to state the default. The narrowing is deliberate:
-# a declared `format` retypes the control, an undeclared one leaves the markup
-# exactly as it was. The wider control-typing gap is the baseline's, not this
-# slot's, and is recorded in the README's form-field note.
-
-_RULE_FORMAT_INPUT_TYPES = {"email": "email", "url": "url", "tel": "tel", "password": "password"}
-
-
-def _field_rule_attrs(rule: Value, control_tag: str | None) -> list[tuple[str, str]]:
-    """The HTML constraint attributes a decoded ``FormField.rule`` projects to."""
-    if not isinstance(rule, Obj):
-        return []
-    out: list[tuple[str, str]] = []
-    fmt = rule.fields.get("format")
-    if isinstance(fmt, str) and fmt in _RULE_FORMAT_INPUT_TYPES:
-        out.append(("type", _RULE_FORMAT_INPUT_TYPES[fmt]))
-        if fmt == "password":
-            out.append(("autocomplete", "off"))
-            out.append(("spellcheck", "false"))
-    pattern = rule.fields.get("pattern")
-    # `<textarea>` has no `pattern` attribute in HTML — emit nothing rather than
-    # an attribute the platform ignores.
-    if isinstance(pattern, str) and control_tag != "TextArea":
-        out.append(("pattern", pattern))
-    for slot, attr in (("minLength", "minlength"), ("maxLength", "maxlength")):
-        bound = rule.fields.get(slot)
-        if isinstance(bound, int) and not isinstance(bound, bool):
-            out.append((attr, str(bound)))
-    compare = rule.fields.get("compare")
-    if isinstance(compare, Obj):
-        op = compare.fields.get("op")
-        against = compare.fields.get("against")
-        key = against.fields.get("key") if isinstance(against, Obj) and against.tag == "State" else None
-        if isinstance(op, str):
-            out.append(("data-fuaran-field-compare", f"{op}:{key if isinstance(key, str) else ''}"))
-    return out
 
 
 def table_citations(fields: dict[str, Value]) -> dict[tuple[int, int], Obj]:
@@ -2127,44 +2066,41 @@ class Renderer:
 
     def _select(self, node: Node, fields: dict[str, Value]) -> str:
         label = element("span", [("class", "fuaran-select-label")], escape_text(self._text(fields.get("label"))))
-        options_html = self._render_options(fields.get("source"), fields.get("placeholder"), fields.get("groups"))
+        multiple = fields.get("multiple") is True
+        chosen: Collection[object]
+        if multiple:
+            chosen = held_texts(fields.get("values"), self.sources)
+        else:
+            chosen = [held_text(fields.get("value"), self.sources) or None]
+        options_html = self._render_options(
+            fields.get("source"), fields.get("placeholder"), fields.get("groups"), chosen
+        )
         disabled = resolve_binding(fields.get("disabled"), self.sources)
         select_attrs: list[tuple[str, str]] = [("class", "fuaran-select-control")]
-        # Phase 291 — a multi-select emits the `multiple` attribute; a controlled
-        # `<select multiple>` rejects a scalar `value`, so none is emitted here.
-        if fields.get("multiple") is True:
+        if multiple:
             select_attrs.append(("multiple", ""))
         if disabled is True:
             select_attrs.append(("disabled", ""))
         control = element("select", select_attrs, options_html)
         return element("label", [("class", "fuaran-select")], label + control)
 
-    def _render_options(self, source: Value, placeholder: Value, groups: Value = None) -> str:
-        """The placeholder, then the options. Under Phase 2571 ``groups`` (WIRE_FORMAT
-        §3.6.30): one ``<optgroup label>`` per group in list order holding the options it
-        names in ``source`` order, then the options no group names."""
+    def _render_options(self, source: Value, placeholder: Value, groups: Value, chosen: Collection[object]) -> str:
+        """The placeholder, then the options, each of the ``chosen`` values selected. Under Phase 2571
+        ``groups`` (WIRE_FORMAT §3.6.30): one ``<optgroup label>`` per group in list order holding the options
+        it names in ``source`` order, then the options no group names."""
         items: list[str] = []
         if placeholder is not None:
             items.append(text_element("option", [("value", "")], self._text(placeholder)))
-        resolved = resolve_source(source, self.sources)
-        options = [o for o in resolved.items if isinstance(o, Obj)] if isinstance(resolved, Arr) else []
-
-        def option(opt: Obj) -> str:
-            value = opt.fields.get("value", "")
-            return text_element("option", [("value", _printed(value))], self._text(opt.fields.get("label", value)))
-
+        options = [(o.value, o.html(o.value in chosen)) for o in read_options(source, self.sources, self._text)]
         group_list = [g for g in groups.items if isinstance(g, Obj)] if isinstance(groups, Arr) else []
-        if not group_list:
-            items.extend(option(o) for o in options)
-            return "".join(items)
         named: set[str] = set()
         for group in group_list:
             values = group.fields.get("values")
             members = {str(v) for v in values.items} if isinstance(values, Arr) else set()
             named |= members
-            inner = "".join(option(o) for o in options if _printed(o.fields.get("value", "")) in members)
+            inner = "".join(html for value, html in options if value in members)
             items.append(element("optgroup", [("label", str(group.fields.get("label", "")))], inner))
-        items.extend(option(o) for o in options if _printed(o.fields.get("value", "")) not in named)
+        items.extend(html for value, html in options if value not in named)
         return "".join(items)
 
     def _form(self, node: Node, fields: dict[str, Value]) -> str:
@@ -2180,60 +2116,32 @@ class Renderer:
         return element("form", [("class", "fuaran-form")], field_html + submit)
 
     def _form_field(self, field: Obj) -> str:
-        """A UNIFORM floor over the whole control vocabulary — deliberately.
-
-        Every ``FormFieldKind`` renders as the same generic ``<input>`` carrying
-        the field class, the field address and whatever HTML constraint
-        attributes the field's ``rule`` projects to. No control kind gets bespoke
-        markup: not ``Choice`` (which wants a ``<select>``), not ``TextArea``
-        (``<textarea>``), not ``Checkbox`` (``type="checkbox"``), and not
-        ``Combobox`` (``<input list>`` + ``<datalist>``). The single kind-aware
-        branch in the whole path is a NEGATIVE one, in ``_field_rule_attrs``:
-        ``<textarea>`` has no ``pattern`` attribute, so none is emitted for it.
-
-        **``Combobox`` is exempt from a per-control SSR floor here, and the
-        exemption is the uniformity above rather than an oversight** (fuaran#1128).
-        The generated render-fidelity manifest declares NO obligation row for any
-        control kind — ``Form``'s own row carries an empty ``obligations`` list and
-        an empty ``fixtures`` list, and the string "Combobox" does not appear in
-        the artefact at all — so nothing executable is being declined. Giving
-        ``Combobox`` alone a native floor would make it the one control in fifteen
-        with bespoke markup while ``Choice``, ``TextArea`` and ``Checkbox`` — each
-        with a strictly stronger native-HTML case — stayed generic text inputs.
-        That trades a coherent tier for a locally better one control, which is the
-        wrong unit of work: the floor this host owes is the WHOLE control
-        vocabulary, taken as one phase, not the control that happened to arrive
-        most recently.
-
-        Two constraints for whoever takes that phase, recorded because they were
-        settled elsewhere and are easy to lose. A datalist-backed floor emits
-        ``<input list>`` + ``<datalist>`` and **must not** emit
-        ``role="combobox"`` / ``aria-expanded``: a static ``aria-expanded="false"``
-        replaces the user agent's own correct semantics with a claim inert markup
-        cannot keep. And ``allowFreeText=false`` is not enforceable server-side —
-        record it as a data attribute if at all, never as a claim the markup keeps.
-        """
+        """One field: its label, the control its kind draws (:mod:`.form_controls`) and its help text."""
         field_id = field.fields.get("id")
         field_id = field_id if isinstance(field_id, str) else ""
         # Phase 2391 — the reference host's ruled field shape (its 0.98.0 R4):
         # `div.fuaran-form-field > label.fuaran-form-label[for] + control[id,
         # data-fuaran-field] + help`, the label reading "Label *" when required.
         label_text = self._text(field.fields.get("label"))
-        if field.fields.get("required") is True:
-            label_text += " *"
-        label = text_element("label", [("class", "fuaran-form-label"), ("for", field_id)], label_text)
-        control_kind = field.fields.get("kind")
-        control_tag = control_kind.tag if isinstance(control_kind, Obj) else None
-        if control_tag == "Slider" and isinstance(control_kind, Obj):
-            attrs = self._slider_attrs(field, control_kind, field_id)
-        else:
-            attrs = [
-                ("class", "fuaran-form-field-control"),
-                ("id", field_id),
-                ("data-fuaran-field", field_id),
-            ]
-            attrs.extend(_field_rule_attrs(field.fields.get("rule"), control_tag))
-        control = void_element("input", attrs)
+        required = field.fields.get("required") is True
+        label = text_element(
+            "label",
+            [("class", "fuaran-form-label"), ("for", field_id)],
+            f"{label_text} *" if required else label_text,
+        )
+        declared = field.fields.get("kind")
+        kind = declared if isinstance(declared, Obj) else Obj("Text", {})
+        control = draw_control(
+            Slot(
+                kind=kind,
+                id=field_id,
+                value=field_value(kind, field_id),
+                sources=self.sources,
+                label=label_text,
+                required=required,
+                rule=field.fields.get("rule"),
+            )
+        )
         help_value = field.fields.get("help")
         help_html = (
             text_element("div", [("class", "fuaran-form-help")], self._text(help_value))
@@ -2241,51 +2149,6 @@ class Renderer:
             else ""
         )
         return element("div", [("class", "fuaran-form-field")], label + control + help_html)
-
-    def _slider_attrs(self, field: Obj, kind: Obj, field_id: str) -> list[tuple[str, str]]:
-        kf = kind.fields
-        mn = kf.get("min")
-        mx = kf.get("max")
-        mn_f = float(mn) if isinstance(mn, (int, float)) and not isinstance(mn, bool) else 0.0
-        mx_f = float(mx) if isinstance(mx, (int, float)) and not isinstance(mx, bool) else 100.0
-        val_binding = kf.get("value")
-        if not isinstance(val_binding, Obj):
-            val_binding = Obj("State", {"defaultValue": 0.0, "key": field_id})
-        raw = resolve_scalar_number(val_binding, self.sources)
-        raw_f = raw if raw is not None and math.isfinite(raw) else 0.0
-        bounds_ok = math.isfinite(mn_f) and math.isfinite(mx_f) and mn_f < mx_f
-        clamped = min(mx_f, max(mn_f, raw_f)) if bounds_ok else raw_f
-        mn_s = format_finite_double(mn_f)
-        mx_s = format_finite_double(mx_f)
-        val_s = format_finite_double(clamped)
-        attrs: list[tuple[str, str]] = [
-            ("class", "fuaran-field-slider"),
-            ("id", field_id),
-            ("data-fuaran-field", field_id),
-            ("type", "range"),
-        ]
-        if field.fields.get("required") is True:
-            attrs.append(("required", ""))
-        attrs.append(("min", mn_s))
-        attrs.append(("max", mx_s))
-        step = kf.get("step")
-        if (
-            isinstance(step, (int, float))
-            and not isinstance(step, bool)
-            and math.isfinite(float(step))
-            and float(step) > 0.0
-        ):
-            attrs.append(("step", format_finite_double(float(step))))
-        attrs.append(("value", val_s))
-        attrs.append(("aria-valuemin", mn_s))
-        attrs.append(("aria-valuemax", mx_s))
-        attrs.append(("aria-valuenow", val_s))
-        unit = kf.get("unit")
-        if isinstance(unit, str) and unit:
-            attrs.append(("aria-valuetext", f"{val_s} {unit}"))
-            attrs.append(("data-fuaran-slider-unit", unit))
-        attrs.extend(_field_rule_attrs(field.fields.get("rule"), "Slider"))
-        return attrs
 
     def _filters(self, node: Node, fields: dict[str, Value]) -> str:
         # The structural decode does not give Filters a typed schema; render the

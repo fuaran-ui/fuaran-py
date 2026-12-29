@@ -710,7 +710,7 @@ is what enforces it rather than a script that may never load:
 
 | Rule slot | Rendered as |
 |---|---|
-| `format` (`email` / `url` / `tel`) | the input's `type`, so the browser enforces the shorthand |
+| `format` (`email` / `url` / `tel` / `password`) | the input's `type`, so the browser enforces the shorthand |
 | `pattern` | the HTML `pattern` attribute (ECMA-262 source, anchored to the whole value) |
 | `minLength` / `maxLength` | `minlength` / `maxlength` |
 | `compare` | **declared, not enforced** — `data-fuaran-field-compare="<op>:<key>"` |
@@ -734,12 +734,12 @@ renderer change with its own cross-host change-set.
 **`pattern` is omitted on a `TextArea`**, which has no such attribute in HTML.
 Emitting one would look like coverage and be inert.
 
-One narrowing is this host's own and worth stating: the reference host always
-emits a control `type`, and this baseline never has, so `type` appears here only
-where a `format` rule declares it. Every form rendered before the rule slot
-existed is therefore byte-unchanged. The wider gap — this baseline projects one
-generic `<input>` per field rather than a per-control element — is the baseline's
-and not the rule slot's.
+**A rule is written on the control that can carry it.** Each `FormFieldKind` is drawn as
+its own control (`fuaran_ui.renderer.form_controls`): an `<input>` of the kind's type, a
+`<textarea>`, a `<select>`, a radio group. `Text`, `TextArea`, `Number`, `RangedNumber`,
+`Slider`, `Checkbox`, `Range` (on its first input), `DateTime` and `Color` carry the
+attributes above. The others are more than one element, or have no such attribute, and a
+rule on them is not drawn. `format` retypes a `Text` field alone.
 
 ### Chart lowering coverage
 

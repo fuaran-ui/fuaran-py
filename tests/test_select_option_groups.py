@@ -68,5 +68,5 @@ def test_the_server_renderer_draws_optgroups_with_the_remainder_last() -> None:
     html = render_html(result.value)
     assert (
         '<optgroup label="Two"><option value="b">B</option><option value="c">C</option></optgroup>'
-        '<option value="a">A</option></select>'
+        '<option value="a" selected="">A</option></select>'
     ) in html

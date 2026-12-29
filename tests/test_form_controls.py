@@ -405,7 +405,8 @@ def test_only_a_text_field_takes_its_type_from_the_rule(name: str) -> None:
 @pytest.mark.parametrize("name", ["Choice", "SegmentedChoice", "Combobox", "Tokens"])
 def test_options_that_cannot_be_read_are_none(name: str) -> None:
     slot = "suggestions" if name == "Tokens" else "options"
-    for source in (_static("<opaque>"), _state("o"), {"$type": "Computed", "fn": "<closure>"}):
+    unlabelled = _state("o", [{"label": "Ay", "value": "a"}, {"value": "b"}])
+    for source in (_static("<opaque>"), _state("o"), unlabelled, {"$type": "Computed", "fn": "<closure>"}):
         drawn = _draw({**_kind(name), slot: source})
         assert "&lt;opaque&gt;" not in drawn
         assert 'value="a"' not in drawn

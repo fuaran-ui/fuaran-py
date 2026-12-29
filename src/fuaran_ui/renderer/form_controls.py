@@ -192,18 +192,30 @@ class ChoiceOption:
         return text_element("option", attrs, self.label)
 
 
-def read_options(source: Value, sources: Sources, text: Callable[[Value], str]) -> list[ChoiceOption]:
+def read_options(
+    source: Value, sources: Sources, text: Callable[[Value], str], *, strict: bool = False
+) -> list[ChoiceOption]:
     """The options a source holds, in order. The one that stands for a source that could not cross the wire
-    (WIRE_FORMAT §5) is a placeholder and not an option."""
+    (WIRE_FORMAT §5) is a placeholder and not an option. Where ``strict``, a list that holds anything but a
+    value with a label is not a list of options, and holds none."""
     resolved = resolve_source(source, sources)
     options = []
     for item in resolved.items if isinstance(resolved, Arr) else ():
+        if strict and not _is_option(item):
+            return []
         if isinstance(item, Obj):
             value = item.fields.get("value", "")
             label = item.fields.get("label", value)
             if not (value == _OPAQUE and label == _OPAQUE):
                 options.append(ChoiceOption(_printed(value), text(label)))
     return options
+
+
+def _is_option(item: Value) -> bool:
+    if not isinstance(item, Obj) or not isinstance(item.fields.get("value"), str):
+        return False
+    label = item.fields.get("label")
+    return isinstance(label, str) or (isinstance(label, Obj) and label.tag is not None)
 
 
 def _options(slot: Slot, name: str = "options") -> list[ChoiceOption]:
@@ -214,7 +226,7 @@ def _options(slot: Slot, name: str = "options") -> list[ChoiceOption]:
             return ""
 
     try:
-        return read_options(slot.kind.fields.get(name), slot.sources, text)
+        return read_options(slot.kind.fields.get(name), slot.sources, text, strict=True)
     except WireSurvivabilityError:
         return []
 

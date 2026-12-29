@@ -63,6 +63,8 @@ from ..model import Arr, Node, Obj, Value
 from . import markdown as _markdown
 from .bindings import (
     BindingSourcesLike,
+    _cell_value_to_float,
+    _printed,
     as_sources,
     format_number,
     is_node_visible,
@@ -492,7 +494,7 @@ def selected_switch_branch(fields: dict[str, Value], sources: BindingSourcesLike
         # path exactly as the HTML renderer does, so this projection picks the
         # same branch the page shows.
         current = resolve_scalar_text(fields["on"], sources)
-    value_str = None if current is None else str(current)
+    value_str = None if current is None else _printed(current)
     # fuaran#1535 — the one shared case-selection definition, so a predicate
     # case selects here too and this projection cannot drift from the page.
     child = select_switch_case(fields.get("cases"), value_str, sources)
@@ -1093,10 +1095,8 @@ class _EmailRenderer:
         )
 
     def _progress(self, node: Node, fields: dict[str, Value], depth: int) -> str:
-        raw = resolve_binding(fields.get("fraction"), self.sources)
-        fraction = (
-            max(0.0, min(1.0, float(raw))) if isinstance(raw, (int, float)) and not isinstance(raw, bool) else 0.0
-        )
+        value = _cell_value_to_float(resolve_binding(fields.get("fraction"), self.sources))
+        fraction = 0.0 if value is None else max(0.0, min(1.0, value))
         pct = int(round(fraction * 100.0))
         colour = _tone_colour(_style_str(node, "tone"))
         label = fields.get("label")

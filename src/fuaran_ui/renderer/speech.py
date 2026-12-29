@@ -56,6 +56,7 @@ from ..ops.enumeration import KIND_HELD, children
 from . import markdown as _markdown
 from .bindings import (
     BindingSourcesLike,
+    _cell_value_to_float,
     _expr_as_transform,
     _is_expr,
     _is_transform,
@@ -668,11 +669,8 @@ class _NodeWalk:
         if f.get("indeterminate") is True:
             status = "in progress"
         else:
-            v = resolve_binding(f.get("fraction"), self.p.sources)
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
-                status = f"{round(max(0.0, min(1.0, float(v))) * 100.0)} percent"
-            else:
-                status = "progress unknown"
+            v = _cell_value_to_float(resolve_binding(f.get("fraction"), self.p.sources))
+            status = "progress unknown" if v is None else f"{round(max(0.0, min(1.0, v)) * 100.0)} percent"
         label_value = f.get("label")
         label = normalise(self.p.text(label_value)) if label_value is not None else ""
         return self.leaf(_derived([_sentence((label if label != "" else "Progress") + ": " + status)]))

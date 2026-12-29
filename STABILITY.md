@@ -257,6 +257,22 @@ corpus, not by this file.
   only whether it is null, or a table with no rows. So does every number a float can hold, and an error with another cause
   is raised as it was.
 
+### additive (renderer) — a host's whole number past the range of a float is shown (Phase 3303)
+
+- **HTML, markdown, email and speech render a host value that is a whole number past the range of a float**, where they
+  raised `OverflowError`, or `ValueError` for one of more than 4,300 digits. No signature moves.
+- **A slot that reads a number has none**: `Metric`, `LabelValueRow` and `SummaryList` show the dash and speech says
+  "no value"; a `Progress` is at 0% and speech says "progress unknown"; a slider stands at 0; a map marker's coordinate is
+  0. A `Sparkline` reads that element as NaN in its place, and a chart draws a gap, as for any missing value. A number under
+  a `Format` binding shows what a missing one does.
+- **A slot that reads text prints the digits**, as it did where it did not raise. One of more than 4,300 digits, which
+  Python does not print, reads "a whole number past the range of a float"; so does a list that holds one. This holds for a
+  text, an accessible name, a `Select` option, a chart's category, a grid's page number and a grid cell, which prints the
+  digits whatever its format; `fuaran_ui.renderer.bindings.format_number` answers the same. A `Switch` over such a number
+  takes its default.
+- **A `Drawing` leaves out an `opacity` or a `strokeWidth` too long to print.** A shorter one keeps its digits as it did.
+- Every value that rendered renders the same bytes, an infinity and NaN given as floats included.
+
 ## 0.15.1
 
 0.15.0 was tagged and never published: its publish run did not find the shared conformance corpus and stopped at the

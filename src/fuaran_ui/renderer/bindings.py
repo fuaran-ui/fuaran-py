@@ -29,11 +29,12 @@ error is raised rather than returned — see :exc:`WireSurvivabilityError`.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Protocol, cast
 
+from .._core.dataframe.codec import _float_value, _shown_value
 from ..compute import ComputeErr, ComputeOk, evaluate_transform
 from ..limits import MAX_NODE_DEPTH
 from ..model import Arr, Obj, Value
@@ -514,18 +515,41 @@ def _cell_value_to_text(value: object) -> str:
         return "true" if value else "false"
     if isinstance(value, (int, float)):
         return _plain_number(value)
-    return str(value)
+    return _printed(value)
 
 
 def _cell_value_to_float(value: object) -> float | None:
-    """Coerce a resolved scalar cell value to a numeric-slot float, or ``None``
-    for a non-numeric cell (a text / bool / date cell in a numeric slot is a loud
-    miss, not a silent zero) — mirrors F# ``cellToFloat``."""
-    if isinstance(value, bool):
+    """The one reader of a resolved value as a number: a numeric-slot float, or
+    ``None`` for a value that is not one (a text / bool / date in a numeric slot is
+    a loud miss, not a silent zero) and for a whole number past the range of a
+    float (Phase 3303), which only a host can furnish."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    return None
+    return _float_value(value)
+
+
+#: What stands for a number too long to print: the words a refusal names such a number by.
+_PAST_FLOAT_TEXT = _shown_value(2**1024)
+
+
+def _printed(value: object) -> str:
+    """The one reader of a resolved value as text: ``str(value)``, or :data:`_PAST_FLOAT_TEXT`
+    where Python will not print it (Phase 3303). It prints no whole number of more than 4300
+    digits, alone or inside a list, and raises ``ValueError``."""
+    try:
+        return str(value)
+    except ValueError:
+        return _PAST_FLOAT_TEXT
+
+
+def _past_float_as_text(row: Mapping[str, Value], numeric: Collection[str] = ()) -> dict[str, Value]:
+    """A chart's row with each whole number past the range of a float as its text, the form a
+    decimal of that size has: no value to draw, and a name where its column names something
+    (Phase 3303). In a ``numeric`` column it is NaN, so that the column is still one of numbers."""
+    return {
+        k: (math.nan if k in numeric else _printed(v)) if isinstance(v, int) and _float_value(v) is None else v
+        for k, v in row.items()
+    }
 
 
 def _trailing_global_count(transform: Obj) -> bool:
@@ -589,7 +613,7 @@ def resolve_scalar_text(binding: Value, sources: BindingSourcesLike | None = Non
         tag, value = _scalar_cell(binding, sources)
         return _cell_value_to_text(value) if tag == "resolved" else None
     resolved = _resolve_at(binding, sources, "str", _depth=_depth)
-    return str(resolved) if resolved is not None else None
+    return _printed(resolved) if resolved is not None else None
 
 
 def resolve_scalar_number(
@@ -609,12 +633,7 @@ def resolve_scalar_number(
         assert isinstance(binding, Obj)
         tag, value = _scalar_cell(binding, sources)
         return _cell_value_to_float(value) if tag == "resolved" else None
-    resolved = _resolve_at(binding, sources, "float", _depth=_depth)
-    if isinstance(resolved, bool):
-        return None
-    if isinstance(resolved, (int, float)):
-        return float(resolved)
-    return None
+    return _cell_value_to_float(_resolve_at(binding, sources, "float", _depth=_depth))
 
 
 def resolve_scalar_bool(binding: Value, sources: BindingSourcesLike | None = None, *, _depth: int = 1) -> bool | None:
@@ -731,10 +750,8 @@ def _fixed(value: float, places: int) -> str:
 
 def _plain_number(value: float) -> str:
     """Mirror F# ``string (value: float)``: integral floats print without ``.0``."""
-    if isinstance(value, bool):  # defensive: bool is an int subclass
-        return str(value)
     if isinstance(value, int):
-        return str(value)
+        return _printed(value)
     spelled = _non_finite(value)
     if spelled is not None:
         return spelled
@@ -1068,8 +1085,8 @@ def format_number(fmt: Value, value: object, sources: BindingSourcesLike | None 
     """
     try:
         num = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return str(value)
+    except (TypeError, ValueError, OverflowError):  # not a number, or one past the range of a float
+        return _printed(value)
 
     if not isinstance(fmt, Obj):
         return _plain_number(num)

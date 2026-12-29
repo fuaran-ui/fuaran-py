@@ -62,6 +62,9 @@ from ..limits import MAX_NODE_DEPTH, MAX_NODES
 from ..model import Arr, Node, Obj, Value
 from .bindings import (
     BindingSourcesLike,
+    _cell_value_to_float,
+    _past_float_as_text,
+    _printed,
     as_sources,
     format_number,
     is_node_visible,
@@ -83,7 +86,7 @@ from .projection import Disposition, disposition_of, omitted, open_live, rendere
 # Package-internal reuse, for the reason stated in :mod:`fuaran_ui.renderer.email`: a second
 # copy of the tree-walking helpers here would be a second answer to what counts as a child
 # node, and the three projections must agree about that before they can agree about anything.
-from .render import _EM_DASH, Renderer, _a11y_name, _as_node, _child_nodes, _collect_fragments
+from .render import _EM_DASH, Renderer, _a11y_name, _as_node, _child_nodes, _collect_fragments, _float_seq_element
 from .sanitize import sanitize_url_or_blank
 from .seeds import with_state_seeds
 
@@ -513,7 +516,7 @@ class _MarkdownRenderer:
             # path exactly as the HTML renderer does, so this projection picks the
             # same branch the page shows.
             current = resolve_scalar_text(fields["on"], self.sources)
-        value_str = None if current is None else str(current)
+        value_str = None if current is None else _printed(current)
         cases = fields.get("cases")
         # fuaran#1535 — the one shared case-selection definition, so a predicate
         # case selects here too and this projection cannot drift from the page.
@@ -639,10 +642,8 @@ class _MarkdownRenderer:
         return [f"![{self._inline(fields.get('alt'))}]({_escape_destination(src)})"]
 
     def _progress(self, node: Node, fields: dict[str, Value], depth: int, level: int) -> list[str]:
-        raw = resolve_binding(fields.get("fraction"), self.sources)
-        fraction = (
-            max(0.0, min(1.0, float(raw))) if isinstance(raw, (int, float)) and not isinstance(raw, bool) else 0.0
-        )
+        value = _cell_value_to_float(resolve_binding(fields.get("fraction"), self.sources))
+        fraction = 0.0 if value is None else max(0.0, min(1.0, value))
         pct = int(round(fraction * 100.0))
         label = fields.get("label")
         return [f"**{self._inline(label)}** — {pct}%" if label is not None else f"{pct}%"]
@@ -791,7 +792,7 @@ class _MarkdownRenderer:
             if len(y_fields) > MAX_SERIES:
                 return None
         names = [*leading, *y_fields]
-        records = [row.fields for row in objects]
+        records = [_past_float_as_text(row.fields) for row in objects]
         withheld_src = fields.get("withheldField")
         withheld_field = withheld_src if isinstance(withheld_src, str) else None
         categories = set(leading)
@@ -816,7 +817,7 @@ class _MarkdownRenderer:
                 return [svg]
         series = resolve_binding(fields.get("source"), self.sources)
         if isinstance(series, Arr) and series.items:
-            return self._gfm_table(["value"], [[escape_cell(_cell_text(v))] for v in series.items])
+            return self._gfm_table(["value"], [[escape_cell(_reading_text(v))] for v in series.items])
         return self._open_live(node, "Trend")
 
     def _drawing(self, node: Node, fields: dict[str, Value], depth: int, level: int) -> list[str]:
@@ -957,8 +958,15 @@ def _cell_text(value: Value) -> str:
     if isinstance(value, str):
         return value
     if isinstance(value, (int, float)):
-        return format_number(None, float(value))
+        return format_number(None, value)
     return ""
+
+
+def _reading_text(value: Value) -> str:
+    """One reading of a series as display text: a number as the page's picture reads it, so one
+    past the range of a float is ``NaN`` in its place (Phase 3303), and any other cell as it is."""
+    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return _cell_text(_float_seq_element(value) if is_number else value)
 
 
 # ─── Public entry point ─────────────────────────────────────────────────────

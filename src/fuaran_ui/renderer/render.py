@@ -45,7 +45,11 @@ from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import FRAGMENT_SCOPE, walk
 from . import markdown
 from .bindings import (
+    _PAST_FLOAT_TEXT,
     BindingSourcesLike,
+    _cell_value_to_float,
+    _past_float_as_text,
+    _printed,
     as_sources,
     format_number,
     is_node_visible,
@@ -252,6 +256,14 @@ def _draw_num(n: object) -> str:
             return str(int(n))
         return repr(n)
     return "0"
+
+
+def _draw_num_attr(name: str, value: object) -> str:
+    """A bound number as an SVG attribute: left out where the binding did not resolve, and where
+    the number is too long to print (Phase 3303)."""
+    if value is None or (isinstance(value, int) and _printed(value) == _PAST_FLOAT_TEXT):
+        return ""
+    return f' {name}="{_draw_num(value)}"'
 
 
 def _draw_escape(s: str) -> str:
@@ -1044,7 +1056,8 @@ class Renderer:
             loading = self._state_loading(node)
             if loading is not None:
                 return self.render_node(loading)
-        fraction = float(resolved) if isinstance(resolved, (int, float)) else 0.0
+        number = float(resolved) if isinstance(resolved, bool) else _cell_value_to_float(resolved)
+        fraction = 0.0 if number is None else number
         tone = _style_tone(node)
         indeterminate = " fuaran-progress-indeterminate" if fields.get("indeterminate") is True else ""
         parts = []
@@ -1832,19 +1845,15 @@ class Renderer:
             # forbids, which is why these two slots need a positive grammar. A
             # refused paint emits `none` rather than empty: an empty `fill`
             # INHERITS the enclosing group's paint instead of clearing it.
-            out += f' fill="{_draw_escape(sanitize_paint_value(str(fill)))}"'
+            out += f' fill="{_draw_escape(sanitize_paint_value(_printed(fill)))}"'
         if "opacity" in fields:
-            v = resolve_binding(fields["opacity"], self.sources)
-            if v is not None:
-                out += f' opacity="{_draw_num(v)}"'
+            out += _draw_num_attr("opacity", resolve_binding(fields["opacity"], self.sources))
         if "stroke" in fields:
             v = resolve_binding(fields["stroke"], self.sources)
             if v is not None:
-                out += f' stroke="{_draw_escape(sanitize_paint_value(str(v)))}"'
+                out += f' stroke="{_draw_escape(sanitize_paint_value(_printed(v)))}"'
         if "strokeWidth" in fields:
-            v = resolve_binding(fields["strokeWidth"], self.sources)
-            if v is not None:
-                out += f' stroke-width="{_draw_num(v)}"'
+            out += _draw_num_attr("stroke-width", resolve_binding(fields["strokeWidth"], self.sources))
         # Phase 3126 — a dash is one to eight finite lengths above zero; any other
         # list is painted as no dash at all.
         dash = fields.get("strokeDash")
@@ -2142,7 +2151,7 @@ class Renderer:
 
         def option(opt: Obj) -> str:
             value = opt.fields.get("value", "")
-            return text_element("option", [("value", str(value))], self._text(opt.fields.get("label", value)))
+            return text_element("option", [("value", _printed(value))], self._text(opt.fields.get("label", value)))
 
         group_list = [g for g in groups.items if isinstance(g, Obj)] if isinstance(groups, Arr) else []
         if not group_list:
@@ -2153,9 +2162,9 @@ class Renderer:
             values = group.fields.get("values")
             members = {str(v) for v in values.items} if isinstance(values, Arr) else set()
             named |= members
-            inner = "".join(option(o) for o in options if str(o.fields.get("value", "")) in members)
+            inner = "".join(option(o) for o in options if _printed(o.fields.get("value", "")) in members)
             items.append(element("optgroup", [("label", str(group.fields.get("label", "")))], inner))
-        items.extend(option(o) for o in options if str(o.fields.get("value", "")) not in named)
+        items.extend(option(o) for o in options if _printed(o.fields.get("value", "")) not in named)
         return "".join(items)
 
     def _form(self, node: Node, fields: dict[str, Value]) -> str:
@@ -2435,7 +2444,7 @@ class Renderer:
             return "true" if value else "false"
         if isinstance(value, (int, float)):
             return format_number(column.get("format"), value, self.sources)
-        return str(value)
+        return _printed(value)
 
     def _bound_grid(
         self,
@@ -2523,7 +2532,7 @@ class Renderer:
         table = self._bound_grid(columns, page_rows, "onRowClick" in fields, window)
         if page is None:
             return table
-        status = f"Page {page.page} of {page.last_page}" if page.last_page is not None else f"Page {page.page}"
+        status = f"Page {_printed(page.page)}" + (f" of {page.last_page}" if page.last_page is not None else "")
 
         def step(label: str) -> str:
             return text_element(
@@ -2654,7 +2663,7 @@ class Renderer:
         its resolved rows. ``None`` when the kind is not lowerable or the source did
         not resolve to embedded rows. One statement, read by the drawing and by the
         data table (Phase 2804), so the two cannot see different charts."""
-        from ..charts import LOWERED_KINDS, chart_spec_of
+        from ..charts import LOWERED_KINDS, chart_spec_of, derived_series_fields
 
         kind = fields.get("kind")
         if not isinstance(kind, str) or (kind not in LOWERED_KINDS and kind != "Column"):
@@ -2662,14 +2671,19 @@ class Renderer:
         if not isinstance(resolved, Arr) or not resolved.items:
             return None
 
-        rows: list[dict[str, object]] = []
+        cells: list[dict[str, Value]] = []
         for item in resolved.items:
             if not isinstance(item, Obj):
                 return None
-            rows.append(dict(item.fields))
+            cells.append(item.fields)
 
         spec = chart_spec_of(kind, fields)
-        return None if spec is None else (spec, rows)
+        if spec is None:
+            return None
+        # Phase 3303 - the columns an empty `yFields` derives must still read as numbers.
+        derived = [] if spec.y_fields else derived_series_fields(spec.x_field, cells)
+        rows: list[dict[str, object]] = [{**_past_float_as_text(row, derived)} for row in cells]
+        return spec, rows
 
     def _chart(self, node: Node, fields: dict[str, Value]) -> str:
         resolved = resolve_source(fields.get("source"), self.sources)
@@ -2759,7 +2773,7 @@ class Renderer:
             # ``Expr`` yielding one cell reaches it too — the wire-neutral half of
             # this phase.
             current = resolve_scalar_text(fields["on"], self.sources)
-        value_str = None if current is None else str(current)
+        value_str = None if current is None else _printed(current)
 
         # fuaran#1535 — first-match-wins over BOTH kinds of case, through the one
         # shared definition, so every rendering surface in this package selects
@@ -2857,12 +2871,9 @@ def _float_seq_element(item: object) -> float:
     admitting them here would make the two halves of one slot disagree about
     what a number is.
     """
-    if isinstance(item, bool):
-        return float("nan")
-    if isinstance(item, (int, float)):
-        return float(item)
-    if item == "NaN":
-        return float("nan")
+    number = _cell_value_to_float(item)
+    if number is not None:
+        return number
     if item == "Infinity":
         return float("inf")
     if item == "-Infinity":
@@ -2898,10 +2909,10 @@ def _marker_text(marker: Obj) -> str:
     """One Map marker as the reference host serves it: ``label @ (lat, lon)``,
     each coordinate to four decimal places."""
     label = marker.fields.get("label")
-    lat = marker.fields.get("latitude")
-    lon = marker.fields.get("longitude")
-    lat_f = float(lat) if isinstance(lat, (int, float)) and not isinstance(lat, bool) else 0.0
-    lon_f = float(lon) if isinstance(lon, (int, float)) and not isinstance(lon, bool) else 0.0
+    lat = _cell_value_to_float(marker.fields.get("latitude"))
+    lon = _cell_value_to_float(marker.fields.get("longitude"))
+    lat_f = 0.0 if lat is None else lat
+    lon_f = 0.0 if lon is None else lon
     return f"{label if isinstance(label, str) else ''} @ ({lat_f:.4f}, {lon_f:.4f})"
 
 

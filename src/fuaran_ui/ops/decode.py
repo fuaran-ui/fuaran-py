@@ -56,6 +56,7 @@ OP_CASES = frozenset(
         "UpdateState",
         "UpdateAccessibility",
         "UpdateTooltip",
+        "AppendText",
         "InsertChild",
         "RemoveNode",
         "MoveNode",
@@ -152,6 +153,7 @@ OP_SCHEMAS: dict[str, list[tuple[str, bool, OpFieldDecoder]]] = {
     "UpdateAccessibility": [("accessibility", True, _op_accessibility), ("target", True, _op_target)],
     # An absent `tooltip` clears the trait: the one optional member of any op.
     "UpdateTooltip": [("target", True, _op_target), ("tooltip", False, _op_text_source)],
+    "AppendText": [("delta", True, _op_string), ("target", True, _op_target)],
     "InsertChild": [("child", True, _op_node), ("parentId", True, _op_target)],
     "RemoveNode": [("target", True, _op_target)],
     "MoveNode": [("newParentId", True, _op_target), ("target", True, _op_target)],

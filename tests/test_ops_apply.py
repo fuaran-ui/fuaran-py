@@ -714,3 +714,52 @@ def test_a_trait_op_replaces_or_removes_its_slot(op: str, before: str, after: st
     result = apply(decoded_op.value, decoded_tree.value)
     assert isinstance(result, Ok)
     assert encode_node(result.value) == after
+
+
+@pytest.mark.parametrize(
+    ("op", "before", "after"),
+    [
+        (
+            '{"$type":"AppendText","delta":" world","target":"t"}',
+            '{"id":"t","kind":{"$type":"Text","text":"Hello"}}',
+            '{"id":"t","kind":{"$type":"Text","text":"Hello world"}}',
+        ),
+        (
+            '{"$type":"AppendText","delta":"","target":"t"}',
+            '{"id":"t","kind":{"$type":"Text","text":"Hello"}}',
+            '{"id":"t","kind":{"$type":"Text","text":"Hello"}}',
+        ),
+        (
+            '{"$type":"AppendText","delta":" **bold**","target":"m"}',
+            '{"id":"m","kind":{"$type":"Markdown","text":"Answer"}}',
+            '{"id":"m","kind":{"$type":"Markdown","text":"Answer **bold**"}}',
+        ),
+    ],
+)
+def test_append_text_applies_to_literal_text_and_markdown(op: str, before: str, after: str) -> None:
+    decoded_op = decode_op(op)
+    decoded_tree = decode_node(before)
+    assert isinstance(decoded_op, Ok) and isinstance(decoded_tree, Ok)
+    result = apply(decoded_op.value, decoded_tree.value)
+    assert isinstance(result, Ok)
+    assert encode_node(result.value) == after
+
+
+def test_append_text_refuses_non_text_non_literal_and_missing_target() -> None:
+    decoded_op = decode_op('{"$type":"AppendText","delta":"x","target":"n"}')
+    assert isinstance(decoded_op, Ok)
+    for raw in (
+        '{"id":"n","kind":{"$type":"Heading","level":2,"text":"Title"}}',
+        '{"id":"n","kind":{"$type":"Text","text":{"$type":"I18n","args":{},"key":"k"}}}',
+        '{"id":"n","kind":{"$type":"Markdown","text":{"$type":"Bound","binding":{"$type":"State","key":"s"}}}}',
+    ):
+        decoded_tree = decode_node(raw)
+        assert isinstance(decoded_tree, Ok)
+        result = apply(decoded_op.value, decoded_tree.value)
+        assert isinstance(result, ApplyErr)
+        assert result.error.code == "KindMismatch"
+    missing = decode_node('{"id":"other","kind":{"$type":"Text","text":"Hi"}}')
+    assert isinstance(missing, Ok)
+    missing_res = apply(decoded_op.value, missing.value)
+    assert isinstance(missing_res, ApplyErr)
+    assert missing_res.error.code == "NodeNotFound"

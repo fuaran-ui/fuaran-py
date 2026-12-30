@@ -1094,6 +1094,32 @@ def _apply_one(op: Obj, root: Node) -> ApplyResult:
             return _fail(NODE_NOT_FOUND, f"Node '{target}' not found in tree.")
         return _ok(tree)
 
+    if tag == "AppendText":
+        # Phase 2537 — append a string delta to the literal text of a Text or
+        # Markdown node; any other kind or non-literal text source is KindMismatch.
+        target = _as_str(fields["target"])
+        delta = _as_str(fields["delta"])
+        node = find_node(root, target)
+        if node is None:
+            return _fail(NODE_NOT_FOUND, f"Node '{target}' not found in tree.")
+        if node.kind.tag not in ("Text", "Markdown"):
+            return _fail(
+                KIND_MISMATCH,
+                f"AppendText on node '{target}' ({node.kind.tag}): AppendText targets only Text and Markdown nodes.",
+            )
+        current_text = node.kind.fields.get("text")
+        if not isinstance(current_text, str):
+            return _fail(
+                KIND_MISMATCH,
+                f"AppendText on node '{target}' ({node.kind.tag}): target node does not carry a Literal text source.",
+            )
+        appended_fields = dict(node.kind.fields)
+        appended_fields["text"] = current_text + delta
+        appended_kind = Obj(node.kind.tag, appended_fields)
+        tree = _map(target, lambda n: Node(n.id, appended_kind, n.extras), root)
+        assert tree is not None
+        return _ok(tree)
+
     if tag == "InsertChild":
         parent_id = _as_str(fields["parentId"])
         child = _as_node(fields["child"])

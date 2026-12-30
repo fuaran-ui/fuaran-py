@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "ed1379f1b976fccbdf60920b07aace83529c986d483cca7f977412102b2429d4"
+IDL_SHA256 = "090a083188fdd0b26414f13d30e1bf9d4df67b327029becd357929616425e751"
 IDL_VERSION = 1
 
 
@@ -1857,6 +1857,10 @@ UNION_CASE_FIELDS: dict[str, dict[str, tuple[F, ...]]] = {
 # ── Tree ops ──────────────────────────────────────────────────────────────
 
 OP_FIELDS: dict[str, tuple[F, ...]] = {
+    "AppendText": (
+        F("delta", "required", T_str),
+        F("target", "required", T_str),
+    ),
     "Batch": (F("ops", "required", T_list_op),),
     "EditNode": (
         F("newKind", "required", T_kind),

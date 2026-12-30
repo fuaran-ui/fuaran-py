@@ -13692,6 +13692,25 @@
           "type": "object",
           "properties": {
             "$type": {
+              "const": "AppendText"
+            },
+            "delta": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "$type",
+            "delta",
+            "target"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "$type": {
               "const": "InsertChild"
             },
             "child": {

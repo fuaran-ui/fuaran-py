@@ -73,6 +73,7 @@
     "Tokens"
   ],
   "ops": [
+    "AppendText",
     "Batch",
     "EditNode",
     "InsertChild",
@@ -4882,6 +4883,33 @@
       "description": "Input/FileUpload (Phase 1115 — paste ingestion, image/* filtered; dropTarget OMITTED)"
     },
     {
+      "id": "op-appendtext",
+      "kind": "op-round-trip",
+      "since": "0.127.0",
+      "decoder": "op",
+      "inputFile": "ops/op-appendtext.json",
+      "expectedFile": "ops/op-appendtext.json",
+      "description": "AppendText"
+    },
+    {
+      "id": "op-appendtext (phase 2537 empty delta)",
+      "kind": "op-round-trip",
+      "since": "0.127.0",
+      "decoder": "op",
+      "inputFile": "ops/op-appendtext (phase 2537 empty delta).json",
+      "expectedFile": "ops/op-appendtext (phase 2537 empty delta).json",
+      "description": "AppendText (Phase 2537 empty delta)"
+    },
+    {
+      "id": "op-appendtext (phase 2537 multiline unicode)",
+      "kind": "op-round-trip",
+      "since": "0.127.0",
+      "decoder": "op",
+      "inputFile": "ops/op-appendtext (phase 2537 multiline unicode).json",
+      "expectedFile": "ops/op-appendtext (phase 2537 multiline unicode).json",
+      "description": "AppendText (Phase 2537 multiline unicode)"
+    },
+    {
       "id": "op-batch",
       "kind": "op-round-trip",
       "since": "0.3.0",
@@ -8212,6 +8240,36 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.value",
       "description": "null UpdateProp value (structured JVal position)"
+    },
+    {
+      "id": "reject-op-appendtext-missing-delta",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "op",
+      "inputFile": "reject/reject-op-appendtext-missing-delta.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.delta",
+      "description": "AppendText without a delta (Phase 2537)"
+    },
+    {
+      "id": "reject-op-appendtext-missing-target",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "op",
+      "inputFile": "reject/reject-op-appendtext-missing-target.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.target",
+      "description": "AppendText without a target (Phase 2537)"
+    },
+    {
+      "id": "reject-op-appendtext-nonstring-delta",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "op",
+      "inputFile": "reject/reject-op-appendtext-nonstring-delta.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.delta",
+      "description": "AppendText delta not a string (Phase 2537)"
     },
     {
       "id": "reject-op-insertchild-empty-childid",

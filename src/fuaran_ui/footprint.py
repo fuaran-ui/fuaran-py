@@ -252,6 +252,7 @@ _VERTICAL = frozenset(
         "UpdateState",
         "UpdateAccessibility",
         "UpdateTooltip",
+        "AppendText",
     }
 )
 
@@ -456,6 +457,7 @@ def _resolved_at(state: Node, after: Node | None, op: Obj) -> Footprint:
         "UpdateStyle": "style",
         "UpdateAccessibility": "accessibility",
         "UpdateTooltip": "tooltip",
+        "AppendText": "kind",
     }[tag]
     return _guarded([slot], [], target, _held_change(target, node, after))
 

@@ -15,6 +15,13 @@ corpus, not by this file.
 
 ## 0.16.0 (draft — the release act sets the version)
 
+### additive (ops) — `AppendText` TreeOp for streamed literal text (Phase 2537)
+
+- `fuaran_ui.ops.decode.decode_op`, `fuaran_ui.ops.apply.apply`, and `fuaran_ui.footprint` gain the `AppendText` op
+  (`{"$type":"AppendText","delta":"...","target":"..."}`), appending `delta` to a literal `Text` or `Markdown` node and
+  refusing any other kind or non-literal text source with `KindMismatch`. The generated op table and bundled corpus
+  snapshot are re-synced.
+
 ### breaking (evaluator) — an integer result outside the int32 band is refused (Phase 2444)
 
 - `fuaran_ui.dataframe.eval_pipeline` (and everything that evaluates through it) refuses `add`, `sub` and `mul` of two

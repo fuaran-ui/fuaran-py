@@ -5764,6 +5764,39 @@
   "ops": [
     {
       "annotations": {
+        "doc": "Tree op (§3.4): appends a string delta to the literal text of a `Text` or `Markdown` node; applying it to any other kind or to a non-literal text source is refused with `KindMismatch`."
+      },
+      "category": "op",
+      "fields": [
+        {
+          "annotations": {
+            "doc": "The string delta appended to the target node's literal text."
+          },
+          "name": "delta",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The id of the `Text` or `Markdown` node whose text grows."
+          },
+          "name": "target",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "str"
+          }
+        }
+      ],
+      "tag": "AppendText"
+    },
+    {
+      "annotations": {
         "doc": "Tree op (§3.4): applies a list of ops all-or-nothing, in order; the first failing op aborts the batch and leaves the tree as it was."
       },
       "category": "op",

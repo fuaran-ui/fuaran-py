@@ -1462,12 +1462,17 @@ specification's own remote what `main` is (`git ls-remote`, which fetches and mo
 nothing) and exits `0` only when the committed snapshot records exactly that commit.
 
 - `2` — the snapshot is behind. Update the specification clone (`git pull --ff-only`),
-  run `python conformance/sync_corpus.py`, and commit what it writes. This is often
-  `conformance/corpus/snapshot.json` alone, because the comparison is by commit and a
-  specification commit touching nothing bundled still moves `main`; then regenerate the
-  capability manifest above, which records the snapshot commit.
+  run `python conformance/sync_corpus.py --stamp`, and commit what it writes. This is often
+  only `conformance/corpus/snapshot.json` and the capability manifest above, which records the
+  snapshot commit, because the comparison is by commit and a specification commit touching
+  nothing bundled still moves `main`. `--stamp` is what makes it write then: without it, a
+  sync over files that already match leaves the recorded commit alone.
 - `1` — the check could not ask (offline, no `origin`, no `main`). A tag is not cut on a
   check that did not run.
+
+Between releases the recorded commit may lag `main`. To ask only whether the bundled files are
+the specification's, run `python conformance/sync_corpus.py --check-payload`: `0` the same, `2`
+different, `1` could not compare.
 
 The tag must also equal `pyproject.toml`'s version; the publish workflow's version gate
 refuses a mismatch.

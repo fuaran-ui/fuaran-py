@@ -39,7 +39,7 @@
 #     that way, deep inside `test_corpus_sync`, and had to be withdrawn and re-cut. Refusing up
 #     front makes the failure read as what it is — a stale snapshot, not a broken host.
 #
-# ── THE STEP A RELEASE OFTEN NEEDS AND NOTHING ELSE ASKS FOR: the no-op re-sync ──────────
+# ── THE STEP A RELEASE OFTEN NEEDS AND NOTHING ELSE ASKS FOR: the stamp ──────────────────
 #
 # The drift refusal above compares the authority COMMIT the snapshot records against the
 # authority's HEAD, and nothing else. It is deliberately not a payload diff: the authority is
@@ -56,10 +56,11 @@
 #
 # So the recipe is: BEFORE cutting a `v*` tag, run
 #
-#     python conformance/sync_corpus.py
+#     python conformance/sync_corpus.py --stamp
 #
-# and commit whatever it writes — frequently `conformance/corpus/snapshot.json` alone. That
-# is a legitimate, expected commit and not a workaround; it is the snapshot recording which
+# and commit whatever it writes — frequently `conformance/corpus/snapshot.json` and
+# `conformance/host-capability-manifest.json` alone. (Without `--stamp` the sync writes nothing
+# when no bundled file changed, so the recorded commit may lag between releases.) That is a legitimate, expected commit and not a workaround; it is the snapshot recording which
 # revision of the authority it was last checked against. Run it even when you are confident
 # no fixture changed: confirming it costs one command, and discovering it costs a withdrawn
 # tag (the version cannot simply be re-tagged — `skip-existing` is absent above, on purpose).
@@ -70,7 +71,7 @@
 #
 #     python conformance/sync_corpus.py --check --remote       # or: pwsh ./run.ps1 -ReleaseCheck
 #
-# Exit 0 means a tag will pass the refusal below; 2 means re-sync first; 1 means it could not ask.
+# Exit 0 means a tag will pass the refusal below; 2 means stamp first; 1 means it could not ask.
 #
 # Do NOT "fix" this by making `--check` diff the payload instead. That would report a stale
 # snapshot as current whenever the authority's change happened to miss the copied set, which
@@ -143,7 +144,7 @@ jobs:
       - name: Refuse a corpus snapshot behind the authority
         run: |
           python conformance/sync_corpus.py --check || {
-            echo "::error::The committed corpus snapshot is behind the specification. This tag cannot publish: withdraw it, re-sync (python conformance/sync_corpus.py) and commit, then tag a NEW version. Next time run the pre-tag check BEFORE tagging: python conformance/sync_corpus.py --check --remote (or pwsh ./run.ps1 -ReleaseCheck)."
+            echo "::error::The committed corpus snapshot is behind the specification. This tag cannot publish: withdraw it, sync and record its commit (python conformance/sync_corpus.py --stamp) and commit, then tag a NEW version. Next time run the pre-tag check BEFORE tagging: python conformance/sync_corpus.py --check --remote (or pwsh ./run.ps1 -ReleaseCheck)."
             exit 1
           }
 

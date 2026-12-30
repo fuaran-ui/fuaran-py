@@ -15,6 +15,9 @@ test here drives the real code against a real throwaway git repository:
 
 * the committed sentinel is well formed;
 * ``sync`` writes one, so a re-sync can never quietly drop it;
+* a sync leaves the sentinel alone when no bundled file changed and the commit it names still
+  stands, and rewrites it in every other case; ``--stamp`` always rewrites it;
+* ``--check-payload`` answers for the files alone, whatever commit is recorded;
 * ``--check`` returns ``0`` in sync, ``2`` behind (naming the distance and both
   commits), and ``1`` when it cannot measure — the three exits the workflows
   branch on. The ``1`` cases matter as much as the ``2``: a check that reported
@@ -91,6 +94,17 @@ def sentinel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     yield path
 
 
+def _commit_payload(authority: Path) -> str:
+    """Give the stand-in authority one file per bundled family, and commit them."""
+    for name in sync_corpus._FILES:
+        (authority / name).write_text("{}\n", encoding="utf-8")
+    for name in sync_corpus._DIRS:
+        (authority / name).mkdir()
+        (authority / name / "fixture.json").write_text("{}\n", encoding="utf-8")
+    _git(authority, "add", ".")
+    return _commit(authority, "marker.txt", "payload\n")
+
+
 # ── the committed artefact ───────────────────────────────────────────────────
 
 
@@ -109,12 +123,7 @@ def test_committed_sentinel_is_well_formed() -> None:
 @git_available
 def test_sync_records_the_authority_commit(authority: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A re-sync cannot quietly drop the sentinel — the whole check rests on it."""
-    for name in sync_corpus._FILES:
-        (authority / name).write_text("{}\n", encoding="utf-8")
-    for name in sync_corpus._DIRS:
-        (authority / name).mkdir()
-        (authority / name / "fixture.json").write_text("{}\n", encoding="utf-8")
-    head = _commit(authority, "marker.txt", "payload\n")
+    head = _commit_payload(authority)
 
     snapshot = tmp_path / "snapshot-root"
     monkeypatch.setattr(sync_corpus, "SNAPSHOT", snapshot)
@@ -414,3 +423,195 @@ def test_the_sibling_authority_is_looked_for_beside_the_checkout_being_operated_
 
     assert done.returncode == 1
     assert str(tmp_path / "ws-b") in done.stderr and str(tmp_path / "ws-a") not in done.stderr
+
+
+# ── a sync writes only what changed; a release stamps ────────────────────────
+
+
+@pytest.fixture
+def synced(authority: Path, tmp_path: Path) -> Path:
+    """A probe checkout synced to a complete authority; the caller then moves one of the two."""
+    _commit_payload(authority)
+    probe = _probe_checkout(tmp_path / "checkout")
+    done = _run_script(probe / _SCRIPT_IN_REPO, probe, authority)
+    assert done.returncode == 0, done.stderr
+    return probe
+
+
+def _pin(checkout: Path) -> Path:
+    return checkout / "conformance" / "corpus" / "snapshot.json"
+
+
+def _recorded(checkout: Path) -> str:
+    return json.loads(_pin(checkout).read_text(encoding="utf-8"))["authorityCommit"]
+
+
+def _in(checkout: Path, authority: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return _run_script(checkout / _SCRIPT_IN_REPO, checkout, authority, *args)
+
+
+@git_available
+def test_a_sync_that_changes_no_bundled_file_writes_nothing(corpus: Path, tmp_path: Path) -> None:
+    """Over the real corpus and the real generators, so the capability manifest is covered too."""
+    _git(corpus, "init", "-q", "-b", "main")
+    _git(corpus, "config", "user.email", "tests@example.invalid")
+    _git(corpus, "config", "user.name", "fuaran-py tests")
+    _git(corpus, "add", ".")
+    first = _commit(corpus, "WIRE_FORMAT.md", "one\n")
+    checkout = _probe_checkout(tmp_path / "checkout")
+    shutil.copytree(
+        _REPO_ROOT / "src" / "fuaran_ui",
+        checkout / "src" / "fuaran_ui",
+        ignore=shutil.ignore_patterns("__pycache__"),
+        dirs_exist_ok=True,
+    )
+    assert _in(checkout, corpus).returncode == 0
+    manifest = checkout / "conformance" / "host-capability-manifest.json"
+    before = (_pin(checkout).read_bytes(), manifest.read_bytes())
+    assert json.loads(before[1])["corpusAuthority"] == _recorded(checkout) == first
+
+    _commit(corpus, "WIRE_FORMAT.md", "two\n")
+    done = _in(checkout, corpus)
+
+    assert done.returncode == 0, done.stderr
+    assert (_pin(checkout).read_bytes(), manifest.read_bytes()) == before
+    assert "--stamp" in done.stderr
+
+
+@git_available
+def test_a_changed_bundled_file_moves_the_files_and_the_pin(synced: Path, authority: Path) -> None:
+    head = _commit(authority, "nodes/fixture.json", '{"moved": true}\n')
+
+    assert _in(synced, authority).returncode == 0
+
+    bundled = synced / "conformance" / "corpus" / "nodes" / "fixture.json"
+    assert bundled.read_bytes() == (authority / "nodes" / "fixture.json").read_bytes()
+    assert _recorded(synced) == head
+
+
+@git_available
+def test_a_file_the_authority_does_not_hold_is_removed_and_the_pin_moves(synced: Path, authority: Path) -> None:
+    head = _commit(authority, "README.md", "no fixture here\n")
+    retired = synced / "conformance" / "corpus" / "retired-family" / "fixture.json"
+    retired.parent.mkdir()
+    retired.write_text("{}\n", encoding="utf-8")
+
+    assert _in(synced, authority).returncode == 0
+
+    assert not retired.exists()
+    assert _recorded(synced) == head
+
+
+@git_available
+def test_stamp_moves_the_pin_with_the_files_unchanged(synced: Path, authority: Path) -> None:
+    head = _commit(authority, "README.md", "no fixture here\n")
+
+    done = _in(synced, authority, "--stamp")
+
+    assert done.returncode == 0, done.stderr
+    assert _recorded(synced) == head
+    assert _in(synced, authority, "--check").returncode == 0
+
+
+@git_available
+def test_stamp_refuses_an_authority_with_no_commit_to_record(synced: Path, tmp_path: Path) -> None:
+    before = _pin(synced).read_bytes()
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    (plain / "manifest.json").write_text('{"fixtures": []}\n', encoding="utf-8")
+
+    done = _in(synced, plain, "--stamp")
+
+    assert done.returncode == 1
+    assert _pin(synced).read_bytes() == before
+
+
+@git_available
+@pytest.mark.parametrize(
+    "pin",
+    [
+        None,
+        "",
+        "not json\n",
+        '{"authorityCommit": null, "kind": "corpusSnapshot"}\n',
+        json.dumps({"authorityCommit": "0" * 40, "kind": "corpusSnapshot"}, indent=2) + "\n",
+        "REWRITTEN",
+        "WRONG-KIND",
+    ],
+    ids=["missing", "empty", "malformed", "null", "unresolvable", "not-an-ancestor", "wrong-kind"],
+)
+def test_a_pin_that_does_not_stand_is_rewritten_with_the_files_unchanged(
+    synced: Path, authority: Path, pin: str | None
+) -> None:
+    head = _recorded(synced)
+    if pin is None:
+        _pin(synced).unlink()
+    elif pin == "REWRITTEN":
+        # The commit still resolves in the clone, on no branch HEAD descends from.
+        _git(authority, "-c", "commit.gpgsign=false", "commit", "-q", "--amend", "-m", "rewritten")
+        head = _git(authority, "rev-parse", "HEAD")
+        assert head != _recorded(synced)
+    elif pin == "WRONG-KIND":
+        _pin(synced).write_text(json.dumps({"authorityCommit": head, "kind": "other"}), encoding="utf-8")
+    else:
+        _pin(synced).write_text(pin, encoding="utf-8")
+
+    assert _in(synced, authority).returncode == 0
+
+    assert json.loads(_pin(synced).read_text(encoding="utf-8")) == {
+        "authorityCommit": head,
+        "kind": sync_corpus.SENTINEL_KIND,
+    }
+
+
+# ── --check-payload: the files alone, one test per exit ──────────────────────
+
+
+@git_available
+def test_check_payload_accepts_equal_files_under_a_pin_the_release_check_refuses(synced: Path, authority: Path) -> None:
+    """The pair that separates the two questions: the files are current, the recorded commit is not."""
+    _commit(authority, "README.md", "no fixture here\n")
+
+    files = _in(synced, authority, "--check-payload")
+    assert files.returncode == 0, files.stderr
+
+    release = _in(synced, authority, "--check")
+    assert release.returncode == 2
+    assert "--stamp" in release.stderr
+
+
+@git_available
+def test_check_payload_names_each_file_that_differs(synced: Path, authority: Path) -> None:
+    corpus = synced / "conformance" / "corpus"
+    (corpus / "nodes" / "fixture.json").write_text("{ }\n", encoding="utf-8")
+    (corpus / "ops" / "fixture.json").unlink()
+    (corpus / "ops" / "extra.json").write_text("{}\n", encoding="utf-8")
+
+    done = _in(synced, authority, "--check-payload")
+
+    assert done.returncode == 2
+    for rel in ("nodes/fixture.json", "ops/fixture.json", "ops/extra.json"):
+        assert rel in done.stderr
+
+
+def test_check_payload_exits_1_with_no_authority_to_compare(tmp_path: Path) -> None:
+    probe = _probe_checkout(tmp_path / "estate" / "checkout")
+
+    done = _run_script(probe / _SCRIPT_IN_REPO, probe, None, "--check-payload")
+
+    assert done.returncode == 1
+    assert "UNMEASURED" in done.stderr
+
+
+@pytest.mark.parametrize(
+    "modes",
+    [("--check", "--check-payload"), ("--check", "--stamp"), ("--stamp", "--declare"), ("--check-payload", "--remote")],
+)
+def test_two_modes_at_once_are_refused(tmp_path: Path, corpus: Path, modes: tuple[str, str]) -> None:
+    probe = _probe_checkout(tmp_path / "checkout")
+
+    done = _run_script(probe / _SCRIPT_IN_REPO, probe, corpus, *modes)
+
+    assert done.returncode == 1
+    assert done.stderr.startswith("usage:")
+    assert not _bundled(probe).exists()

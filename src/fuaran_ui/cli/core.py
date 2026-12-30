@@ -79,7 +79,7 @@ Usage:
   fuaran-ui validate <file> [--kind node|op] [--json]   Wire JSON -> pass/fail + diagnostics
   fuaran-ui render <file>                               Wire JSON -> server-HTML body fragment
   fuaran-ui export <file> --format markdown|email|email-document [--title T] [--subject S]
-  fuaran-ui corpus-sync [--check | --declare] [<path>]  Bundled corpus snapshot vs the authority
+  fuaran-ui corpus-sync [--stamp|--check|--check-payload|--declare] [<path>]  Bundled snapshot vs the authority
   fuaran-ui help                                        This text
 
 Exit codes: 0 the document is good; 1 it is not (or cannot be read); 2 a usage error.

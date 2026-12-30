@@ -36,6 +36,8 @@ Usage::
 
     python conformance/sync_corpus.py
     python conformance/sync_corpus.py <path-to-wire-format-fixtures>
+    python conformance/sync_corpus.py --stamp
+    python conformance/sync_corpus.py --check-payload
     python conformance/sync_corpus.py --check
     python conformance/sync_corpus.py --check --remote
     python conformance/sync_corpus.py --check <path-to-wire-format-fixtures>
@@ -74,10 +76,27 @@ inherits a red gate they did not cause.
 The provenance sentinel and ``--check``
 ---------------------------------------
 
-Every sync writes ``conformance/corpus/snapshot.json`` recording the authority
-commit the snapshot was taken from::
+``conformance/corpus/snapshot.json`` records the authority commit the snapshot was
+taken from::
 
     {"authorityCommit": "<40 lowercase hex>", "kind": "corpusSnapshot"}
+
+**A sync writes only what changed.** When the snapshot already holds exactly the
+authority's files, byte for byte, the sync leaves ``snapshot.json`` alone, so an
+authority commit touching no bundled file makes no commit here. The recorded commit
+can therefore be behind the authority's HEAD while every file is current. It is
+rewritten all the same when it does not stand: when it is missing, null or
+malformed, or names a commit the authority cannot resolve or no longer descends
+from.
+
+``--stamp`` syncs and ALWAYS records the authority's HEAD. A release runs it. It
+refuses, exit ``1`` and nothing written, an authority whose HEAD cannot be read.
+
+``--check-payload`` compares the FILES and ignores the recorded commit, writing
+nothing: exit ``0`` when the snapshot holds exactly the authority's files, ``2``
+when any differs, is missing or is extra (each is named), ``1`` when it could not
+compare. It answers "does this host certify against that corpus"; ``--check``
+answers "may this be released".
 
 ``--check`` measures that record against the authority clone's HEAD and reports
 the distance between them, without copying anything:
@@ -104,13 +123,14 @@ knowing before you cut a tag.** A corpus commit touching none of the copied
 families — a README edit, a doc pointer, anything under a path ``sync`` does not
 copy — still moves the authority's HEAD, so the recorded commit stops equalling
 it and the release path refuses while the snapshot's bytes are correct. The
-remedy is a **no-op re-sync**: run ``python conformance/sync_corpus.py`` and
-commit what it writes, often ``corpus/snapshot.json`` alone. That commit is the
-snapshot recording which revision it was last checked against, and it is an
-ordinary part of the release recipe rather than a workaround for one.
+remedy is the **stamp**: run ``python conformance/sync_corpus.py --stamp`` and
+commit what it writes, often ``corpus/snapshot.json`` and the capability manifest
+that quotes it, alone. That commit is the snapshot recording which revision it was
+last checked against, and it is an ordinary part of the release recipe rather than
+a workaround for one. Between releases nothing asks for it.
 
-The alternative — diffing the payload instead — was considered and is refused.
-The authority is a REPOSITORY, so "these bytes happen to match today's" is a
+The alternative — letting ``--check`` diff the payload instead — was considered and
+is refused. The authority is a REPOSITORY, so "these bytes happen to match today's" is a
 weaker claim than "this was taken from that revision", and it reads a snapshot
 as current whenever the authority's change happened to miss the copied set. That
 is the one state a release must not be able to enter without knowing.
@@ -156,6 +176,8 @@ SENTINEL = SNAPSHOT / "snapshot.json"
 SENTINEL_KIND = "corpusSnapshot"
 
 _RESYNC_COMMAND = "python conformance/sync_corpus.py"
+# What a release runs, and the remedy for a recorded commit that is behind.
+_STAMP_COMMAND = f"{_RESYNC_COMMAND} --stamp"
 
 # What ``--check --remote`` asks: the authority's own remote, and the branch every publishing
 # workflow checks out. Named once so the question and its report cannot drift apart.
@@ -370,6 +392,25 @@ def commits_behind(authority: Path, snapshot_sha: str, tip: str = "HEAD") -> int
     return int(count)
 
 
+def _sentinel_text(head: str | None) -> str:
+    return json.dumps({"authorityCommit": head, "kind": SENTINEL_KIND}, indent=2, sort_keys=True) + "\n"
+
+
+def pin_stands(authority: Path, sentinel: Path) -> bool:
+    """Whether the recorded commit may stay as it is.
+
+    The sentinel must be exactly what ``write_sentinel`` writes for a commit the authority's
+    HEAD descends from (or is). A missing, null or malformed pin fails, and so does one naming a
+    commit the clone cannot resolve or whose history was rewritten away.
+    """
+    sha = recorded_commit(sentinel)
+    return (
+        sha is not None
+        and sentinel.read_text(encoding="utf-8") == _sentinel_text(sha)
+        and _git(authority, "merge-base", "--is-ancestor", sha, "HEAD") is not None
+    )
+
+
 def write_sentinel(authority: Path, sentinel: Path | None = None) -> str | None:
     """Record the authority commit this snapshot was taken from.
 
@@ -380,19 +421,19 @@ def write_sentinel(authority: Path, sentinel: Path | None = None) -> str | None:
     """
     sentinel = SENTINEL if sentinel is None else sentinel
     head = authority_head(authority)
-    payload = {"authorityCommit": head, "kind": SENTINEL_KIND}
     # newline="" — no platform translation. The repo pins LF (.gitattributes),
     # and a data artefact whose bytes depend on which host last re-synced is a
     # diff waiting to happen.
-    sentinel.write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-        newline="",
-    )
+    sentinel.write_text(_sentinel_text(head), encoding="utf-8", newline="")
     return head
 
 
-def sync(authority: Path | None = None, snapshot: Path | None = None) -> Path:
+def sync(authority: Path | None = None, snapshot: Path | None = None, *, stamp: bool = False) -> bool:
+    """Copy the payload and record the authority's commit; return whether anything was written.
+
+    Nothing is written when the snapshot already holds the authority's files and the commit it
+    records still stands (``pin_stands``). ``stamp`` records the authority's HEAD regardless.
+    """
     authority = AUTHORITY if authority is None else Path(authority).resolve()
     snapshot = SNAPSHOT if snapshot is None else snapshot
     if not (authority / "manifest.json").is_file():
@@ -403,17 +444,23 @@ def sync(authority: Path | None = None, snapshot: Path | None = None) -> Path:
             "explicit path as the first argument."
         )
 
-    shutil.rmtree(snapshot, ignore_errors=True)
-    snapshot.mkdir(parents=True, exist_ok=True)
+    sentinel = snapshot / SENTINEL.name
+    current = not payload_drift(authority, snapshot)
+    if current and not stamp and pin_stands(authority, sentinel):
+        return False
 
-    for name in _FILES:
-        shutil.copyfile(authority / name, snapshot / name)
-    for name in _DIRS:
-        shutil.copytree(authority / name, snapshot / name)
+    if not current:
+        shutil.rmtree(snapshot, ignore_errors=True)
+        snapshot.mkdir(parents=True, exist_ok=True)
 
-    write_sentinel(authority, snapshot / SENTINEL.name)
+        for name in _FILES:
+            shutil.copyfile(authority / name, snapshot / name)
+        for name in _DIRS:
+            shutil.copytree(authority / name, snapshot / name)
 
-    return snapshot
+    write_sentinel(authority, sentinel)
+
+    return True
 
 
 def payload_files(authority: Path) -> list[str]:
@@ -430,6 +477,49 @@ def payload_files(authority: Path) -> list[str]:
             continue
         files.extend(sorted(p.relative_to(authority).as_posix() for p in root.rglob("*") if p.is_file()))
     return sorted(files)
+
+
+def payload_drift(authority: Path, snapshot: Path) -> list[str]:
+    """Every bundled file that is not the authority's, named with how; empty when none differs.
+
+    The snapshot is walked whole rather than through ``payload_files``, so a family the
+    authority has retired is reported and the sync removes it.
+    """
+    expected = set(payload_files(authority))
+    held = {p.relative_to(snapshot).as_posix() for p in snapshot.rglob("*") if p.is_file()} - {SENTINEL.name}
+    drift = {rel: "missing from the snapshot" for rel in expected - held}
+    drift |= {rel: "not in the authority" for rel in held - expected}
+    drift |= {
+        rel: "bytes differ"
+        for rel in expected & held
+        if (authority / rel).read_bytes() != (snapshot / rel).read_bytes()
+    }
+    return [f"{rel} ({how})" for rel, how in sorted(drift.items())]
+
+
+def check_payload(authority: Path, snapshot: Path) -> int:
+    """Report whether the snapshot holds exactly the authority's files, whatever commit it records."""
+    if not (authority / "manifest.json").is_file():
+        print(
+            f"corpus payload UNMEASURED: no authoritative corpus at {authority} — nothing to compare the snapshot with",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        drift = payload_drift(authority, snapshot)
+    except OSError as why:
+        print(f"corpus payload UNMEASURED: cannot read a file to compare: {why}", file=sys.stderr)
+        return 1
+    if drift:
+        print(
+            f"corpus snapshot differs from the authority in {len(drift)} file(s):\n  "
+            + "\n  ".join(drift)
+            + f"\nre-sync and commit the snapshot: {_RESYNC_COMMAND}",
+            file=sys.stderr,
+        )
+        return 2
+    print(f"corpus snapshot holds the authority's files ({len(payload_files(authority))} files)", file=sys.stderr)
+    return 0
 
 
 class _CannotDeclare(Exception):
@@ -647,19 +737,22 @@ def check(authority: Path | None = None, sentinel: Path | None = None, *, remote
                 file=sys.stderr,
             )
         print(
-            f"update the authority clone (git -C {authority} pull --ff-only), then re-sync and commit the snapshot: "
-            f"{_RESYNC_COMMAND}",
+            f"update the authority clone (git -C {authority} pull --ff-only), then sync, record its commit and "
+            f"commit the snapshot: {_STAMP_COMMAND}",
             file=sys.stderr,
         )
     else:
-        print(f"re-sync and commit the snapshot: {_RESYNC_COMMAND}", file=sys.stderr)
+        print(
+            f"before a release, sync, record the authority's commit and commit the snapshot: {_STAMP_COMMAND}",
+            file=sys.stderr,
+        )
     # The commonest instance, said out loud so it is not read as a fixture change
     # that this host has failed to adopt: the comparison is by COMMIT, so an
     # authority commit touching none of the copied families lands here with the
-    # payload already correct, and the re-sync writes only the sentinel.
+    # payload already correct, and the stamp then moves only the recorded commit.
     print(
         "  (this compares the authority COMMIT, not the payload — an authority commit touching no bundled "
-        "fixture lands here too, and the re-sync then rewrites only corpus/snapshot.json)",
+        "fixture lands here too; --check-payload compares the files)",
         file=sys.stderr,
     )
     return 2
@@ -682,14 +775,13 @@ def _take_repo_option(args: list[str]) -> tuple[list[str], str | None]:
 
 def main(argv: list[str]) -> int:
     args, repo_arg = _take_repo_option(list(argv))
-    checking = "--check" in args
-    declaring = "--declare" in args
+    modes = {a for a in args if a in ("--check", "--check-payload", "--declare", "--stamp")}
     remote = "--remote" in args
-    args = [a for a in args if a not in ("--check", "--declare", "--remote")]
-    if len(args) > 1 or (checking and declaring) or (remote and not checking) or repo_arg == "":
+    args = [a for a in args if a not in modes and a != "--remote"]
+    if len(args) > 1 or len(modes) > 1 or (remote and modes != {"--check"}) or repo_arg == "":
         print(
-            f"usage: {_RESYNC_COMMAND} [--check [--remote] | --declare] [--repo <checkout>] "
-            "[<path-to-wire-format-fixtures>]",
+            f"usage: {_RESYNC_COMMAND} [--stamp | --check-payload | --check [--remote] | --declare] "
+            "[--repo <checkout>] [<path-to-wire-format-fixtures>]",
             file=sys.stderr,
         )
         return 1
@@ -712,17 +804,33 @@ def main(argv: list[str]) -> int:
     except _RESOLVER.CorpusRootRefused as refused:
         print(str(refused), file=sys.stderr)
         return 1
-    if checking:
+    if "--check" in modes:
         return check(source, sentinel, remote=remote)
-    if declaring:
+    if "--check-payload" in modes:
+        return check_payload(source, snapshot)
+    if "--declare" in modes:
         return declare(source, snapshot)
 
-    dest = sync(source, snapshot)
-    recorded = recorded_commit(sentinel)
-    print(
-        f"Corpus snapshot synced: {source} -> {dest} (authority commit {recorded or 'unknown'})",
-        file=sys.stderr,
-    )
+    stamp = "--stamp" in modes
+    head = authority_head(source)
+    if stamp and head is None:
+        print(
+            f"cannot stamp: the authority at {source} has no commit to record "
+            "(not a git clone, or git is unavailable). Nothing was written.",
+            file=sys.stderr,
+        )
+        return 1
+
+    if sync(source, snapshot, stamp=stamp):
+        print(f"Corpus snapshot synced: {source} -> {snapshot} (authority commit {head or 'unknown'})", file=sys.stderr)
+    else:
+        recorded = recorded_commit(sentinel)
+        print(
+            f"Corpus snapshot already holds the authority's files; left as it is (authority commit {recorded})",
+            file=sys.stderr,
+        )
+        if recorded != head:
+            print(f"  the authority's HEAD is {head}; before a release, record it: {_STAMP_COMMAND}", file=sys.stderr)
     written = regenerate(repo)
     if written is not None:
         print(f"Structural layer regenerated: {written}", file=sys.stderr)

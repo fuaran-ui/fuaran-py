@@ -50,6 +50,7 @@ every host carries, and it names the cases that DO cross the wire::
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 from .bindings import DECODED_COMPUTED_MESSAGE, WireSurvivabilityError
@@ -79,6 +80,7 @@ def reference_css_path() -> Path:
     return _REFERENCE_CSS
 
 
+@lru_cache(maxsize=1)
 def reference_css() -> str:
     """The canonical reference stylesheet as a string (UTF-8)."""
     return _REFERENCE_CSS.read_text(encoding="utf-8")

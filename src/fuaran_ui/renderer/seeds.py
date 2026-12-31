@@ -73,6 +73,37 @@ _JSON = T("json")
 _BINDING_OF_JSON = T("union", "Binding", args=(_JSON,))
 
 type BindingSeeds = dict[str, object]
+type _SortedRows = tuple[tuple[str, T], ...]
+
+
+def _can_carry_seed(t: T) -> bool:
+    """Whether an IDL type can ever reach a ``Node`` or a ``Binding``."""
+    if t.kind in ("node", "var", "record", "union"):
+        return True
+    if t.kind == "hosted":
+        return True if t.wire_type is None else _can_carry_seed(t.wire_type)
+    if t.kind in ("list", "map"):
+        return t.of is not None and _can_carry_seed(t.of)
+    return False
+
+
+def _pre_sorted_rows(rows: tuple[F, ...]) -> _SortedRows:
+    return tuple(sorted(((row.name, row.type) for row in rows if _can_carry_seed(row.type)), key=lambda pair: pair[0]))
+
+
+_SORTED_KIND_FIELDS: dict[str, _SortedRows] = {
+    tag: pre for tag, rows in KIND_FIELDS.items() if (pre := _pre_sorted_rows(rows))
+}
+_SORTED_NODE_FIELDS: _SortedRows = _pre_sorted_rows(NODE_FIELDS)
+_SORTED_RECORD_FIELDS: dict[str, _SortedRows] = {
+    name: pre for name, rows in RECORD_FIELDS.items() if (pre := _pre_sorted_rows(rows))
+}
+_SORTED_UNION_CASE_FIELDS: dict[tuple[str, str], _SortedRows] = {
+    (u_name, c_tag): pre
+    for u_name, cases in UNION_CASE_FIELDS.items()
+    for c_tag, rows in cases.items()
+    if (pre := _pre_sorted_rows(rows))
+}
 
 
 def collect_state_seeds(node: Node) -> BindingSeeds:
@@ -113,11 +144,11 @@ def with_state_seeds(node: Node, sources: BindingSourcesLike | None) -> BindingS
 
 def _walk_node(node: Node, seeds: BindingSeeds) -> None:
     """Type a node by its kind's rows and its envelope's."""
-    _walk_fields(node.kind.fields, KIND_FIELDS.get(node.kind.tag or "", ()), None, seeds)
-    _walk_fields(node.extras, NODE_FIELDS, None, seeds)
+    _walk_fields(node.kind.fields, _SORTED_KIND_FIELDS.get(node.kind.tag or "", ()), None, seeds)
+    _walk_fields(node.extras, _SORTED_NODE_FIELDS, None, seeds)
 
 
-def _walk_fields(fields: dict[str, Value], rows: tuple[F, ...], arg: T | None, seeds: BindingSeeds) -> None:
+def _walk_fields(fields: dict[str, Value], rows: _SortedRows, arg: T | None, seeds: BindingSeeds) -> None:
     """Each member at the type its row declares (a union's type variable bound to
     ``arg``). A member no row declares is carried, not read, so it is not walked.
 
@@ -125,12 +156,20 @@ def _walk_fields(fields: dict[str, Value], rows: tuple[F, ...], arg: T | None, s
     own member order, which the encoder reproduces — so "first in tree order" is
     a property of the BYTES rather than of this host's dict construction order.
     Array order is the wire's own and is honoured as it stands.
+
+    ``rows`` is pre-filtered to seed-capable fields and pre-sorted by field name
+    once at import time, eliminating per-object dict rebuilds and key sorts.
     """
-    by_name = {row.name: row.type for row in rows}
-    for name in sorted(fields):
-        declared = by_name.get(name)
-        if declared is not None:
-            _walk_typed(fields[name], _bind(declared, arg), seeds)
+    if not fields or not rows:
+        return
+    if arg is None:
+        for name, declared in rows:
+            if name in fields:
+                _walk_typed(fields[name], declared, seeds)
+    else:
+        for name, declared in rows:
+            if name in fields:
+                _walk_typed(fields[name], _bind(declared, arg), seeds)
 
 
 def _walk_typed(value: Value, t: T, seeds: BindingSeeds) -> None:
@@ -152,7 +191,7 @@ def _walk_typed(value: Value, t: T, seeds: BindingSeeds) -> None:
         for name in sorted(value.fields, key=utf16_order_key):
             _walk_typed(value.fields[name], t.of, seeds)
     elif t.kind == "record" and isinstance(value, Obj) and t.name is not None:
-        _walk_fields(value.fields, RECORD_FIELDS.get(t.name, ()), None, seeds)
+        _walk_fields(value.fields, _SORTED_RECORD_FIELDS.get(t.name, ()), None, seeds)
     elif t.kind == "union" and isinstance(value, Obj) and t.name is not None:
         arg = t.args[0] if len(t.args) == 1 else None
         if arg is not None and arg.kind == "hosted" and arg.wire_type is None:
@@ -160,7 +199,7 @@ def _walk_typed(value: Value, t: T, seeds: BindingSeeds) -> None:
         if arg is not None and t.name == "Binding" and value.tag == "State":
             _walk_state(value, arg, seeds)
         else:
-            _walk_fields(value.fields, UNION_CASE_FIELDS.get(t.name, {}).get(value.tag or "", ()), arg, seeds)
+            _walk_fields(value.fields, _SORTED_UNION_CASE_FIELDS.get((t.name, value.tag or ""), ()), arg, seeds)
 
 
 def _walk_state(obj: Obj, arg: T, seeds: BindingSeeds) -> None:
@@ -200,9 +239,19 @@ def _is_select_option_list(t: T) -> bool:
     return t.kind == "list" and t.of is not None and t.of.kind == "record" and t.of.name == "SelectOption"
 
 
+def _has_var(t: T) -> bool:
+    if t.kind == "var":
+        return True
+    if t.of is not None and _has_var(t.of):
+        return True
+    if t.wire_type is not None and _has_var(t.wire_type):
+        return True
+    return any(_has_var(a) for a in t.args)
+
+
 def _bind(t: T, arg: T | None) -> T:
     """``t`` with a union's type variable replaced by ``arg``."""
-    if arg is None:
+    if arg is None or not _has_var(t):
         return t
     if t.kind == "var":
         return arg

@@ -30,7 +30,6 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from functools import cmp_to_key
 from typing import Any
 
 from .._core.dataframe.text_case import change_case
@@ -119,26 +118,51 @@ def effective_sort(
     return read_sort_descriptor(held)
 
 
-def _cell_rank(value: object) -> int:
+class _RevBytes:
+    """Reverse lexicographic wrapper over UTF-16 big-endian bytes for descending
+    Schwartzian sorts (preserving exact prefix ordering and Timsort tie stability)."""
+
+    __slots__ = ("data",)
+
+    def __init__(self, data: bytes) -> None:
+        self.data = data
+
+    def __lt__(self, other: object) -> bool:
+        if isinstance(other, _RevBytes):
+            return other.data < self.data
+        return NotImplemented
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, _RevBytes):
+            return self.data == other.data
+        return NotImplemented
+
+
+def _asc_sort_key(value: object) -> tuple[int, Any]:
+    """Ascending Schwartzian key: numbers (0) < booleans (1) < text (3) < empty (4)."""
     if value is None:
-        return 4
+        return (4, 0)
     if isinstance(value, bool):
-        return 1
+        return (1, 1 if value else 0)
     if isinstance(value, (int, float)):
-        return 0
+        return (0, value)
     if isinstance(value, str):
-        return 3
-    return 4
+        return (3, utf16_order_key(change_case("lower", value)))
+    return (4, 0)
 
 
-def _sort_key(value: object) -> tuple[int, Any]:
-    """A cell's rank, and what orders it within that rank. A text's is the evaluator's own: its
-    lower case from the fixed table, in the order of UTF-16 units (Phase 3279)."""
-    rank = _cell_rank(value)
-    if rank == 3:
-        assert isinstance(value, str)
-        return (rank, utf16_order_key(change_case("lower", value)))
-    return (rank, value)
+def _desc_sort_key(value: object) -> tuple[int, Any]:
+    """Descending Schwartzian key: text (0) > booleans (1) > numbers (2), with
+    empty cells (4) remaining LAST in both directions."""
+    if value is None:
+        return (4, 0)
+    if isinstance(value, bool):
+        return (1, 0 if value else 1)
+    if isinstance(value, (int, float)):
+        return (2, -value)
+    if isinstance(value, str):
+        return (0, _RevBytes(utf16_order_key(change_case("lower", value))))
+    return (4, 0)
 
 
 def _row_cell(row: object, field: str) -> object:
@@ -158,18 +182,8 @@ def sort_rows[R](fields: Sequence[str | None], descriptor: tuple[int, str] | Non
         return list(rows)
     field = fields[column]
     assert field is not None
-    sign = -1 if direction == "desc" else 1
-
-    def compare(a: tuple[int, Any, R], b: tuple[int, Any, R]) -> int:
-        (rank_a, key_a, _), (rank_b, key_b, _) = a, b
-        if rank_a == 4 or rank_b == 4:
-            return (rank_a > rank_b) - (rank_a < rank_b)
-        if rank_a != rank_b:
-            return sign if rank_a > rank_b else -sign
-        return sign * ((key_a > key_b) - (key_a < key_b))
-
-    keyed = [(*_sort_key(_row_cell(row, field)), row) for row in rows]
-    return [row for _, _, row in sorted(keyed, key=cmp_to_key(compare))]
+    cell_key = _desc_sort_key if direction == "desc" else _asc_sort_key
+    return sorted(rows, key=lambda row: cell_key(_row_cell(row, field)))
 
 
 # ── Page ─────────────────────────────────────────────────────────────────────

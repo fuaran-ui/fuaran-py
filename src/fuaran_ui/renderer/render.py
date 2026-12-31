@@ -37,8 +37,16 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Collection, Sequence
-from typing import TYPE_CHECKING
 
+from ..charts import (
+    LOWERED_KINDS,
+    ChartSpec,
+    chart_spec_of,
+    derived_series_fields,
+    lower_node,
+    table_model,
+    try_lower_sparkline_node,
+)
 from ..limits import MAX_NODE_DEPTH, MAX_NODES, MAX_SKELETON_ROWS
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import FRAGMENT_SCOPE, walk
@@ -79,9 +87,8 @@ from .grid import (
     slice_rows_to_page,
     sort_rows,
     window_row_count,
-    window_row_index,
 )
-from .html import element, escape_text, text_element, void_element
+from .html import element, escape_attr, escape_text, push_open_tag, push_text_element, text_element, void_element
 from .sanitize import (
     sanitize_css_value_for_slot,
     sanitize_embed_src_doc,
@@ -101,9 +108,6 @@ from .theme import (
     text_direction_attrs,
     trend_sentiment,
 )
-
-if TYPE_CHECKING:
-    from ..charts import ChartSpec
 
 # Unresolved-binding placeholder — matches the F# SSR renderer's em-dash.
 _EM_DASH = "—"
@@ -205,11 +209,12 @@ def _draw_num_attr(name: str, value: object) -> str:
     return f' {name}="{_draw_num(value)}"'
 
 
+_DRAW_ESCAPE_TABLE = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})
+
+
 def _draw_escape(s: str) -> str:
-    """XML-escape (raw markup rides the innerHTML seam). `&` first."""
-    return (
-        s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#39;")
-    )
+    """XML-escape (raw markup rides the innerHTML seam) in one pass."""
+    return s.translate(_DRAW_ESCAPE_TABLE)
 
 
 def _draw_points(points: Value) -> str:
@@ -426,10 +431,16 @@ class Renderer:
     # ── the node wrapper ─────────────────────────────────────────────────────
 
     def render_node(self, node: Node) -> str:
+        chunks: list[str] = []
+        self.render_node_into(node, chunks)
+        return "".join(chunks)
+
+    def render_node_into(self, node: Node, out: list[str]) -> None:
         depth = self._depth + 1
         eff_node = node if not self._id_prefix else Node(f"{self._id_prefix}.{node.id}", node.kind, node.extras)
         if depth > MAX_NODE_DEPTH:
-            return text_element(
+            push_text_element(
+                out,
                 "div",
                 [
                     ("id", eff_node.id),
@@ -440,10 +451,12 @@ class Renderer:
                 ],
                 f"[subtree omitted: nesting exceeds the wire limit MaxDepth = {MAX_NODE_DEPTH}]",
             )
+            return
         if self._expanding:
             self._expanded_nodes += 1
             if self._expanded_nodes > MAX_NODES:
-                return text_element(
+                push_text_element(
+                    out,
                     "div",
                     [
                         ("id", eff_node.id),
@@ -454,35 +467,19 @@ class Renderer:
                     ],
                     f"[subtree omitted: expanded fragment budget exceeded (MaxNodes = {MAX_NODES})]",
                 )
+                return
         prev_depth = self._depth
         self._depth = depth
         try:
-            return self._render_node_inner(eff_node)
+            self._render_node_inner_into(eff_node, out)
         finally:
             self._depth = prev_depth
 
-    def _render_node_inner(self, node: Node) -> str:
-        # fuaran#1535 — CONDITIONAL PRESENCE, before anything else is computed. A
-        # resolved ``False`` on the envelope's ``visible`` predicate emits
-        # NOTHING: no element, no placeholder, no ``aria-hidden``, nothing in the
-        # layout and nothing in the accessibility tree. An absent, unresolved or
-        # errored predicate RENDERS — a missing source silently hiding content is
-        # the one failure a reader cannot see, cannot report and cannot work
-        # around.
-        #
-        # The guard sits on this one method rather than at every call site that
-        # produces a child, so a kind added tomorrow inherits it without anyone
-        # remembering to.
+    def _render_node_inner_into(self, node: Node, out: list[str]) -> None:
         if not is_node_visible(node.extras.get("visible"), self.sources):
-            return ""
+            return
         class_name = node_class_name(node)
 
-        # fuaran#1112 — the node-level tooltip trait. An EMPTY resolved hint emits
-        # nothing at all: a declared hint that says nothing is markup that reveals
-        # an empty box on hover, and the wrapper class / focus stop / describedby
-        # would then advertise a description that is not there. The renderer
-        # simply does not draw it — the validator is where the declaration is
-        # reported. Parity-locked with both reference renderers.
         raw_tooltip = node.extras.get("tooltip")
         tooltip_text: str | None = None
         if raw_tooltip is not None:
@@ -492,24 +489,31 @@ class Renderer:
         if tooltip_text is not None:
             class_name += " fuaran-has-tooltip"
 
+        style_extra = node.extras.get("style")
+        dir_attrs = text_direction_attrs(style_extra if isinstance(style_extra, Obj) else None)
+        has_a11y = isinstance(node.extras.get("accessibility"), Obj)
+
+        # Fast path: ordinary nodes without direction, accessibility, or tooltip stream
+        # their wrapper tag directly into `out` without building attribute lists.
+        if not dir_attrs and not has_a11y and tooltip_text is None:
+            esc_id = escape_attr(node.id)
+            out.append('<div id="')
+            out.append(esc_id)
+            out.append('" data-fuaran-node-id="')
+            out.append(esc_id)
+            out.append('" class="')
+            out.append(escape_attr(class_name))
+            out.append('">')
+            self.render_kind_into(node, (), out)
+            out.append("</div>")
+            return
+
         attrs: list[tuple[str, str]] = [
             ("id", node.id),
             ("data-fuaran-node-id", node.id),
             ("class", class_name),
         ]
-        # fuaran#1472 / fuaran#1696 — the DECLARED direction rides the wrapper,
-        # first among the attributes that follow `class`, which is where the
-        # reference host and `fuaran-rs` put it. It is the other half of §3.1:
-        # the class above isolates the run, this states which way it reads. A
-        # host that emitted neither passed every codec fixture for the member
-        # while rendering an RTL document left-to-right, which is why the
-        # obligation is declared in the corpus roster rather than left as prose.
-        style_extra = node.extras.get("style")
-        attrs.extend(text_direction_attrs(style_extra if isinstance(style_extra, Obj) else None))
-        # Route the projection: a kind whose body IS the node's semantic element
-        # takes the a11y attributes onto that element; every other kind carries
-        # them on the wrapper, as before. The wrapper keeps the node's address
-        # (`data-fuaran-node-id`) either way.
+        attrs.extend(dir_attrs)
         semantic_attrs: list[tuple[str, str]] = []
         wrapper_attrs: list[tuple[str, str]] = []
         if node.kind.tag in _SEMANTIC_ELEMENT_TAGS:
@@ -517,9 +521,6 @@ class Renderer:
         else:
             wrapper_attrs = self._a11y_attrs(node)
 
-        # fuaran#1112 — route the hint's description and, where the wrapper is the
-        # described element, its focus stop. The two travel together by
-        # construction: see `_tooltip_rides_semantic_element`.
         if tooltip_text is not None:
             hint_id = _tooltip_hint_id(node.id)
             if _tooltip_rides_semantic_element(node.kind.tag):
@@ -529,55 +530,72 @@ class Renderer:
                 wrapper_attrs.append(("tabindex", "0"))
 
         attrs.extend(wrapper_attrs)
-        body = self.render_kind(node, semantic_attrs)
-
-        # The hint element itself — a sibling of the body INSIDE the wrapper,
-        # which is what makes it hoverable: the pointer moving from the node onto
-        # the hint never leaves the wrapper, so the `:hover` that revealed it
-        # still holds (WCAG 1.4.13). Placed after the body so the reading order is
-        # thing-then-description.
-        hint = (
-            ""
-            if tooltip_text is None
-            else text_element(
+        push_open_tag(out, "div", attrs)
+        self.render_kind_into(node, semantic_attrs, out)
+        if tooltip_text is not None:
+            push_text_element(
+                out,
                 "span",
                 [("id", _tooltip_hint_id(node.id)), ("class", "fuaran-tooltip"), ("role", "tooltip")],
                 tooltip_text,
             )
-        )
-        return element("div", attrs, body + hint)
+        out.append("</div>")
 
     # ── kind dispatch ─────────────────────────────────────────────────────────
 
     def render_kind(self, node: Node, semantic_attrs: Sequence[tuple[str, str]] = ()) -> str:
+        chunks: list[str] = []
+        self.render_kind_into(node, semantic_attrs, chunks)
+        return "".join(chunks)
+
+    def render_kind_into(self, node: Node, semantic_attrs: Sequence[tuple[str, str]], out: list[str]) -> None:
         kind = node.kind
         tag = kind.tag
         fields = kind.fields
+        stream_handler = _STREAM_DISPATCH.get(tag or "")
+        if stream_handler is not None:
+            stream_handler(self, node, fields, out)
+            return
         handler = _DISPATCH.get(tag or "")
         if handler is not None:
-            # The three semantic-element kinds take the routed projection as a
-            # fourth argument; every other handler keeps the uniform signature.
             if tag in _SEMANTIC_ELEMENT_TAGS:
-                return handler(self, node, fields, semantic_attrs)  # type: ignore[call-arg]
-            return handler(self, node, fields)
-        # Recognised-but-unhandled kind: render any children so the subtree is
-        # never silently dropped (the wrapper already carries the kind class).
-        children = _child_nodes(fields)
-        return "".join(self.render_node(c) for c in children)
+                out.append(handler(self, node, fields, semantic_attrs))  # type: ignore[call-arg]
+            else:
+                out.append(handler(self, node, fields))
+            return
+        self._children_into(fields, out)
 
     # ── layouts ──────────────────────────────────────────────────────────────
 
+    def _children_into(self, fields: dict[str, Value], out: list[str]) -> None:
+        raw = fields.get("children")
+        if not isinstance(raw, Arr):
+            return
+        for item in raw.items:
+            child = _as_node(item)
+            if child is not None:
+                self.render_node_into(child, out)
+
     def _children_html(self, fields: dict[str, Value]) -> str:
-        return "".join(self.render_node(c) for c in _child_nodes(fields))
+        chunks: list[str] = []
+        self._children_into(fields, chunks)
+        return "".join(chunks)
 
     def _box(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._box_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _box_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         # Phase 390 / Phase 3159 (D78) — orthogonal landmark container.
         role_tag, role_class = box_role_tag_and_class(fields.get("role"))
-        brk = ""
-        if fields.get("keepTogether") is True:
-            brk += " fuaran-break-inside-avoid"
-        if fields.get("breakBefore") is True:
-            brk += " fuaran-break-before-page"
+        keep = fields.get("keepTogether") is True
+        brk_before = fields.get("breakBefore") is True
+        brk = (
+            " fuaran-break-inside-avoid fuaran-break-before-page"
+            if (keep and brk_before)
+            else (" fuaran-break-inside-avoid" if keep else (" fuaran-break-before-page" if brk_before else ""))
+        )
 
         layout = fields.get("layout")
         layout_obj = layout if isinstance(layout, Obj) else None
@@ -590,8 +608,6 @@ class Renderer:
             layout_class = "fuaran-layout-dashboard"
         elif layout_mode == "Grid":
             template = lf.get("templateColumns")
-            # Phase 3206 - the narrow-screen rules cannot read the template, so the
-            # grid states whether it was declared, or comes from a count of one.
             fact = " fuaran-layout-grid-declared" if isinstance(template, str) else ""
             if not isinstance(template, str):
                 cols = lf.get("cols")
@@ -639,18 +655,24 @@ class Renderer:
 
         heading = fields.get("heading")
         if heading is not None:
-            header = text_element("header", [("class", "fuaran-card-heading")], self._text(heading))
-            body_attrs: list[tuple[str, str]] = [("class", f"fuaran-card-body {layout_class}")]
-            if inline_style is not None:
-                body_attrs.append(("style", inline_style))
-            body_attrs.extend(extra_attrs)
-            body = element("div", body_attrs, self._children_html(fields))
+            heading_text = self._text(heading)
             outer_headed_attrs: list[tuple[str, str]] = [("class", role_class + brk)]
             outer_headed_attrs.extend(kb_attrs)
             if theme_style:
                 outer_headed_attrs.append(("style", theme_style))
             outer_headed_attrs.extend(theme_refusals)
-            return element(role_tag, outer_headed_attrs, header + body)
+            push_open_tag(out, role_tag, outer_headed_attrs)
+            push_text_element(out, "header", [("class", "fuaran-card-heading")], heading_text)
+            body_attrs: list[tuple[str, str]] = [("class", f"fuaran-card-body {layout_class}")]
+            if inline_style is not None:
+                body_attrs.append(("style", inline_style))
+            body_attrs.extend(extra_attrs)
+            push_open_tag(out, "div", body_attrs)
+            self._children_into(fields, out)
+            out.append("</div></")
+            out.append(role_tag)
+            out.append(">")
+            return
 
         combined_style_parts: list[str] = []
         if theme_style:
@@ -663,26 +685,39 @@ class Renderer:
             outer_attrs.append(("style", ";".join(combined_style_parts)))
         outer_attrs.extend(extra_attrs)
         outer_attrs.extend(theme_refusals)
-        return element(role_tag, outer_attrs, self._children_html(fields))
+        push_open_tag(out, role_tag, outer_attrs)
+        self._children_into(fields, out)
+        out.append("</")
+        out.append(role_tag)
+        out.append(">")
 
     def _split_panel(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._split_panel_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _split_panel_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         weight = fields.get("weight")
         left_w = max(0.0, min(1.0, float(weight))) if isinstance(weight, (int, float)) else 0.5
         right_w = 1.0 - left_w
         children = _child_nodes(fields)
-        left = children[:1]
-        right = children[1:]
-        left_html = element(
+        out.append('<div class="fuaran-layout-split-panel">')
+        push_open_tag(
+            out,
             "div",
             [("class", "fuaran-split-pane fuaran-split-pane-left"), ("style", f"flex:{left_w:f} 1 0")],
-            "".join(self.render_node(c) for c in left),
         )
-        right_html = element(
+        for c in children[:1]:
+            self.render_node_into(c, out)
+        out.append("</div>")
+        push_open_tag(
+            out,
             "div",
             [("class", "fuaran-split-pane fuaran-split-pane-right"), ("style", f"flex:{right_w:f} 1 0")],
-            "".join(self.render_node(c) for c in right),
         )
-        return element("div", [("class", "fuaran-layout-split-panel")], left_html + right_html)
+        for c in children[1:]:
+            self.render_node_into(c, out)
+        out.append("</div></div>")
 
     def _tab_label(self, child: Node) -> str:
         # A Box with a heading names its tab (mirrors F# render).
@@ -693,6 +728,11 @@ class Renderer:
         return child.id
 
     def _tabs(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._tabs_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _tabs_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         children = _child_nodes(fields)
         vertical = fields.get("orientation") == "Vertical"
         orientation_class = "fuaran-tabs-vertical" if vertical else "fuaran-tabs-horizontal"
@@ -700,37 +740,38 @@ class Renderer:
         active_index = active if isinstance(active, int) else 0
         active_index = max(0, min(active_index, max(0, len(children) - 1)))
 
-        tabs: list[str] = []
-        for i, child in enumerate(children):
-            is_active = i == active_index
-            cls = "fuaran-tab" + (" fuaran-tab-active" if is_active else "")
-            tabs.append(
-                element(
-                    "button",
-                    [
-                        ("id", f"{node.id}-tab-{i}"),
-                        ("class", cls),
-                        ("role", "tab"),
-                        ("aria-selected", "true" if is_active else "false"),
-                        ("aria-controls", f"{node.id}-panel-{i}"),
-                        ("data-tab-index", str(i)),
-                    ],
-                    element("span", [("class", "fuaran-tab-label")], escape_text(self._tab_label(child))),
-                )
-            )
-        bar = element(
+        push_open_tag(out, "div", [("class", f"fuaran-layout-tabs {orientation_class}")])
+        push_open_tag(
+            out,
             "div",
             [
                 ("class", "fuaran-tabs-bar"),
                 ("role", "tablist"),
                 ("aria-orientation", "vertical" if vertical else "horizontal"),
             ],
-            "".join(tabs),
         )
-        panel = ""
+        for i, child in enumerate(children):
+            is_active = i == active_index
+            cls = "fuaran-tab" + (" fuaran-tab-active" if is_active else "")
+            push_open_tag(
+                out,
+                "button",
+                [
+                    ("id", f"{node.id}-tab-{i}"),
+                    ("class", cls),
+                    ("role", "tab"),
+                    ("aria-selected", "true" if is_active else "false"),
+                    ("aria-controls", f"{node.id}-panel-{i}"),
+                    ("data-tab-index", str(i)),
+                ],
+            )
+            push_text_element(out, "span", [("class", "fuaran-tab-label")], self._tab_label(child))
+            out.append("</button>")
+        out.append('</div><div class="fuaran-tabs-panels">')
         if children:
             active_child = children[active_index]
-            panel = element(
+            push_open_tag(
+                out,
                 "div",
                 [
                     ("id", f"{node.id}-panel-{active_index}"),
@@ -738,100 +779,69 @@ class Renderer:
                     ("aria-labelledby", f"{node.id}-tab-{active_index}"),
                     ("class", "fuaran-tabs-panel"),
                 ],
-                self.render_node(active_child),
             )
-        panels = element("div", [("class", "fuaran-tabs-panels")], panel)
-        return element("div", [("class", f"fuaran-layout-tabs {orientation_class}")], bar + panels)
+            self.render_node_into(active_child, out)
+            out.append("</div>")
+        out.append("</div></div>")
 
     def _summary_list(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._summary_list_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _summary_list_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
+        out.append('<section class="fuaran-layout-summary-list">')
         heading = fields.get("heading")
-        header = (
-            text_element("header", [("class", "fuaran-summary-list-heading")], self._text(heading))
-            if heading is not None
-            else ""
-        )
-        body = element("div", [("class", "fuaran-summary-list-body")], self._children_html(fields))
-        return element("section", [("class", "fuaran-layout-summary-list")], header + body)
+        if heading is not None:
+            push_text_element(out, "header", [("class", "fuaran-summary-list-heading")], self._text(heading))
+        out.append('<div class="fuaran-summary-list-body">')
+        self._children_into(fields, out)
+        out.append("</div></section>")
 
     def _disclosure(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._disclosure_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _disclosure_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         resolved_open = resolve_binding(fields.get("open"), self.sources)
         is_open = resolved_open if isinstance(resolved_open, bool) else (fields.get("defaultOpen") is True)
         attrs: list[tuple[str, str]] = [("class", "fuaran-layout-disclosure")]
         if is_open:
             attrs.append(("open", ""))
-        summary = text_element("summary", [("class", "fuaran-disclosure-summary")], self._text(fields.get("heading")))
-        body = element("div", [("class", "fuaran-disclosure-body")], self._children_html(fields))
-        return element("details", attrs, summary + body)
+        push_open_tag(out, "details", attrs)
+        push_text_element(out, "summary", [("class", "fuaran-disclosure-summary")], self._text(fields.get("heading")))
+        out.append('<div class="fuaran-disclosure-body">')
+        self._children_into(fields, out)
+        out.append("</div></details>")
 
     def _stepper(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._stepper_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _stepper_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         children = _child_nodes(fields)
         active = resolve_binding(fields.get("activeStep"), self.sources)
         active_index = active if isinstance(active, int) else 0
-        steps = []
+        out.append('<div class="fuaran-layout-stepper"><ol class="fuaran-stepper-numbers">')
         for i in range(len(children)):
             cls = "fuaran-stepper-step" + (" fuaran-stepper-step-active" if i == active_index else "")
-            steps.append(element("li", [("class", cls), ("data-step-index", str(i))], escape_text(str(i + 1))))
-        numbers = element("ol", [("class", "fuaran-stepper-numbers")], "".join(steps))
-        body_child = children[active_index] if 0 <= active_index < len(children) else None
-        body = element(
-            "div",
-            [("class", "fuaran-stepper-body")],
-            self.render_node(body_child) if body_child is not None else "",
-        )
-        return element("div", [("class", "fuaran-layout-stepper")], numbers + body)
+            push_text_element(out, "li", [("class", cls), ("data-step-index", str(i))], str(i + 1))
+        out.append('</ol><div class="fuaran-stepper-body">')
+        if 0 <= active_index < len(children):
+            self.render_node_into(children[active_index], out)
+        out.append("</div></div>")
 
     def _modal(self, node: Node, fields: dict[str, Value]) -> str:
-        """The overlay's two MODALITIES, which are two class families and not one.
+        chunks: list[str] = []
+        self._modal_into(node, fields, chunks)
+        return "".join(chunks)
 
-        Overlay render-fidelity contract (server half): the surface is ALWAYS
-        emitted (no portal, ever, in either modality), positioned by CSS; closed
-        is the ``hidden`` attribute rather than omission.
-
-        **The two modalities do not share markup, and reading them as one shape
-        with a modifier class is the mistake this host made** (Phase 1654; found
-        by making the class-vocabulary parity oracle non-vacuous, which is how a
-        divergence in a family the stylesheet already styles had gone unseen).
-
-        - A **blocking modal** is a scrim (``fuaran-modal-overlay``) wrapping a
-          dialog (``fuaran-modal-dialog``), which claims ``aria-modal="true"``.
-        - A **popover** carries the ``fuaran-popover`` family and **no scrim
-          element at all** — the page behind it is genuinely still available, so
-          there is nothing to cover, and the anchor declaration rides the OUTER
-          element as ``data-fuaran-popover-anchor``, recording that the id was
-          read. It carries the dialog role WITHOUT ``aria-modal``: that is the
-          INERTNESS claim, and emitting it here tells assistive technology the
-          rest of the page is unreachable when it is not (fuaran#1119).
-
-        The class names are the reference host's, exactly, because the byte-copied
-        reference stylesheet styles those and nothing else — a popover under the
-        modal family renders unstyled and a ``fuaran-popover-overlay`` scrim is a
-        class no stylesheet in the estate has a rule for.
-        """
+    def _modal_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         is_open = resolve_binding(fields.get("open"), self.sources) is True
         popover = fields.get("modality") == "Popover"
         prefix = "fuaran-popover" if popover else "fuaran-modal"
-
-        parts: list[str] = []
-        heading = fields.get("heading")
-        if heading is not None:
-            parts.append(text_element("h2", [("class", f"{prefix}-heading")], self._text(heading)))
-        if fields.get("dismissable") is True:
-            parts.append(
-                text_element(
-                    "button",
-                    [("class", f"{prefix}-dismiss"), ("type", "button"), ("aria-label", "Close")],
-                    "×",
-                )
-            )
-        parts.append(element("div", [("class", f"{prefix}-body")], self._children_html(fields)))
-
-        surface_attrs: list[tuple[str, str]] = [
-            ("class", "fuaran-popover-surface" if popover else "fuaran-modal-dialog"),
-            ("role", "dialog"),
-        ]
-        if not popover:
-            surface_attrs.append(("aria-modal", "true"))
-        surface = element("div", surface_attrs, "".join(parts))
 
         outer_attrs: list[tuple[str, str]] = [("class", "fuaran-popover" if popover else "fuaran-modal-overlay")]
         if not is_open:
@@ -839,9 +849,36 @@ class Renderer:
         anchor = fields.get("anchor")
         if popover and isinstance(anchor, str):
             outer_attrs.append(("data-fuaran-popover-anchor", anchor))
-        return element("div", outer_attrs, surface)
+
+        surface_attrs: list[tuple[str, str]] = [
+            ("class", "fuaran-popover-surface" if popover else "fuaran-modal-dialog"),
+            ("role", "dialog"),
+        ]
+        if not popover:
+            surface_attrs.append(("aria-modal", "true"))
+
+        push_open_tag(out, "div", outer_attrs)
+        push_open_tag(out, "div", surface_attrs)
+        heading = fields.get("heading")
+        if heading is not None:
+            push_text_element(out, "h2", [("class", f"{prefix}-heading")], self._text(heading))
+        if fields.get("dismissable") is True:
+            push_text_element(
+                out,
+                "button",
+                [("class", f"{prefix}-dismiss"), ("type", "button"), ("aria-label", "Close")],
+                "×",
+            )
+        push_open_tag(out, "div", [("class", f"{prefix}-body")])
+        self._children_into(fields, out)
+        out.append("</div></div></div>")
 
     def _scroll_area(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._scroll_area_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _scroll_area_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         axis = {"Horizontal": "horizontal", "Both": "both"}.get(str(fields.get("orientation")), "vertical")
         attrs: list[tuple[str, str]] = [
             ("class", f"fuaran-scrollarea fuaran-scrollarea-{axis}"),
@@ -858,7 +895,9 @@ class Renderer:
             style_parts.append(f"max-width:{max_width}px")
         if style_parts:
             attrs.append(("style", ";".join(style_parts)))
-        return element("div", attrs, self._children_html(fields))
+        push_open_tag(out, "div", attrs)
+        self._children_into(fields, out)
+        out.append("</div>")
 
     # ── displays ─────────────────────────────────────────────────────────────
 
@@ -1084,8 +1123,6 @@ class Renderer:
         # readable, deterministic stand-in rather than a blank, exactly as
         # before. This is a deliberate SSR BEHAVIOUR change and the README's
         # lowering-coverage section moves with it.
-        from ..charts import try_lower_sparkline_node
-
         series = _float_series(resolve_binding(fields.get("source"), self.sources))
         drawing = try_lower_sparkline_node(node.id, series) if series is not None else None
         if drawing is not None and isinstance(drawing.kind, Obj):
@@ -1450,13 +1487,17 @@ class Renderer:
                     attrs.append(("aria-expanded", "true" if is_open else "false"))
                 if isinstance(selection_key, str):
                     attrs.append(("aria-selected", "true" if row_id == selected else "false"))
-                body = text_element("span", [("class", "fuaran-tree-label")], label)
-                if is_open:
-                    body += element(
+                label_html = text_element("span", [("class", "fuaran-tree-label")], label)
+                body = (
+                    label_html
+                    + element(
                         "ul",
                         [("class", "fuaran-tree-group"), ("role", "group")],
                         render_items(level + 1, child_rows),
                     )
+                    if is_open
+                    else label_html
+                )
                 out.append(element("li", attrs, body))
             return "".join(out)
 
@@ -1769,58 +1810,46 @@ class Renderer:
 
     def _draw_style_attrs(self, style: Value, default_fill_none: bool) -> str:
         fields = style.fields if isinstance(style, Obj) else {}
-        out = ""
+        parts: list[str] = []
         fill: object | None = None
         if "fill" in fields:
             fill = resolve_binding(fields["fill"], self.sources)
         elif default_fill_none:
             fill = "none"
         if fill is not None:
-            # A paint is a CLOSED colour grammar, not a free string. `_draw_escape`
-            # makes a value safe as MARKUP and says nothing about what it MEANS,
-            # and `url(https://collector/x)` in an SVG `fill` names a paint server
-            # the user agent FETCHES — on render, with no user act, outside the
-            # egress policy. It also contains no character the generic CSS rule
-            # forbids, which is why these two slots need a positive grammar. A
-            # refused paint emits `none` rather than empty: an empty `fill`
-            # INHERITS the enclosing group's paint instead of clearing it.
-            out += f' fill="{_draw_escape(sanitize_paint_value(_printed(fill)))}"'
+            parts.append(f' fill="{_draw_escape(sanitize_paint_value(_printed(fill)))}"')
         if "opacity" in fields:
-            out += _draw_num_attr("opacity", resolve_binding(fields["opacity"], self.sources))
+            attr_str = _draw_num_attr("opacity", resolve_binding(fields["opacity"], self.sources))
+            if attr_str:
+                parts.append(attr_str)
         if "stroke" in fields:
             v = resolve_binding(fields["stroke"], self.sources)
             if v is not None:
-                out += f' stroke="{_draw_escape(sanitize_paint_value(_printed(v)))}"'
+                parts.append(f' stroke="{_draw_escape(sanitize_paint_value(_printed(v)))}"')
         if "strokeWidth" in fields:
-            out += _draw_num_attr("stroke-width", resolve_binding(fields["strokeWidth"], self.sources))
-        # Phase 3126 — a dash is one to eight finite lengths above zero; any other
-        # list is painted as no dash at all.
+            attr_str = _draw_num_attr("stroke-width", resolve_binding(fields["strokeWidth"], self.sources))
+            if attr_str:
+                parts.append(attr_str)
         dash = fields.get("strokeDash")
         if isinstance(dash, Arr) and 1 <= len(dash.items) <= 8:  # noqa: PLR2004
             lengths = [v for v in dash.items if isinstance(v, (int, float)) and math.isfinite(v) and v > 0]
             if len(lengths) == len(dash.items):
-                out += f' stroke-dasharray="{" ".join(map(_draw_num, lengths))}"'
-        # Text-only attrs (Phase 528.1): text-anchor, font-family, font-size,
-        # font-weight — bare enum / string / number, emitted only when set.
+                parts.append(f' stroke-dasharray="{" ".join(map(_draw_num, lengths))}"')
         if "textAnchor" in fields:
             anchor = {"Start": "start", "Middle": "middle", "End": "end"}.get(str(fields["textAnchor"]), "start")
-            out += f' text-anchor="{anchor}"'
+            parts.append(f' text-anchor="{anchor}"')
         if "fontFamily" in fields:
-            out += f' font-family="{_draw_escape(str(fields["fontFamily"]))}"'
+            parts.append(f' font-family="{_draw_escape(str(fields["fontFamily"]))}"')
         if "fontSize" in fields:
-            out += f' font-size="{_draw_num(fields["fontSize"])}px"'
+            parts.append(f' font-size="{_draw_num(fields["fontSize"])}px"')
         if "emphasis" in fields:
             weight = {"Quiet": "300", "Normal": "400", "Loud": "700"}.get(str(fields["emphasis"]), "400")
-            out += f' font-weight="{weight}"'
-        # Phase 642 — keyed mark identity: a data-bearing shape's derivation-based
-        # id rides into the emitted SVG so marks are addressable (object
-        # constancy).
+            parts.append(f' font-weight="{weight}"')
         if "markId" in fields:
-            out += f' data-fuaran-mark="{_draw_escape(str(fields["markId"]))}"'
-        # Phase 3126 — the fact the mark draws, last in the fixed attribute order.
+            parts.append(f' data-fuaran-mark="{_draw_escape(str(fields["markId"]))}"')
         if "factId" in fields:
-            out += f' data-fuaran-fact="{_draw_escape(str(fields["factId"]))}"'
-        return out
+            parts.append(f' data-fuaran-fact="{_draw_escape(str(fields["factId"]))}"')
+        return "".join(parts) if parts else ""
 
     def _draw_stroke_join_attrs(self, style: Value) -> str:
         """Round line joins + caps on a STROKED path shape (``Polyline`` /
@@ -2245,23 +2274,43 @@ class Renderer:
     # ── visualisations ───────────────────────────────────────────────────────
 
     def _table(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._table_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _table_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
+        attrs: list[tuple[str, str]] = [("class", "fuaran-table")]
+        sortable = fields.get("sortable")
+        if isinstance(sortable, bool):
+            attrs.append(("data-fuaran-sortable", "true" if sortable else "false"))
+        default_sort = fields.get("defaultSort")
+        if isinstance(default_sort, Obj):
+            column = default_sort.fields.get("column")
+            direction = default_sort.fields.get("direction")
+            if isinstance(column, int) and isinstance(direction, str):
+                attrs.append(("data-fuaran-sort-column", str(column)))
+                attrs.append(("data-fuaran-sort-direction", direction))
+        push_open_tag(out, "table", attrs)
+        out.append("<thead><tr>")
         headers = fields.get("headers")
         row_actions = fields.get("rowAction")
         has_row_action = isinstance(row_actions, Arr)
-        header_cells = ""
         if isinstance(headers, Arr):
-            header_cells = "".join(
-                text_element("th", [("class", "fuaran-table-header")], self._text(h)) for h in headers.items
-            )
+            for h in headers.items:
+                out.append('<th class="fuaran-table-header">')
+                out.append(escape_text(self._text(h)))
+                out.append("</th>")
         if has_row_action:
-            header_cells += text_element("th", [("class", "fuaran-table-header")], "")
+            out.append('<th class="fuaran-table-header"></th>')
+        out.append("</tr></thead><tbody>")
         rows = fields.get("rows")
-        body_rows = ""
         cited = table_citations(fields)
         if isinstance(rows, Arr):
             for i, row in enumerate(rows.items):
                 if isinstance(row, Arr):
-                    cells = "".join(self._table_cell(c, cited.get((i, j))) for j, c in enumerate(row.items))
+                    out.append('<tr class="fuaran-table-row">')
+                    for j, c in enumerate(row.items):
+                        out.append(self._table_cell(c, cited.get((i, j))))
                     if isinstance(row_actions, Arr) and i < len(row_actions.items):
                         ra = row_actions.items[i]
                         if isinstance(ra, Obj):
@@ -2274,28 +2323,11 @@ class Renderer:
                                 node_id = act.fields.get("nodeId")
                                 if isinstance(node_id, str):
                                     btn_attrs.append(("data-fuaran-commit", node_id))
-                            btn = text_element("button", btn_attrs, self._text(ra.fields.get("label")))
-                            cells += element("td", [("class", "fuaran-table-cell")], btn)
-                    body_rows += element("tr", [("class", "fuaran-table-row")], cells)
-        thead = element("thead", [], element("tr", [], header_cells))
-        tbody = element("tbody", [], body_rows)
-        # Phase 801 — the declared sort intent as data attributes, so a
-        # progressive-enhancement script honours it without re-parsing the wire.
-        # Emitted ONLY when declared (an undeclared table's bytes are unchanged),
-        # and in the same order as the F# / TS server renderers so the parity-locked
-        # markup stays parity-locked.
-        attrs: list[tuple[str, str]] = [("class", "fuaran-table")]
-        sortable = fields.get("sortable")
-        if isinstance(sortable, bool):
-            attrs.append(("data-fuaran-sortable", "true" if sortable else "false"))
-        default_sort = fields.get("defaultSort")
-        if isinstance(default_sort, Obj):
-            column = default_sort.fields.get("column")
-            direction = default_sort.fields.get("direction")
-            if isinstance(column, int) and isinstance(direction, str):
-                attrs.append(("data-fuaran-sort-column", str(column)))
-                attrs.append(("data-fuaran-sort-direction", direction))
-        return element("table", attrs, thead + tbody)
+                            out.append('<td class="fuaran-table-cell">')
+                            push_text_element(out, "button", btn_attrs, self._text(ra.fields.get("label")))
+                            out.append("</td>")
+                    out.append("</tr>")
+        out.append("</tbody></table>")
 
     def _table_cell(self, cell: Value, citation: Obj | None) -> str:
         """Phase 2592 (§3.6.33) — the reference on the cell, a label as its first child."""
@@ -2355,68 +2387,53 @@ class Renderer:
         has_row_action: bool = False,
         window: PresentedWindow[Obj] | None = None,
     ) -> str:
-        """The resolved rows as the reference grid's own ``<table>`` markup.
+        chunks: list[str] = []
+        self._bound_grid_into(columns, rows, chunks, has_row_action, window)
+        return "".join(chunks)
 
-        The element shape and class vocabulary match the reference renderer's
-        simple-table grid path exactly (``fuaran-grid`` / ``-header`` / ``-row`` /
-        ``-cell``, a ``<span>`` inside each cell), so a client that later hydrates
-        this region re-renders into markup it already agrees with rather than
-        replacing a foreign placeholder.
-
-        Rich cell kinds (``TonedPill``, ``Checkbox``, ``Link``, ``Progress``, …)
-        render their **text** projection here — this host's inert server semantics
-        for every interactive node, not a special case for grids.
-        """
-        header_cells = "".join(
-            text_element("th", [("class", "fuaran-grid-header")], str(c.get("label", ""))) for c in columns
-        )
-        body_rows = ""
-        # Phase 1892 - a windowed grid presents the window's rows, and each carries
-        # its `aria-rowindex` in the whole range; an unwindowed grid presents the
-        # rows it is handed (Phase 1912: already sorted and paged).
-        presented = window.rows if window is not None else rows
-        for row_index, row in enumerate(presented):
-            cells = "".join(
-                element(
-                    "td",
-                    [("class", "fuaran-grid-cell")],
-                    text_element("span", [], self._grid_cell_text(c, row)),
-                )
-                for c in columns
-            )
-            # Phase 1701 - the row-action affordance marker (WIRE_FORMAT.md
-            # 3.6.24). This host wires no click, but the class states what the
-            # DOCUMENT declared, and the row it marks is the seed a hydrating
-            # client takes over: a marked row here is a row that is about to
-            # become clickable.
-            row_class = "fuaran-grid-row" + grid_row_interactive_class(has_row_action)
-            row_attrs = [("class", row_class)]
-            row_index_attr = window_row_index(window, row_index)
-            if row_index_attr is not None:
-                row_attrs.append(("aria-rowindex", str(row_index_attr)))
-            body_rows += element("tr", row_attrs, cells)
-        thead = element("thead", [], element("tr", [], header_cells))
-        tbody = element("tbody", [], body_rows)
-        table_attrs = [("class", "fuaran-grid")]
+    def _bound_grid_into(
+        self,
+        columns: list[dict[str, Value]],
+        rows: list[Obj],
+        out: list[str],
+        has_row_action: bool = False,
+        window: PresentedWindow[Obj] | None = None,
+    ) -> None:
         row_count = window_row_count(window)
         if row_count is not None:
-            table_attrs.append(("aria-rowcount", str(row_count)))
-        return element("table", table_attrs, thead + tbody)
+            out.append(f'<table class="fuaran-grid" aria-rowcount="{row_count}"><thead><tr>')
+        else:
+            out.append('<table class="fuaran-grid"><thead><tr>')
+        for c in columns:
+            out.append('<th class="fuaran-grid-header">')
+            out.append(escape_text(str(c.get("label", ""))))
+            out.append("</th>")
+        out.append("</tr></thead><tbody>")
+        presented = window.rows if window is not None else rows
+        row_open_plain = f'<tr class="fuaran-grid-row{grid_row_interactive_class(has_row_action)}">'
+        row_class_prefix = f'<tr class="fuaran-grid-row{grid_row_interactive_class(has_row_action)}" aria-rowindex="'
+        is_windowed = window is not None and window.windowed
+        base_offset = (window.offset + 2) if (window is not None and window.windowed) else 0
+        for row_index, row in enumerate(presented):
+            if is_windowed:
+                out.append(f'{row_class_prefix}{base_offset + row_index}">')
+            else:
+                out.append(row_open_plain)
+            for c in columns:
+                out.append('<td class="fuaran-grid-cell"><span>')
+                out.append(escape_text(self._grid_cell_text(c, row)))
+                out.append("</span></td>")
+            out.append("</tr>")
+        out.append("</tbody></table>")
 
     def _sliced_grid(self, columns: list[dict[str, Value]], rows: Arr, fields: dict[str, Value]) -> str:
-        """A bound grid's row pipeline, the reference bound grid's order: sort (the
-        effective order of ``sortStateKey`` over ``defaultSort``), then page (only
-        where the grid holds its whole set), then window (only for a grid naming a
-        ``windowStateKey``), all from the seeded State; a paged grid carries the pager.
+        chunks: list[str] = []
+        self._sliced_grid_into(columns, rows, fields, chunks)
+        return "".join(chunks)
 
-        Phase 1892 built this for the windowed grid alone; Phase 1912 runs every bound
-        grid through it, so a sorted or paged grid on this host presents the rows and
-        the page the reference presents rather than the authored order in full.
-
-        This host is the static floor: it performs the slice the State determines and
-        writes nothing back, so a paged grid's pager steps are inert. A host-paged grid
-        states its page count only when the document declares ``rowTotal``.
-        """
+    def _sliced_grid_into(
+        self, columns: list[dict[str, Value]], rows: Arr, fields: dict[str, Value], out: list[str]
+    ) -> None:
         fields_of = [c.get("field") for c in columns]
         ordered = sort_rows(
             [f if isinstance(f, str) else None for f in fields_of],
@@ -2431,60 +2448,42 @@ class Renderer:
             else ordered
         )
         window = grid_window(self.sources, fields, page_rows)
-        table = self._bound_grid(columns, page_rows, "onRowClick" in fields, window)
         if page is None:
-            return table
+            self._bound_grid_into(columns, page_rows, out, "onRowClick" in fields, window)
+            return
+        out.append('<div class="fuaran-grid-paged">')
+        self._bound_grid_into(columns, page_rows, out, "onRowClick" in fields, window)
         status = f"Page {_printed(page.page)}" + (f" of {page.last_page}" if page.last_page is not None else "")
-
-        def step(label: str) -> str:
-            return text_element(
-                "button", [("class", "fuaran-grid-pager-step"), ("type", "button"), ("disabled", "")], label
-            )
-
-        pager = element(
-            "nav",
-            [("class", "fuaran-grid-pager"), ("aria-label", "Pagination")],
-            step("Previous")
-            + text_element("span", [("class", "fuaran-grid-pager-status"), ("aria-live", "polite")], status)
-            + step("Next"),
+        out.append(
+            '<nav class="fuaran-grid-pager" aria-label="Pagination">'
+            '<button class="fuaran-grid-pager-step" type="button" disabled="">Previous</button>'
         )
-        return element("div", [("class", "fuaran-grid-paged")], table + pager)
+        push_text_element(out, "span", [("class", "fuaran-grid-pager-status"), ("aria-live", "polite")], status)
+        out.append('<button class="fuaran-grid-pager-step" type="button" disabled="">Next</button></nav></div>')
 
     def _data_grid(self, node: Node, fields: dict[str, Value]) -> str:
-        # Phase 393 — a static read-only grid renders the semantic <table>
-        # (byte-identical to the retired Table).
-        #
-        # Phase 668 — the bound-grid posture is COMPLETENESS, matching this
-        # host's stated render-time compute model (Phase 648): a grid is data,
-        # and a static host holding resolved rows while printing "hydrates
-        # client-side" withholds what it already has. A no-JS surface (an email
-        # digest, an ops report) can never recover it, and even where a client
-        # does arrive, the placeholder is markup the client must REPLACE rather
-        # than attach to.
-        #
-        # The boundary that remains is declared, not incidental: a cell is
-        # projected either by `field` (declarative, on the wire) or by a host
-        # closure (`value`), and a closure decodes as the `"<closure>"` sentinel.
-        # So a grid declaring NO field-projected column at all — including one
-        # declaring no columns — keeps the placeholder, because there is nothing
-        # server-side to draw and the placeholder at least says so; a mixed grid
-        # renders, with its closure-projected cells empty. A source that does not
-        # resolve to rows (an unbound Query, an opaque `Static`) likewise keeps
-        # the placeholder: same contract as before, now narrowed to the cases
-        # that genuinely cannot be served.
+        chunks: list[str] = []
+        self._data_grid_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _data_grid_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         static_rows = fields.get("staticRows")
         if isinstance(static_rows, Obj):
-            return self._table(node, static_rows.fields)
+            self._table_into(node, static_rows.fields, out)
+            return
         resolved = resolve_source(fields.get("source"), self.sources)
         columns = self._grid_columns(fields.get("columns"))
         if isinstance(resolved, Arr) and any(isinstance(c.get("field"), str) for c in columns):
-            return self._sliced_grid(columns, resolved, fields)
+            self._sliced_grid_into(columns, resolved, fields, out)
+            return
         count = _seq_len(resolved)
-        return self._make_vis_placeholder(
-            "fuaran-grid fuaran-grid-ssr-placeholder",
-            "DataGrid",
-            count,
-            f"[Grid: {count} rows {_EM_DASH} hydrates client-side]",
+        out.append(
+            self._make_vis_placeholder(
+                "fuaran-grid fuaran-grid-ssr-placeholder",
+                "DataGrid",
+                count,
+                f"[Grid: {count} rows {_EM_DASH} hydrates client-side]",
+            )
         )
 
     def _lower_chart(self, node: Node, fields: dict[str, Value], resolved: object) -> str | None:
@@ -2505,8 +2504,6 @@ class Renderer:
         # the drawing naming the disclosure, byte for byte the reference server
         # renderer's markup. With the policy ``Off`` the table is never computed
         # and the chart renders exactly as before.
-        from ..charts import table_model
-
         table = None if self.chart_table == "Off" else table_model(*bridged)
         if table is None:
             return self._drawing(drawing_node, drawing_node.kind.fields)
@@ -2532,8 +2529,6 @@ class Renderer:
         builder :meth:`_sparkline` uses. ``None`` for an unresolved or empty series — the
         condition under which the page renders its em-dash rather than a picture.
         """
-        from ..charts import try_lower_sparkline_node
-
         series = _float_series(resolve_binding(fields.get("source"), self.sources))
         drawing = try_lower_sparkline_node(node.id, series) if series is not None else None
         if drawing is None or not isinstance(drawing.kind, Obj):
@@ -2554,8 +2549,6 @@ class Renderer:
 
     @staticmethod
     def _lower_bridged(node: Node, bridged: tuple[ChartSpec, list[dict[str, object]]]) -> Node:
-        from ..charts import lower_node
-
         return lower_node(node.id, *bridged)
 
     def _chart_spec_and_rows(
@@ -2565,8 +2558,6 @@ class Renderer:
         its resolved rows. ``None`` when the kind is not lowerable or the source did
         not resolve to embedded rows. One statement, read by the drawing and by the
         data table (Phase 2804), so the two cannot see different charts."""
-        from ..charts import LOWERED_KINDS, chart_spec_of, derived_series_fields
-
         kind = fields.get("kind")
         if not isinstance(kind, str) or (kind not in LOWERED_KINDS and kind != "Column"):
             return None
@@ -2649,50 +2640,56 @@ class Renderer:
     # ── structural ───────────────────────────────────────────────────────────
 
     def _error_boundary(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._error_boundary_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _error_boundary_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         child = _as_node(fields.get("child"))
-        return self.render_node(child) if child is not None else ""
+        if child is not None:
+            self.render_node_into(child, out)
 
     def _switch(self, node: Node, fields: dict[str, Value]) -> str:
-        # State-bound conditional child (Phase 392). Resolve the initial state
-        # value at `stateKey` from the host sources; render the first case whose
-        # `match` equals its string form (first-match-wins), else the default.
-        # Server + client first render read the same initial state → hydration
-        # parity; the Pyodide client re-renders on a SetState state change.
+        chunks: list[str] = []
+        self._switch_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _switch_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         state_key = fields.get("stateKey")
         cases = fields.get("cases")
         default = _as_node(fields.get("default"))
 
         current: object | None = None
-        # Phase 1663 — the identity-keyed map is `values` on the widened record.
         values = as_sources(self.sources).values
         if isinstance(state_key, str) and state_key in values:
             current = values[state_key]
         elif "on" in fields:
-            # fuaran#1535 — the Phase-768 ``on`` form, which this renderer read
-            # ``stateKey``-only until now: a Selection / Filter / Query / Now
-            # selector resolved to nothing here, so every such switch rendered its
-            # default. Resolved through the SCALAR path, so a ``Transform`` or an
-            # ``Expr`` yielding one cell reaches it too — the wire-neutral half of
-            # this phase.
             current = resolve_scalar_text(fields["on"], self.sources)
         value_str = None if current is None else _printed(current)
 
-        # fuaran#1535 — first-match-wins over BOTH kinds of case, through the one
-        # shared definition, so every rendering surface in this package selects
-        # identically.
         child = _as_node(select_switch_case(cases, value_str, self.sources))
         if child is not None:
-            return self.render_node(child)
-        return self.render_node(default) if default is not None else ""
+            self.render_node_into(child, out)
+        elif default is not None:
+            self.render_node_into(default, out)
 
     def _fragment_decl(self, node: Node, fields: dict[str, Value]) -> str:
         return ""  # zero-paint — the decl is a template, not visible output.
 
+    def _fragment_decl_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
+        return
+
     def _fragment_ref(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._fragment_ref_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _fragment_ref_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         name = fields.get("name")
         if isinstance(name, str):
             if name in self._expanding:
-                return text_element(
+                push_text_element(
+                    out,
                     "div",
                     [
                         ("class", "fuaran-fragment-cycle-placeholder"),
@@ -2700,8 +2697,10 @@ class Renderer:
                     ],
                     f"[fuaran:fragment cycle '{name}']",
                 )
+                return
             if self._expanded_nodes >= MAX_NODES:
-                return text_element(
+                push_text_element(
+                    out,
                     "div",
                     [
                         ("class", "fuaran-depth-exceeded"),
@@ -2711,17 +2710,20 @@ class Renderer:
                     ],
                     f"[subtree omitted: expanded fragment budget exceeded (MaxNodes = {MAX_NODES})]",
                 )
+                return
             body = self.fragments.get(name)
             if body is not None:
                 prev_prefix = self._id_prefix
                 self._id_prefix = node.id
                 self._expanding.add(name)
                 try:
-                    return self.render_node(body)
+                    self.render_node_into(body, out)
                 finally:
                     self._expanding.discard(name)
                     self._id_prefix = prev_prefix
-            return text_element(
+                return
+            push_text_element(
+                out,
                 "div",
                 [
                     ("class", "fuaran-fragment-unresolved-placeholder"),
@@ -2729,7 +2731,6 @@ class Renderer:
                 ],
                 f"[fuaran:fragment unresolved '{name}']",
             )
-        return ""
 
     def _custom(self, node: Node, fields: dict[str, Value]) -> str:
         # The identity-only placeholder (WIRE_FORMAT 25.7): the class fragment is
@@ -2982,6 +2983,24 @@ def _focusable_tree_item(
 
 
 _KindHandler = Callable[["Renderer", Node, dict[str, Value]], str]
+_StreamHandler = Callable[["Renderer", Node, dict[str, Value], list[str]], None]
+
+_STREAM_DISPATCH: dict[str, _StreamHandler] = {
+    "Box": Renderer._box_into,
+    "SplitPanel": Renderer._split_panel_into,
+    "Tabs": Renderer._tabs_into,
+    "SummaryList": Renderer._summary_list_into,
+    "Disclosure": Renderer._disclosure_into,
+    "Stepper": Renderer._stepper_into,
+    "Modal": Renderer._modal_into,
+    "ScrollArea": Renderer._scroll_area_into,
+    "Table": Renderer._table_into,
+    "DataGrid": Renderer._data_grid_into,
+    "ErrorBoundary": Renderer._error_boundary_into,
+    "Switch": Renderer._switch_into,
+    "FragmentDecl": Renderer._fragment_decl_into,
+    "FragmentRef": Renderer._fragment_ref_into,
+}
 
 _DISPATCH: dict[str, _KindHandler] = {
     "Box": Renderer._box,
@@ -3069,4 +3088,6 @@ def render_html(
     # of its own reads what a sibling declared. Laid UNDER the caller's own
     # sources: a seed is never an override. See :mod:`fuaran_ui.renderer.seeds`.
     seeded = with_state_seeds(node, sources)
-    return Renderer(seeded, fragments, egress_policy, chart_table).render_node(node)
+    chunks: list[str] = []
+    Renderer(seeded, fragments, egress_policy, chart_table).render_node_into(node, chunks)
+    return "".join(chunks)

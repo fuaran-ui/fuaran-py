@@ -29,27 +29,47 @@ VOID_ELEMENTS = frozenset(
 )
 
 
+_ESCAPE_TEXT_TABLE = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})
+_ESCAPE_ATTR_TABLE = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;"})
+
+
 def escape_text(value: str) -> str:
     """Escape a string for HTML *text* content (the ``prop.text`` floor)."""
-    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return value.translate(_ESCAPE_TEXT_TABLE)
 
 
 def escape_attr(value: str) -> str:
     """Escape a string for an HTML double-quoted *attribute* value."""
-    return (
-        value.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-        .replace("'", "&#x27;")
-    )
+    return value.translate(_ESCAPE_ATTR_TABLE)
 
 
 Attrs = Iterable[tuple[str, str]]
 
 
 def _attr_str(attrs: Attrs) -> str:
-    return "".join(f' {name}="{escape_attr(value)}"' for name, value in attrs)
+    return "".join(f' {name}="{value.translate(_ESCAPE_ATTR_TABLE)}"' for name, value in attrs)
+
+
+def push_open_tag(out: list[str], tag: str, attrs: Attrs = ()) -> None:
+    """Append an opening HTML tag with escaped attribute values to ``out``."""
+    out.append("<")
+    out.append(tag)
+    for name, value in attrs:
+        out.append(" ")
+        out.append(name)
+        out.append('="')
+        out.append(value.translate(_ESCAPE_ATTR_TABLE))
+        out.append('"')
+    out.append(">")
+
+
+def push_text_element(out: list[str], tag: str, attrs: Attrs, text: str) -> None:
+    """Append ``<tag ...>escaped_text</tag>`` directly to ``out``."""
+    push_open_tag(out, tag, attrs)
+    out.append(text.translate(_ESCAPE_TEXT_TABLE))
+    out.append("</")
+    out.append(tag)
+    out.append(">")
 
 
 def element(tag: str, attrs: Attrs = (), inner: str = "") -> str:
@@ -64,4 +84,4 @@ def void_element(tag: str, attrs: Attrs = ()) -> str:
 
 def text_element(tag: str, attrs: Attrs, text: str) -> str:
     """Render an element whose only child is escaped text content."""
-    return element(tag, attrs, escape_text(text))
+    return f"<{tag}{_attr_str(attrs)}>{text.translate(_ESCAPE_TEXT_TABLE)}</{tag}>"

@@ -13,9 +13,11 @@ from fuaran_ui.renderer import (
     EgressClass,
     ExactHost,
     allow_origin,
+    reference_css,
     reference_css_path,
     render_html,
 )
+from fuaran_ui.renderer.html import escape_attr, escape_text
 
 
 def _render(wire: str) -> str:
@@ -411,3 +413,56 @@ def test_reference_css_is_byte_identical_to_the_f_sharp_canonical() -> None:
         "update the path rather than letting this comparison quietly do nothing"
     )
     assert css.read_bytes() == canonical.read_bytes(), "reference CSS copy has drifted from the F# canonical"
+
+
+def test_reference_css_lru_cache_returns_cached_instance() -> None:
+    reference_css.cache_clear()
+    first = reference_css()
+    second = reference_css()
+    assert first is second
+    assert reference_css.cache_info().hits >= 1
+    assert first == reference_css_path().read_text(encoding="utf-8")
+
+
+def test_single_pass_translate_escaping_floor() -> None:
+    assert escape_text("") == ""
+    assert escape_attr("") == ""
+    clean = "Revenue 2026 — Café 🚀"
+    assert escape_text(clean) == clean
+    assert escape_attr(clean) == clean
+    sample = "&<>\"' middle <&> \"' end&"
+    assert escape_text(sample) == "&amp;&lt;&gt;\"' middle &lt;&amp;&gt; \"' end&amp;"
+    assert escape_attr(sample) == "&amp;&lt;&gt;&quot;&#x27; middle &lt;&amp;&gt; &quot;&#x27; end&amp;"
+
+
+def test_streaming_fragment_ref_cycles_and_diamond_reuse() -> None:
+    direct = _render(
+        '{"id":"root","kind":{"$type":"Box","children":['
+        '{"id":"decl-a","kind":{"$type":"FragmentDecl",'
+        '"body":{"id":"body-a","kind":{"$type":"FragmentRef","name":"A"}},"name":"A"}},'
+        '{"id":"ref-a","kind":{"$type":"FragmentRef","name":"A"}}'
+        '],"layout":{"$type":"Auto"},"role":"Group"}}'
+    )
+    assert 'data-fuaran-fragment-cycle="A"' in direct
+
+    mutual = _render(
+        '{"id":"root","kind":{"$type":"Box","children":['
+        '{"id":"decl-a","kind":{"$type":"FragmentDecl",'
+        '"body":{"id":"to-b","kind":{"$type":"FragmentRef","name":"B"}},"name":"A"}},'
+        '{"id":"decl-b","kind":{"$type":"FragmentDecl",'
+        '"body":{"id":"to-a","kind":{"$type":"FragmentRef","name":"A"}},"name":"B"}},'
+        '{"id":"start","kind":{"$type":"FragmentRef","name":"A"}}'
+        '],"layout":{"$type":"Auto"},"role":"Group"}}'
+    )
+    assert 'data-fuaran-fragment-cycle="A"' in mutual
+
+    diamond = _render(
+        '{"id":"root","kind":{"$type":"Box","children":['
+        '{"id":"decl-chip","kind":{"$type":"FragmentDecl",'
+        '"body":{"id":"b","kind":{"$type":"Badge","label":"Shared"}},"name":"Chip"}},'
+        '{"id":"r1","kind":{"$type":"FragmentRef","name":"Chip"}},'
+        '{"id":"r2","kind":{"$type":"FragmentRef","name":"Chip"}}'
+        '],"layout":{"$type":"Auto"},"role":"Group"}}'
+    )
+    assert "fuaran-fragment-cycle" not in diamond
+    assert diamond.count("Shared") == 2

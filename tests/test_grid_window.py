@@ -387,3 +387,23 @@ def test_a_held_sort_that_is_not_usable_shows_the_authored_order(held: object) -
     """The declared default is what an empty slot falls back to, not a slot that holds something else."""
     doc = _grid(defaultSort={"column": 1, "direction": "desc"}, sortStateKey="s")
     assert _row_ids(_render(doc, {"s": held})) == [r["id"] for r in _ROWS]
+
+
+def test_schwartzian_sort_rows_mixed_ranks_prefix_strings_and_stability() -> None:
+    rows: list[dict[str, Any]] = [
+        {"id": 0, "v": None},
+        {"id": 1, "v": "a"},
+        {"id": 2, "v": 10},
+        {"id": 3, "v": True},
+        {"id": 4, "v": "AB"},
+        {"id": 5, "v": {"nested": 1}},
+        {"id": 6, "v": "A"},
+        {"id": 7, "v": -3},
+        {"id": 8, "v": False},
+        {"id": 9, "v": 2.5},
+    ]
+    asc_ids = [r["id"] for r in sort_rows(["v"], (0, "asc"), rows)]
+    assert asc_ids == [7, 9, 2, 8, 3, 1, 6, 4, 0, 5]
+
+    desc_ids = [r["id"] for r in sort_rows(["v"], (0, "desc"), rows)]
+    assert desc_ids == [4, 1, 6, 3, 8, 2, 9, 7, 0, 5]

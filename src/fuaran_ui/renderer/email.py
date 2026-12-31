@@ -1115,26 +1115,33 @@ class _EmailRenderer:
         )
         # The percentage rides as TEXT as well as bar geometry: a client that strips
         # background colours then still conveys the figure.
-        cells = ""
+        cell_parts: list[str] = []
         if pct > 0:
-            cells += element(
-                "td",
-                [
-                    ("width", f"{pct}%"),
-                    ("style", f"width:{pct}%;background:{colour};font-size:0;line-height:0;height:8px;"),
-                ],
-                " ",
+            cell_parts.append(
+                element(
+                    "td",
+                    [
+                        ("width", f"{pct}%"),
+                        ("style", f"width:{pct}%;background:{colour};font-size:0;line-height:0;height:8px;"),
+                    ],
+                    " ",
+                )
             )
         if pct < 100:
-            cells += element(
-                "td",
-                [
-                    ("width", f"{100 - pct}%"),
-                    ("style", f"width:{100 - pct}%;background:{PANEL_COLOUR};font-size:0;line-height:0;height:8px;"),
-                ],
-                " ",
+            cell_parts.append(
+                element(
+                    "td",
+                    [
+                        ("width", f"{100 - pct}%"),
+                        (
+                            "style",
+                            f"width:{100 - pct}%;background:{PANEL_COLOUR};font-size:0;line-height:0;height:8px;",
+                        ),
+                    ],
+                    " ",
+                )
             )
-        bar = _layout_table(f"border:1px solid {RULE_COLOUR};", element("tr", [], cells))
+        bar = _layout_table(f"border:1px solid {RULE_COLOUR};", element("tr", [], "".join(cell_parts)))
         return _stacked([label_el, bar])
 
     def _code_block(self, node: Node, fields: dict[str, Value], depth: int) -> str:

@@ -1248,6 +1248,24 @@
     },
     {
       "annotations": {
+        "doc": "Visual presentation and semantic ARIA role of a standalone `Toggle` input control."
+      },
+      "caseAnnotations": {
+        "Checkbox": {
+          "doc": "Renders as a native checkbox (`<input type=\"checkbox\">` with native checkbox role)."
+        },
+        "Switch": {
+          "doc": "Renders as a switch (`role=\"switch\"` with resolved `aria-checked`); the default, omitted on the wire."
+        }
+      },
+      "cases": [
+        "Switch",
+        "Checkbox"
+      ],
+      "name": "ToggleAppearance"
+    },
+    {
+      "annotations": {
         "doc": "The semantic colour tone of a node, drawn from the theme's seven-tone palette."
       },
       "caseAnnotations": {
@@ -1662,6 +1680,20 @@
           },
           "type": {
             "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "An optional `Action` dispatched through the runtime's gate when the reader activates the dismiss button of a `dismissable` callout. Omitted means the dismiss button is inert."
+          },
+          "name": "onDismiss",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "Action"
           }
         }
       ],
@@ -5553,6 +5585,113 @@
         }
       ],
       "tag": "Toast"
+    },
+    {
+      "annotations": {
+        "doc": "Input kind (§4b): a standalone boolean toggle outside a `Form` or `Filters`, rendered as a switch (`appearance: Switch`, the default) or a checkbox (`appearance: Checkbox`)."
+      },
+      "category": "Input",
+      "fields": [
+        {
+          "annotations": {
+            "doc": "The visible and accessible label of the toggle."
+          },
+          "name": "label",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "TextSource"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The boolean binding holding the toggle's current state; when `onChange` is absent and `value` targets `State` or `Filter`, toggling writes the new boolean back."
+          },
+          "name": "value",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [
+              {
+                "$type": "bool"
+              }
+            ],
+            "name": "Binding"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "An optional in-process handler called with the new boolean value when toggled; travels on the wire as a `\"<closure>\"` sentinel. Omitted falls back to writing `value` back when bound to `State` or `Filter`."
+          },
+          "name": "onChange",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "fn",
+            "hostSurface": {
+              "fsharp": "bool -> Action<'Msg>",
+              "placeholder": "(fun (_: bool) -> Action.Chain [])",
+              "typescript": "(v: boolean) => Action"
+            },
+            "wire": "<closure>"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "A binding that disables the toggle while it resolves to `true`. Omitted means always enabled."
+          },
+          "name": "disabled",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [
+              {
+                "$type": "bool"
+              }
+            ],
+            "name": "Binding"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Visual presentation and semantic role: `Switch` (`role=\"switch\"`, omitted on the wire) or `Checkbox` (native checkbox role)."
+          },
+          "name": "appearance",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "enum",
+              "case": "Switch"
+            }
+          },
+          "type": {
+            "$type": "enum",
+            "name": "ToggleAppearance"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The operability `Affordance` declaring how an agent-initiated instruction may address this control (§31). Omitted means none beyond what the node already says."
+          },
+          "name": "affordance",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "record",
+            "name": "Affordance"
+          }
+        }
+      ],
+      "tag": "Toggle"
     },
     {
       "annotations": {

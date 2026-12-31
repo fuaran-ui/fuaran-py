@@ -1593,6 +1593,37 @@
       "contract": "Phase 289; WIRE_FORMAT.md 3.2 (Toast vs Action.Notify); docs/SSR.md"
     },
     {
+      "kind": "Toggle",
+      "sensitive": false,
+      "source": "the label, the bound boolean value, the disabled flag and the Switch | Checkbox appearance",
+      "fallback": "a `<label class=\"fuaran-toggle fuaran-toggle-{switch,checkbox}\">` wrapping an `<input class=\"fuaran-toggle-input\" type=\"checkbox\">` (carrying `role=\"switch\"` and resolved `aria-checked` at `Switch`, and native checkbox role with no `role=\"switch\"` at `Checkbox`) plus a `<span class=\"fuaran-toggle-label\">`, inert server-side",
+      "rich": {
+        "class": "behavioural",
+        "enhancement": "change dispatch and State/Filter write-back are wired on hydration",
+        "seam": "the control is inert server-side (Phase 143); the declarative floor is boolean write-back to a State/Filter value binding",
+        "meaning": "attached on hydration; adds behaviour, never DOM - it cannot cause a hydration mismatch, so it stays inside the parity contract"
+      },
+      "fixtures": [
+        "nodes/toggle-switch-1.json",
+        "nodes/toggle-checkbox-1.json"
+      ],
+      "obligations": [],
+      "intrinsic": [],
+      "speech": {
+        "class": "announced-only",
+        "note": "'Switch: <label>' or 'Checkbox: <label>'"
+      },
+      "adaptiveCard": {
+        "class": "open-live",
+        "elements": [
+          "ActionSet",
+          "RichTextBlock"
+        ],
+        "note": "a standalone toggle outside a Form has no submit to carry it, and an input that reaches nothing is a half-working control"
+      },
+      "contract": "Phase 2538 (D104); WIRE_FORMAT.md 3.2; docs/SSR.md (Input - rendered inert)"
+    },
+    {
       "kind": "Tree",
       "sensitive": true,
       "source": "the recursive TreeItem rows, and the names of the two State slots the reader's expansion and selection live in - never the state itself, and never a per-row expanded flag",

@@ -1272,8 +1272,9 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         heading: t.TextInput | None = None,
         icon: str | None = None,
         dismissable: bool = False,
+        on_dismiss: Action | None = None,
     ) -> UiNode:
-        kind = t.Callout(_text(body), dismissable, _text(heading) if heading is not None else None, icon)
+        kind = t.Callout(_text(body), dismissable, _text(heading) if heading is not None else None, icon, on_dismiss)
         return _node(id, kind, accessibility.callout)
 
     @staticmethod
@@ -1322,6 +1323,30 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
     ) -> UiNode:
         kind = t.Button(_text(label), on_click if on_click is not None else t.Chain(), disabled, icon)
         return _node(id, kind, accessibility.button)
+
+    @staticmethod
+    def toggle(
+        id: str,  # noqa: A002
+        *,
+        label: t.TextInput,
+        value: Binding | bool = False,
+        on_change: bool = False,
+        disabled: Binding | None = None,
+        appearance: t.ToggleAppearance = "Switch",
+    ) -> UiNode:
+        val_binding = value if isinstance(value, Binding) else t.Static(value)
+        kind = t.Toggle(_text(label), val_binding, on_change, disabled, appearance)
+        return _node(id, kind, accessibility.none)
+
+    @staticmethod
+    def checkbox(
+        id: str,  # noqa: A002
+        *,
+        label: t.TextInput,
+        value: Binding | bool = False,
+        disabled: Binding | None = None,
+    ) -> UiNode:
+        return fuaran.toggle(id, label=label, value=value, disabled=disabled, appearance="Checkbox")
 
     @staticmethod
     def primary_button(

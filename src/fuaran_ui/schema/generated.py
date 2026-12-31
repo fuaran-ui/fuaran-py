@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "090a083188fdd0b26414f13d30e1bf9d4df67b327029becd357929616425e751"
+IDL_SHA256 = "d6970a51b1427a48bcbba73e84775fd3eda4fa0ffb572999aec5252a4fc7fcdd"
 IDL_VERSION = 1
 
 
@@ -158,6 +158,7 @@ T_record_SwitchCase = T("record", "SwitchCase")
 T_list_record_SwitchCase = T("list", of=T_record_SwitchCase)
 T_record_TabHeader = T("record", "TabHeader")
 T_list_record_TabHeader = T("list", of=T_record_TabHeader)
+T_enum_ToggleAppearance = T("enum", "ToggleAppearance")
 T_record_TreeItem = T("record", "TreeItem")
 T_list_record_TreeItem = T("list", of=T_record_TreeItem)
 T_record_Accessibility = T("record", "Accessibility")
@@ -322,6 +323,7 @@ TextDirection = Literal["auto", "ltr", "rtl"]
 TextFormat = Literal["email", "url", "tel", "password"]
 TimeGrain = Literal["Second", "Minute", "Hour", "Day"]
 TimeStyle = Literal["Short", "Medium", "Long", "Full"]
+ToggleAppearance = Literal["Switch", "Checkbox"]
 ToneVariant = Literal["Default", "Subdued", "Brand", "Success", "Warning", "Critical", "Info"]
 TrackKind = Literal["Subtitles", "Captions", "Descriptions", "Chapters"]
 TrendPolarity = Literal["HigherIsBetter", "LowerIsBetter"]
@@ -401,6 +403,7 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
     "TextFormat": ("email", "url", "tel", "password"),
     "TimeGrain": ("Second", "Minute", "Hour", "Day"),
     "TimeStyle": ("Short", "Medium", "Long", "Full"),
+    "ToggleAppearance": ("Switch", "Checkbox"),
     "ToneVariant": ("Default", "Subdued", "Brand", "Success", "Warning", "Critical", "Info"),
     "TrackKind": ("Subtitles", "Captions", "Descriptions", "Chapters"),
     "TrendPolarity": ("HigherIsBetter", "LowerIsBetter"),
@@ -467,6 +470,7 @@ NodeKindTag = Literal[
     "Tabs",
     "Text",
     "Toast",
+    "Toggle",
     "Tree",
 ]
 
@@ -516,6 +520,7 @@ KINDS: tuple[str, ...] = (
     "Tabs",
     "Text",
     "Toast",
+    "Toggle",
     "Tree",
 )
 
@@ -564,6 +569,7 @@ KIND_CATEGORY: dict[str, str] = {
     "Tabs": "Layout",
     "Text": "Display",
     "Toast": "Display",
+    "Toggle": "Input",
     "Tree": "Display",
 }
 
@@ -593,6 +599,7 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("dismissable", "omitDefault", T_bool, default=False),
         F("heading", "optional", T_union_TextSource),
         F("icon", "optional", T_str),
+        F("onDismiss", "optional", T_union_Action),
     ),
     "Chart": (
         F("kind", "required", T_enum_ChartKind),
@@ -901,6 +908,14 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("dismissable", "omitDefault", T_bool, default=True),
         F("message", "required", T_union_TextSource),
         F("open", "required", T_union_Binding_bool),
+    ),
+    "Toggle": (
+        F("label", "required", T_union_TextSource),
+        F("value", "required", T_union_Binding_bool),
+        F("onChange", "optional", T_fn),
+        F("disabled", "optional", T_union_Binding_bool),
+        F("appearance", "omitDefault", T_enum_ToggleAppearance, default="Switch"),
+        F("affordance", "optional", T_record_Affordance),
     ),
     "Tree": (
         F("expandedStateKey", "optional", T_str),

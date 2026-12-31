@@ -200,6 +200,10 @@ KNOWN_HOST_DIVERGENCES: dict[str, str] = {
 # for it. The set is self-retiring: once a regenerated golden covers one, the coverage test
 # below fails until it is dropped here.
 AWAITING_REFERENCE: dict[str, str] = {
+    "callout-on-dismiss-1": "Callout.onDismiss, added in Phase 2538 (D104)",
+    "toggle-switch-1": "standalone Toggle (Switch), added in Phase 2538 (D104)",
+    "toggle-checkbox-1": "standalone Toggle (Checkbox), added in Phase 2538 (D104)",
+    "toggle-beside-toggle-field": "positional Toggle beside FormFieldKind.Toggle, added in Phase 2538 (D104)",
     "grid-transform-int-bounds": "the int32 minimum, which the pinned reference refuses in an int column (Phase 2484)",
     "action-choose": "Action.Choose, which the pinned reference predates (Phase 2107)",
     "action-require": "Action.Require, which the pinned reference predates (Phase 2107)",

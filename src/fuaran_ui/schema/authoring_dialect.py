@@ -195,6 +195,7 @@ AUTHORING_DEFAULTS: Mapping[str, Mapping[str, str]] = {
 #: Wire members that are not a parameter of their authoring class, and why.
 GAPS: Mapping[str, Mapping[str, str]] = {
     "kind:Button": {"tooltip": _HOST_ONLY, "affordance": _AFFORDANCE_UNAUTHORED},
+    "kind:Toggle": {"affordance": _AFFORDANCE_UNAUTHORED},
     "kind:Select": {"affordance": _AFFORDANCE_UNAUTHORED},
     "record:FormField": {"affordance": _AFFORDANCE_UNAUTHORED},
     "kind:DataGrid": {

@@ -214,6 +214,7 @@ SCOPE: Final[tuple[tuple[str, SpeechClass], ...]] = (
     ("Tabs", "announced-only"),
     ("Text", "spoken"),
     ("Toast", "spoken"),
+    ("Toggle", "announced-only"),
     ("Tree", "announced-only"),
 )
 
@@ -687,6 +688,10 @@ class _NodeWalk:
     def button(self, f: dict[str, Value]) -> bool:
         return self.announced(_announcement("Button", self.p.label_or(self.node, self.p.text(f.get("label")))))
 
+    def toggle(self, f: dict[str, Value]) -> bool:
+        role_name = "Checkbox" if f.get("appearance") == "Checkbox" else "Switch"
+        return self.announced(_announcement(role_name, self.p.label_or(self.node, self.p.text(f.get("label")))))
+
     def form(self, f: dict[str, Value]) -> bool:
         detail = _count(_arr_len(f.get("fields")), "field", "fields")
         return self.announced(_announcement("Form", self.p.accessible_label(self.node), detail))
@@ -764,6 +769,7 @@ _ARMS: Final[dict[str, Callable[[_NodeWalk, dict[str, Value]], bool]]] = {
     "Badge": _NodeWalk.badge,
     "Box": _NodeWalk.box,
     "Button": _NodeWalk.button,
+    "Toggle": _NodeWalk.toggle,
     "Callout": _NodeWalk.callout,
     "Chart": _labelled("Chart", "title"),
     "CodeBlock": _NodeWalk.code_block,

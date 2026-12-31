@@ -153,6 +153,7 @@ BUILDERS: dict[str, tuple[str, ...]] = {
     "Tabs": ("tabs",),
     "Text": ("text",),
     "Toast": ("toast",),
+    "Toggle": ("toggle", "checkbox"),
     "Tree": ("tree",),
 }
 

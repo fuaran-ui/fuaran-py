@@ -19,6 +19,13 @@
         "Horizontal"
       ]
     },
+    "ToggleAppearance": {
+      "type": "string",
+      "enum": [
+        "Switch",
+        "Checkbox"
+      ]
+    },
     "LinkProtection": {
       "type": "string",
       "enum": [
@@ -8795,6 +8802,9 @@
         },
         "icon": {
           "type": "string"
+        },
+        "onDismiss": {
+          "$ref": "#/$defs/Action"
         }
       },
       "required": [
@@ -10641,6 +10651,33 @@
         }
       ]
     },
+    "ToggleSpec": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/TextSource"
+        },
+        "value": {
+          "$ref": "#/$defs/Binding_bool"
+        },
+        "onChange": {
+          "const": "<closure>"
+        },
+        "disabled": {
+          "$ref": "#/$defs/Binding_bool"
+        },
+        "appearance": {
+          "$ref": "#/$defs/ToggleAppearance"
+        },
+        "affordance": {
+          "$ref": "#/$defs/Affordance"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ]
+    },
     "SelectSpec": {
       "type": "object",
       "properties": {
@@ -10820,6 +10857,24 @@
             },
             {
               "$ref": "#/$defs/ButtonSpec"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "type": "object",
+              "properties": {
+                "$type": {
+                  "const": "Toggle"
+                }
+              },
+              "required": [
+                "$type"
+              ]
+            },
+            {
+              "$ref": "#/$defs/ToggleSpec"
             }
           ]
         },

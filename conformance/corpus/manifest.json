@@ -51,6 +51,7 @@
     "Tabs",
     "Text",
     "Toast",
+    "Toggle",
     "Tree"
   ],
   "formFieldKinds": [
@@ -1148,6 +1149,15 @@
       "description": "§15.6 producer-support shim (Phase 2451) — the `panel@1.0` schedule form on its own, the node a frame of that revision carries when it re-inserts the form. Decodes through the §16 `Date` alias and re-encodes in the current spelling"
     },
     {
+      "id": "lenient-2538-toggle-explicit-switch",
+      "kind": "lenient-accept",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "lenient/lenient-2538-toggle-explicit-switch.json",
+      "expectedFile": "lenient/lenient-2538-toggle-explicit-switch.expected.json",
+      "description": "§16 / D104 (Phase 2538) — explicit default Toggle.appearance \"Switch\" is accepted leniently and normalises away on re-encode"
+    },
+    {
       "id": "lenient-3159-box-role-card",
       "kind": "lenient-accept",
       "since": "0.116.0",
@@ -2226,6 +2236,15 @@
       "inputFile": "nodes/callout-1.json",
       "expectedFile": "nodes/callout-1.json",
       "description": "Display/Callout"
+    },
+    {
+      "id": "callout-on-dismiss-1",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/callout-on-dismiss-1.json",
+      "expectedFile": "nodes/callout-on-dismiss-1.json",
+      "description": "Display/Callout (dismissable with onDismiss action)"
     },
     {
       "id": "card-1",
@@ -4739,6 +4758,33 @@
       "description": "Display/Toast (Success tone, open)"
     },
     {
+      "id": "toggle-beside-toggle-field",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/toggle-beside-toggle-field.json",
+      "expectedFile": "nodes/toggle-beside-toggle-field.json",
+      "description": "Input/Toggle beside the Toggle form field"
+    },
+    {
+      "id": "toggle-checkbox-1",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/toggle-checkbox-1.json",
+      "expectedFile": "nodes/toggle-checkbox-1.json",
+      "description": "Input/Toggle (Checkbox appearance)"
+    },
+    {
+      "id": "toggle-switch-1",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/toggle-switch-1.json",
+      "expectedFile": "nodes/toggle-switch-1.json",
+      "description": "Input/Toggle (Switch appearance)"
+    },
+    {
       "id": "tooltip-button-1",
       "kind": "node-round-trip",
       "since": "0.70.0",
@@ -6688,6 +6734,16 @@
       "description": "Masonry cols 0 — refused: a column count names how many columns the children fill, so a non-positive one describes a layout no renderer can realise. Refused rather than canonicalised to `Auto`, unlike a column-less `Grid`: that leniency works because `Auto` already means the browser's own choice, and masonry has no such case for the rewrite to land on"
     },
     {
+      "id": "reject-callout-invalid-on-dismiss",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-callout-invalid-on-dismiss.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.onDismiss",
+      "description": "Callout.onDismiss must be an Action object"
+    },
+    {
       "id": "reject-chart-annotation-date-unparseable",
       "kind": "reject",
       "since": "0.76.0",
@@ -7828,6 +7884,26 @@
       "description": "Text spec missing text"
     },
     {
+      "id": "reject-missing-toggle-label",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-missing-toggle-label.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.label",
+      "description": "Toggle node missing required label (also covers a FormFieldKind.Toggle placed at node position)"
+    },
+    {
+      "id": "reject-missing-toggle-value",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-missing-toggle-value.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.value",
+      "description": "Toggle node missing required value binding"
+    },
+    {
       "id": "reject-modal-modality-blocking",
       "kind": "reject",
       "since": "0.98.0",
@@ -8730,6 +8806,16 @@
       "expectedErrorCode": "MISSING_FIELD",
       "expectedPath": "$.kind.text",
       "description": "a Text at a node position shaped like the Text form field: read as the node kind, which requires text (WIRE_FORMAT 11.4)"
+    },
+    {
+      "id": "reject-toggle-unknown-appearance",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-toggle-unknown-appearance.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.appearance",
+      "description": "Toggle appearance must be Switch or Checkbox"
     },
     {
       "id": "reject-tokens-closed-without-suggestions",

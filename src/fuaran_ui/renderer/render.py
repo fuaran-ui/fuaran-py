@@ -2064,6 +2064,27 @@ class Renderer:
             attrs.append(("disabled", ""))
         return text_element("button", attrs, self._text(fields.get("label")))
 
+    def _toggle(self, node: Node, fields: dict[str, Value]) -> str:
+        current = resolve_binding(fields.get("value"), self.sources) is True
+        disabled = resolve_binding(fields.get("disabled"), self.sources) is True
+        appearance = fields.get("appearance")
+        is_switch = appearance != "Checkbox"
+        appearance_class = "fuaran-toggle-switch" if is_switch else "fuaran-toggle-checkbox"
+        input_attrs: list[tuple[str, str]] = [
+            ("class", "fuaran-toggle-input"),
+            ("type", "checkbox"),
+        ]
+        if is_switch:
+            input_attrs.append(("role", "switch"))
+            input_attrs.append(("aria-checked", "true" if current else "false"))
+        if current:
+            input_attrs.append(("checked", ""))
+        if disabled:
+            input_attrs.append(("disabled", ""))
+        control = void_element("input", input_attrs)
+        label = element("span", [("class", "fuaran-toggle-label")], escape_text(self._text(fields.get("label"))))
+        return element("label", [("class", f"fuaran-toggle {appearance_class}")], control + label)
+
     def _select(self, node: Node, fields: dict[str, Value]) -> str:
         label = element("span", [("class", "fuaran-select-label")], escape_text(self._text(fields.get("label"))))
         multiple = fields.get("multiple") is True
@@ -2977,6 +2998,7 @@ _DISPATCH: dict[str, _KindHandler] = {
     "Math": Renderer._math,
     "Drawing": Renderer._drawing,
     "Button": Renderer._button,
+    "Toggle": Renderer._toggle,
     "Select": Renderer._select,
     "Form": Renderer._form,
     "Filters": Renderer._filters,

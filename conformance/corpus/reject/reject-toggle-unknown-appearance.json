@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"Toggle","appearance":"Radio","label":{"$type":"Literal","text":"Flag"},"value":{"$type":"Static","value":false}}}

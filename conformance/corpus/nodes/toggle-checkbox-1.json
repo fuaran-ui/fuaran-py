@@ -1,0 +1,1 @@
+{"id":"toggle-checkbox-1","kind":{"$type":"Toggle","appearance":"Checkbox","label":"Include archived rows","value":{"$type":"State","defaultValue":false,"key":"archive.include"}}}

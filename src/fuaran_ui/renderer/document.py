@@ -111,6 +111,7 @@ SCOPE: Final[tuple[tuple[str, Disposition], ...]] = (
         structural("a container is a sequence of blocks; a box carrying a heading contributes a level-3 heading"),
     ),
     ("Button", open_live("an action needs a runtime; a document has none, so the affordance is a link or a note")),
+    ("Toggle", open_live("a toggle needs a runtime; a document has none, so the affordance is a link or a note")),
     ("Callout", rendered("a blockquote led by a bold tone word - the closest CommonMark has to a notice")),
     (
         "Chart",
@@ -896,6 +897,7 @@ _DISPATCH: Final = {
     "Drawing": _MarkdownRenderer._drawing,
     # Interactive
     "Button": _live("Action"),
+    "Toggle": _live("Toggle"),
     "Form": _live("Form"),
     "Select": _live("Selection"),
     "FileUpload": _live("File upload"),

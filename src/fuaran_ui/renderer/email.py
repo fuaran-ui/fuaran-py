@@ -108,6 +108,12 @@ SCOPE: Final[tuple[tuple[str, Disposition], ...]] = (
             "a button in an inbox is a control that cannot fire - the declared action needs a runtime that is not there"
         ),
     ),
+    (
+        "Toggle",
+        open_live(
+            "a toggle in an inbox is a control that cannot fire - its state change needs a runtime that is not there"
+        ),
+    ),
     ("Callout", rendered("a bordered, tone-tinted notice table carrying the heading and body")),
     (
         "Chart",
@@ -1342,6 +1348,7 @@ _DISPATCH: Final = {
     "Table": _EmailRenderer._table,
     # Interactive + client-drawn
     "Button": _live("Action"),
+    "Toggle": _live("Toggle"),
     "Form": _live("Form"),
     "Select": _live("Selection"),
     "FileUpload": _live("File upload"),

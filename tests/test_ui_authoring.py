@@ -408,6 +408,18 @@ def _authored() -> dict[str, t.UiNode]:
                 ),
             )
         ),
+        "callout-on-dismiss-1": node.bare(
+            node.with_tone(
+                "Info",
+                fuaran.callout(
+                    "callout-on-dismiss-1",
+                    body="Export ready.",
+                    heading="Notice",
+                    dismissable=True,
+                    on_dismiss=action.call("alerts.dismiss"),
+                ),
+            )
+        ),
         "progress-1": node.bare(
             node.with_tone("Brand", fuaran.progress("progress-1", fraction=0.42, label="Loading..."))
         ),

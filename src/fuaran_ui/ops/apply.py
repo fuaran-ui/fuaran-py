@@ -819,6 +819,8 @@ _BINDING_SLOTS: dict[tuple[str, str], str] = {
     ("Modal", "Open"): "open",
     ("Toast", "Open"): "open",
     ("Button", "Disabled"): "disabled",
+    ("Toggle", "Value"): "value",
+    ("Toggle", "Disabled"): "disabled",
     ("Select", "Disabled"): "disabled",
     ("Select", "Source"): "source",
     ("Select", "Value"): "value",

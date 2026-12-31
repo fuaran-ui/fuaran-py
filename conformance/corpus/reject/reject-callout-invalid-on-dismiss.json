@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"Callout","body":{"$type":"Literal","text":"Hi"},"dismissable":true,"onDismiss":"nope"}}

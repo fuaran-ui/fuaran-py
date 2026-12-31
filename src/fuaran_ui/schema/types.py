@@ -44,6 +44,7 @@ Tone = _g.ToneVariant
 Weight = _g.StyleWeight
 Emphasis = _g.Emphasis
 Orientation = _g.Orientation
+ToggleAppearance = _g.ToggleAppearance
 ChartKind = _g.ChartKind
 #: Which edge of the chart the series legend occupies — or ``"None"``, which
 #: suppresses it entirely. A WIRE vocabulary: WHERE an author wants the legend is
@@ -1852,6 +1853,7 @@ class Callout:
     dismissable: bool = False
     heading: TextSource | None = None
     icon: str | None = None
+    on_dismiss: Action | None = None
 
     def to_wire(self) -> Obj:
         return _obj(
@@ -1862,6 +1864,7 @@ class Callout:
                 "dismissable": True if self.dismissable else None,
                 "heading": self.heading,
                 "icon": self.icon,
+                "onDismiss": self.on_dismiss,
             },
         )
 
@@ -2864,6 +2867,27 @@ class Button:
                 "icon": self.icon,
                 "label": self.label,
                 "onClick": self.on_click,
+            },
+        )
+
+
+@dataclass(frozen=True)
+class Toggle:
+    label: TextSource
+    value: Binding
+    on_change: bool = False
+    disabled: Binding | None = None
+    appearance: ToggleAppearance = "Switch"
+
+    def to_wire(self) -> Obj:
+        return _obj(
+            "Toggle",
+            {
+                "appearance": None if self.appearance == "Switch" else self.appearance,
+                "disabled": self.disabled,
+                "label": self.label,
+                "onChange": CLOSURE if self.on_change else None,
+                "value": self.value,
             },
         )
 

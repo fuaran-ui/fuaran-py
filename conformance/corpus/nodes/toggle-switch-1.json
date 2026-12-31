@@ -1,0 +1,1 @@
+{"id":"toggle-switch-1","kind":{"$type":"Toggle","label":"Enable alerts","value":{"$type":"State","defaultValue":true,"key":"alerts.enabled"}}}

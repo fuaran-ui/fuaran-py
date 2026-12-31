@@ -10583,6 +10583,9 @@
         },
         "affordance": {
           "$ref": "#/$defs/Affordance"
+        },
+        "disabled": {
+          "$ref": "#/$defs/Binding_bool"
         }
       },
       "required": [
@@ -10697,6 +10700,9 @@
         },
         "name": {
           "type": "string"
+        },
+        "disabled": {
+          "$ref": "#/$defs/Binding_bool"
         }
       },
       "required": [

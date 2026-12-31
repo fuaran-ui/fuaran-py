@@ -466,3 +466,29 @@ def test_streaming_fragment_ref_cycles_and_diamond_reuse() -> None:
     )
     assert "fuaran-fragment-cycle" not in diamond
     assert diamond.count("Shared") == 2
+
+
+def test_disabled_filter_chip_and_form_field() -> None:
+    filters_html = _render(
+        '{"id":"filters-disabled-chip","kind":{"$type":"Filters","items":['
+        '{"disabled":{"$type":"Static","value":true},'
+        '"kind":{"$type":"Toggle","value":{"$type":"Static","value":false}},'
+        '"label":{"$type":"Literal","text":"Locked toggle"},"name":"locked"},'
+        '{"kind":{"$type":"Toggle","value":{"$type":"Static","value":true}},'
+        '"label":{"$type":"Literal","text":"Active toggle"},"name":"active"}'
+        "]}}"
+    )
+    assert "fuaran-filter-disabled" in filters_html
+    assert " disabled" in filters_html
+
+    form_html = _render(
+        '{"id":"form-disabled-field","kind":{"$type":"Form","fields":['
+        '{"disabled":{"$type":"Static","value":true},"id":"lockedEmail",'
+        '"kind":{"$type":"Text","inputType":"Email","value":{"$type":"Static","value":"locked@example.com"}},'
+        '"label":{"$type":"Literal","text":"Email"},"required":true},'
+        '{"id":"notes","kind":{"$type":"Text","inputType":"Plain","value":{"$type":"Static","value":"Editable"}},'
+        '"label":{"$type":"Literal","text":"Notes"},"required":false}'
+        '],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Save"}}'
+    )
+    assert "fuaran-field-disabled" in form_html
+    assert " disabled" in form_html

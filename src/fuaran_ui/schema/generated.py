@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "2fb60fea0ac09330301dc3541a3a3fd6dc5713af7111305b95ec0db3055136ba"
+IDL_SHA256 = "30e0c05349b53915b23611fe8a40fe09ff3399a96f397aee220d522da9b717e4"
 IDL_VERSION = 1
 
 
@@ -1132,6 +1132,7 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("kind", "required", T_union_FormFieldKind),
         F("label", "required", T_union_TextSource),
         F("name", "required", T_str),
+        F("disabled", "optional", T_union_Binding_bool),
     ),
     "FormField": (
         F("id", "required", T_str),
@@ -1141,6 +1142,7 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("help", "optional", T_union_TextSource),
         F("rule", "optional", T_record_FieldRule),
         F("affordance", "optional", T_record_Affordance),
+        F("disabled", "optional", T_union_Binding_bool),
     ),
     "GuestChannel": (
         F("direction", "required", T_enum_ChannelDirection),

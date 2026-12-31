@@ -8283,6 +8283,24 @@
           "type": {
             "$type": "str"
           }
+        },
+        {
+          "annotations": {
+            "doc": "When resolving to `true`, renders the filter chip unavailable with native `disabled` (and `aria-disabled=\"true\"` on composite wrappers) and blocks client/server-driven filter mutations. Omitted means enabled."
+          },
+          "name": "disabled",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [
+              {
+                "$type": "bool"
+              }
+            ],
+            "name": "Binding"
+          }
         }
       ],
       "name": "FilterSpec"
@@ -8386,6 +8404,24 @@
           "type": {
             "$type": "record",
             "name": "Affordance"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "When resolving to `true` (or when the enclosing `FormSpec.disabled` resolves to `true`), renders the field unavailable with native `disabled` (and `aria-disabled=\"true\"` on composite wrappers), blocks mutations, skips client/server validation, and omits the field from submit payloads. Omitted means enabled unless the enclosing form is disabled."
+          },
+          "name": "disabled",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "union",
+            "args": [
+              {
+                "$type": "bool"
+              }
+            ],
+            "name": "Binding"
           }
         }
       ],

@@ -5379,8 +5379,13 @@ def _decode_form_fields(value: object, path: str) -> Value:
         # Phase 2517 — a field is a SET: its patterns name the slot (WIRE_FORMAT §31.2).
         if "affordance" in fobj:
             ffields["affordance"] = _decode_affordance_set(fobj["affordance"], f"{fpath}.affordance")
+        # Phase 3364 (D108) — optional reactive disabled binding.
+        if "disabled" in fobj:
+            ffields["disabled"] = _decode_binding_bool(fobj["disabled"], f"{fpath}.disabled")
         _keep_undeclared(
-            fobj, ffields, frozenset({"id", "name", "kind", "label", "required", "help", "rule", "affordance"})
+            fobj,
+            ffields,
+            frozenset({"id", "name", "kind", "label", "required", "help", "rule", "affordance", "disabled"}),
         )
         norm.append(Obj(None, ffields))
     return Arr(norm)
@@ -5401,7 +5406,10 @@ def _decode_filter_items(value: object, path: str) -> Value:
             "label": _decode_text_source(_require(iobj, "label", ipath), f"{ipath}.label"),
             "name": name,
         }
-        _keep_undeclared(iobj, ifields, frozenset({"kind", "label", "name"}))
+        # Phase 3364 (D108) — optional reactive disabled binding on individual filter chips.
+        if "disabled" in iobj:
+            ifields["disabled"] = _decode_binding_bool(iobj["disabled"], f"{ipath}.disabled")
+        _keep_undeclared(iobj, ifields, frozenset({"kind", "label", "name", "disabled"}))
         items.append(Obj(None, ifields))
     return Arr(items)
 

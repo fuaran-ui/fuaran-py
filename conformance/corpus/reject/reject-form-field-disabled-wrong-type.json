@@ -1,0 +1,1 @@
+{"id":"r-3364-ff0","kind":{"$type":"Form","fields":[{"disabled":"yes","id":"email","kind":{"$type":"Text"},"label":"Email"}],"onSubmit":{"$type":"Chain","ops":[]},"submitLabel":"Save"}}

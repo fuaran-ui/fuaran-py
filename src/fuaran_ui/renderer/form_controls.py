@@ -57,6 +57,7 @@ class Slot:
     label: str = ""
     required: bool = False
     rule: Value = None
+    disabled: bool = False
 
     @property
     def ident(self) -> Attrs:
@@ -65,6 +66,14 @@ class Slot:
     @property
     def required_attr(self) -> Attrs:
         return [("required", "")] if self.required else []
+
+    @property
+    def disabled_attr(self) -> Attrs:
+        return [("disabled", "")] if self.disabled else []
+
+    @property
+    def aria_disabled_attr(self) -> Attrs:
+        return [("aria-disabled", "true")] if self.disabled else []
 
 
 # ── What a slot holds ────────────────────────────────────────────────────────
@@ -276,7 +285,7 @@ def _text(slot: Slot) -> str:
     attrs = [*slot.required_attr, ("value", held_text(slot.value, slot.sources))]
     if input_type == "password":
         attrs += [("autocomplete", "off"), ("spellcheck", "false")]
-    return _input("fuaran-form-input", input_type, slot.ident, [*attrs, *rule_attrs(slot.rule)])
+    return _input("fuaran-form-input", input_type, slot.ident, [*attrs, *rule_attrs(slot.rule), *slot.disabled_attr])
 
 
 def _text_area(slot: Slot) -> str:
@@ -285,13 +294,14 @@ def _text_area(slot: Slot) -> str:
     if isinstance(rows, int):
         attrs.append(("rows", _printed(rows)))
     attrs += rule_attrs(slot.rule, pattern=False)
+    attrs += slot.disabled_attr
     return text_element("textarea", attrs, held_text(slot.value, slot.sources))
 
 
 def _number(slot: Slot) -> str:
     """A ``Number``, and a ``RangedNumber`` with the bounds it declares."""
     value = _number_text(held_number(slot.value, slot.sources))
-    rest = [*slot.required_attr, ("value", value), *_bounds(slot.kind), *rule_attrs(slot.rule)]
+    rest = [*slot.required_attr, ("value", value), *_bounds(slot.kind), *rule_attrs(slot.rule), *slot.disabled_attr]
     return _input("fuaran-form-input", "number", slot.ident, rest)
 
 
@@ -307,17 +317,27 @@ def _slider(slot: Slot) -> str:
     unit = slot.kind.fields.get("unit")
     if isinstance(unit, str) and unit.strip():
         attrs += [("aria-valuetext", f"{shown} {unit}"), ("data-fuaran-slider-unit", unit)]
-    return _input("fuaran-field-slider", "range", slot.ident, [*attrs, *rule_attrs(slot.rule)])
+    return _input("fuaran-field-slider", "range", slot.ident, [*attrs, *rule_attrs(slot.rule), *slot.disabled_attr])
 
 
 def _checkbox(slot: Slot) -> str:
     checked = [("checked", "")] if held_flag(slot.value, slot.sources) else []
-    return _input("fuaran-form-checkbox", "checkbox", slot.ident, [*checked, *rule_attrs(slot.rule)])
+    return _input(
+        "fuaran-form-checkbox",
+        "checkbox",
+        slot.ident,
+        [*checked, *rule_attrs(slot.rule), *slot.disabled_attr],
+    )
 
 
 def _toggle(slot: Slot) -> str:
     on = held_flag(slot.value, slot.sources)
-    attrs = [("role", "switch"), ("aria-checked", "true" if on else "false"), *([("checked", "")] if on else [])]
+    attrs = [
+        ("role", "switch"),
+        ("aria-checked", "true" if on else "false"),
+        *([("checked", "")] if on else []),
+        *slot.disabled_attr,
+    ]
     return _input("fuaran-form-toggle", "checkbox", slot.ident, attrs)
 
 
@@ -326,7 +346,7 @@ def _choice(slot: Slot) -> str:
     chosen = held_text(slot.value, slot.sources)
     options = [ChoiceOption("", "—").html(chosen == "")]
     options += [o.html(chosen != "" and o.value == chosen) for o in _options(slot)]
-    attrs = [("class", "fuaran-form-select"), *slot.ident, *slot.required_attr]
+    attrs = [("class", "fuaran-form-select"), *slot.ident, *slot.required_attr, *slot.disabled_attr]
     return element("select", attrs, "".join(options))
 
 
@@ -343,6 +363,7 @@ def _segmented_choice(slot: Slot) -> str:
             attrs = [("type", "radio"), ("id", option_id), ("name", slot.id), ("value", o.value)]
             if chosen != "" and o.value == chosen:
                 attrs.append(("checked", ""))
+            attrs += slot.disabled_attr
             row = void_element("input", attrs) + text_element("label", [("for", option_id)], o.label)
             rows.append(element("div", [("class", "fuaran-segmented-row")], row))
         return element(
@@ -351,6 +372,7 @@ def _segmented_choice(slot: Slot) -> str:
                 ("class", "fuaran-segmented-vertical"),
                 ("aria-orientation", "vertical"),
                 ("data-fuaran-field", slot.id),
+                *slot.aria_disabled_attr,
             ],
             "".join(rows),
         )
@@ -365,6 +387,7 @@ def _segmented_choice(slot: Slot) -> str:
                 ("aria-checked", "true" if k == active else "false"),
                 ("role", "radio"),
                 ("tabIndex", "0" if k == (active or 0) else "-1"),
+                *slot.disabled_attr,
             ],
             o.label,
         )
@@ -378,6 +401,7 @@ def _segmented_choice(slot: Slot) -> str:
             ("role", "radiogroup"),
             ("aria-orientation", "horizontal"),
             ("data-fuaran-field", slot.id),
+            *slot.aria_disabled_attr,
         ],
         "".join(buttons),
     )
@@ -393,8 +417,13 @@ def _range(slot: Slot) -> str:
     ends = held_ends(slot.value, slot.sources, "min", "max")
     low, high = ("" if n is None or math.isnan(n) else _number_text(n) for n in map(_as_number, ends))
     return _pair(
-        _input("fuaran-field-range-min", "number", slot.ident, [("value", low), *rule_attrs(slot.rule)]),
-        _input("fuaran-field-range-max", "number", [], [("value", high)]),
+        _input(
+            "fuaran-field-range-min",
+            "number",
+            slot.ident,
+            [("value", low), *rule_attrs(slot.rule), *slot.disabled_attr],
+        ),
+        _input("fuaran-field-range-max", "number", [], [("value", high), *slot.disabled_attr]),
     )
 
 
@@ -407,14 +436,14 @@ def _date_input_type(kind: Obj) -> str:
 
 def _date_time(slot: Slot) -> str:
     rest = [*slot.required_attr, ("value", held_text(slot.value, slot.sources))]
-    rest += [*_bounds(slot.kind), *rule_attrs(slot.rule)]
+    rest += [*_bounds(slot.kind), *rule_attrs(slot.rule), *slot.disabled_attr]
     return _input("fuaran-form-input fuaran-form-date", _date_input_type(slot.kind), slot.ident, rest)
 
 
 def _date_time_range(slot: Slot) -> str:
     def end(css: str, ident: Attrs, held: object) -> str:
         value = ("value", held if isinstance(held, str) else "")
-        rest = [*slot.required_attr, value, *_bounds(slot.kind)]
+        rest = [*slot.required_attr, value, *_bounds(slot.kind), *slot.disabled_attr]
         return _input(f"fuaran-form-input fuaran-form-date {css}", _date_input_type(slot.kind), ident, rest)
 
     first, last = held_ends(slot.value, slot.sources, "from", "to")
@@ -427,11 +456,11 @@ def _suggesting(slot: Slot, name: str, slot_name: str, value: str, constrained: 
     declared = slot.kind.fields.get(slot_name) is not None
     attrs = [("list", list_id)] if declared else []
     attrs += [("autocomplete", "off"), (f"data-fuaran-{name}-constrained", "true" if constrained else "false")]
-    attrs += [*slot.required_attr, ("value", value)]
+    attrs += [*slot.required_attr, ("value", value), *slot.disabled_attr]
     control = _input(f"fuaran-form-field-control fuaran-{name}-input", "text", slot.ident, attrs)
     if declared:
         control += element("datalist", [("id", list_id)], "".join(o.html() for o in _options(slot, slot_name)))
-    return element("span", [("class", f"fuaran-{name}")], control)
+    return element("span", [("class", f"fuaran-{name}"), *slot.aria_disabled_attr], control)
 
 
 def _combobox(slot: Slot) -> str:
@@ -452,7 +481,7 @@ def _color(slot: Slot) -> str:
     value is black, which every browser takes for "unset"."""
     held = held_text(slot.value, slot.sources)
     value = held if _HEX_COLOR.fullmatch(held) else "#000000"
-    rest = [*slot.required_attr, ("value", value), *rule_attrs(slot.rule)]
+    rest = [*slot.required_attr, ("value", value), *rule_attrs(slot.rule), *slot.disabled_attr]
     return _input("fuaran-form-input fuaran-color-input", "color", slot.ident, rest)
 
 
@@ -498,7 +527,7 @@ def _rating(slot: Slot) -> str:
     )
     if not drawn or (slot.kind.fields.get("onChange") is None and not _writes_back(slot.value)):
         attrs = [("class", f"{css} fuaran-rating-static"), ("role", "img"), ("aria-label", name(shown))]
-        return element("span", [*attrs, *slot.ident], stars)
+        return element("span", [*attrs, *slot.ident, *slot.aria_disabled_attr], stars)
     steps = 2 if slot.kind.fields.get("allowHalf") is True else 1
     choices = []
     for k in range(1, top * steps + 1):
@@ -506,9 +535,15 @@ def _rating(slot: Slot) -> str:
         attrs = [("type", "radio"), ("name", slot.id), ("value", _number_text(value))]
         if abs(value - shown) < 1e-9:
             attrs.append(("checked", ""))
+        attrs += slot.disabled_attr
         label = text_element("span", [("class", "fuaran-rating-choice-label")], name(value))
         choices.append(element("label", [("class", "fuaran-rating-choice")], void_element("input", attrs) + label))
-    attrs = [("class", f"{css} fuaran-rating-choices"), *slot.ident, ("data-fuaran-rating-value", name(shown))]
+    attrs = [
+        ("class", f"{css} fuaran-rating-choices"),
+        *slot.ident,
+        ("data-fuaran-rating-value", name(shown)),
+        *slot.aria_disabled_attr,
+    ]
     return element("span", attrs, stars + "".join(choices))
 
 
@@ -586,6 +621,7 @@ def _curve(slot: Slot) -> str:
             ("data-fuaran-curve-knot", str(k)),
             ("data-fuaran-curve-axis", axis),
             ("value", _figure(value)),
+            *slot.disabled_attr,
         ]
         return element("td", [], _input("fuaran-form-input fuaran-curve-figure", "number", [], attrs))
 
@@ -594,7 +630,7 @@ def _curve(slot: Slot) -> str:
     table = element("thead", [], element("tr", [], head)) + element("tbody", [], rows)
     return element(
         "span",
-        [("class", "fuaran-curve"), *slot.ident],
+        [("class", "fuaran-curve"), *slot.ident, *slot.aria_disabled_attr],
         element("span", [("class", "fuaran-curve-drawing")], drawing)
         + element("table", [("class", "fuaran-curve-table")], table),
     )

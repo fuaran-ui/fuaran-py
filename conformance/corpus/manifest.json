@@ -2967,6 +2967,15 @@
       "description": "Layout/Box (Phase 1800 — a Query dependsOn naming a chip the PRESENT Filters node does not declare; the control is `filters-dependson-declared`)"
     },
     {
+      "id": "filters-disabled-chip",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/filters-disabled-chip.json",
+      "expectedFile": "nodes/filters-disabled-chip.json",
+      "description": "Input/Filters (Phase 3364 disabled chips)"
+    },
+    {
       "id": "filters-param-source-declared",
       "kind": "node-round-trip",
       "since": "0.85.0",
@@ -3127,6 +3136,15 @@
       "inputFile": "nodes/form-declarative-minimal.json",
       "expectedFile": "nodes/form-declarative-minimal.json",
       "description": "Input/Form (Phase 596 — symmetric auto-bind, omitted-value fields)"
+    },
+    {
+      "id": "form-disabled-field",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/form-disabled-field.json",
+      "expectedFile": "nodes/form-disabled-field.json",
+      "description": "Input/Form (Phase 3364 disabled fields)"
     },
     {
       "id": "form-field-rules",
@@ -7384,6 +7402,26 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.fields[0].rule",
       "description": "FieldRule minLength above maxLength — the ordered-pair rule on a length pair (Phase 864)"
+    },
+    {
+      "id": "reject-filter-disabled-wrong-type",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-filter-disabled-wrong-type.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.items[0].disabled",
+      "description": "Phase 3364 — FilterSpec declaring a non-binding string for disabled is refused with WRONG_TYPE at $.kind.items[0].disabled"
+    },
+    {
+      "id": "reject-form-field-disabled-wrong-type",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-form-field-disabled-wrong-type.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.fields[0].disabled",
+      "description": "Phase 3364 — FormField declaring a non-binding string for disabled is refused with WRONG_TYPE at $.kind.fields[0].disabled"
     },
     {
       "id": "reject-formfield-near-miss-validation",

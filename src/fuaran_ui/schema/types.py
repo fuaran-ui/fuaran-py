@@ -4323,11 +4323,14 @@ class FormField:
     help: TextSource | None = None
     # fuaran#864 — omitted when absent, so every pre-864 field is byte-unchanged.
     rule: FieldRule | None = None
+    # Phase 3364 (D108) — optional reactive disabled binding, omitted when absent.
+    disabled: Binding | None = None
 
     def to_wire(self) -> Value:
         return _obj(
             None,
             {
+                "disabled": self.disabled,
                 "help": self.help,
                 "id": self.id,
                 "kind": self.kind,
@@ -4407,6 +4410,8 @@ class FilterSpec:
     name: str | None
     label: TextSource
     kind: FilterKind
+    # Phase 3364 (D108) — optional reactive disabled binding, omitted when absent.
+    disabled: Binding | None = None
 
     def __post_init__(self) -> None:
         bound = _chip_parameter(self.kind)
@@ -4427,7 +4432,10 @@ class FilterSpec:
             )
 
     def to_wire(self) -> Value:
-        return Obj(None, {"kind": _lower(self.kind), "label": _lower(self.label), "name": self.name})
+        fields: dict[str, Value] = {"kind": _lower(self.kind), "label": _lower(self.label), "name": self.name}
+        if self.disabled is not None:
+            fields["disabled"] = _lower(self.disabled)
+        return Obj(None, fields)
 
 
 @dataclass(frozen=True)

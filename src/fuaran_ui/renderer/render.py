@@ -2175,6 +2175,7 @@ class Renderer:
         # data-fuaran-field] + help`, the label reading "Label *" when required.
         label_text = self._text(field.fields.get("label"))
         required = field.fields.get("required") is True
+        is_disabled = resolve_binding(field.fields.get("disabled"), self.sources) is True
         label = text_element(
             "label",
             [("class", "fuaran-form-label"), ("for", field_id)],
@@ -2191,6 +2192,7 @@ class Renderer:
                 label=label_text,
                 required=required,
                 rule=field.fields.get("rule"),
+                disabled=is_disabled,
             )
         )
         help_value = field.fields.get("help")
@@ -2199,13 +2201,44 @@ class Renderer:
             if help_value is not None
             else ""
         )
-        return element("div", [("class", "fuaran-form-field")], label + control + help_html)
+        field_class = "fuaran-form-field fuaran-field-disabled" if is_disabled else "fuaran-form-field"
+        return element("div", [("class", field_class)], label + control + help_html)
 
     def _filters(self, node: Node, fields: dict[str, Value]) -> str:
-        # The structural decode does not give Filters a typed schema; render the
-        # wrapper with the correct class so the host CSS hooks, and project any
-        # nested filter specs best-effort (rare in the baseline corpus).
-        return element("div", [("class", "fuaran-filters")], "")
+        items = fields.get("items")
+        if not isinstance(items, Arr) or not items.items:
+            return element("div", [("class", "fuaran-filters")], "")
+        chips: list[str] = []
+        for raw in items.items:
+            if not isinstance(raw, Obj):
+                continue
+            name = raw.fields.get("name")
+            name_str = name if isinstance(name, str) else ""
+            label_text = self._text(raw.fields.get("label"))
+            is_disabled = resolve_binding(raw.fields.get("disabled"), self.sources) is True
+            declared = raw.fields.get("kind")
+            kind = declared if isinstance(declared, Obj) else Obj("Text", {})
+            control = draw_control(
+                Slot(
+                    kind=kind,
+                    id=f"filter-{name_str}",
+                    value=field_value(kind, f"filter-{name_str}"),
+                    sources=self.sources,
+                    label=label_text,
+                    required=False,
+                    rule=None,
+                    disabled=is_disabled,
+                )
+            )
+            chip_class = "fuaran-filter fuaran-filter-disabled" if is_disabled else "fuaran-filter"
+            chips.append(
+                element(
+                    "label",
+                    [("class", chip_class)],
+                    text_element("span", [("class", "fuaran-filter-label")], label_text) + control,
+                )
+            )
+        return element("div", [("class", "fuaran-filters")], "".join(chips))
 
     #: fuaran#1116 — the HTML `capture` keywords. They name a camera FACING, so
     #: the projection is `Camera` → `environment` and `Microphone` → `user`: both

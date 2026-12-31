@@ -603,14 +603,16 @@
       "kind": "Filters",
       "sensitive": false,
       "source": "the filter item declarations and their bound stores",
-      "fallback": "the filter controls with their classes and resolved values, carrying no event handlers",
+      "fallback": "the filter controls with their classes, resolved values and optional `disabled` state (Phase 3364 / D108), carrying no event handlers",
       "rich": {
         "class": "behavioural",
         "enhancement": "filter write-back is wired on hydration",
         "seam": "the control is inert server-side (Phase 143); the declarative floor is write-back to the filter's own store",
         "meaning": "attached on hydration; adds behaviour, never DOM - it cannot cause a hydration mismatch, so it stays inside the parity contract"
       },
-      "fixtures": [],
+      "fixtures": [
+        "nodes/filters-disabled-chip.json"
+      ],
       "obligations": [],
       "intrinsic": [
         {
@@ -650,14 +652,16 @@
       "kind": "Form",
       "sensitive": false,
       "source": "the field declarations, their bound values and the submit action",
-      "fallback": "the form and its fields with their classes, resolved values and `disabled` state, carrying no event handlers",
+      "fallback": "the form and its fields with their classes, resolved values and whole-form or per-field `disabled` state (Phase 3364 / D108), carrying no event handlers",
       "rich": {
         "class": "behavioural",
         "enhancement": "field write-back and submit are wired on hydration",
         "seam": "the controls are inert server-side (Phase 143)",
         "meaning": "attached on hydration; adds behaviour, never DOM - it cannot cause a hydration mismatch, so it stays inside the parity contract"
       },
-      "fixtures": [],
+      "fixtures": [
+        "nodes/form-disabled-field.json"
+      ],
       "obligations": [],
       "intrinsic": [
         {

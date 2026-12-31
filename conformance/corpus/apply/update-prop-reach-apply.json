@@ -159,6 +159,32 @@
       }
     },
     {
+      "id": "update-prop-reach-toggle-value",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Toggle.Value, a binding-typed member (Binding<bool>, required), which section 3.4 applies as ReplaceBinding at slot `Value`.",
+      "input": {
+        "tree": "{\"id\":\"toggle-switch-1\",\"kind\":{\"$type\":\"Toggle\",\"label\":\"Enable alerts\",\"value\":{\"$type\":\"State\",\"defaultValue\":true,\"key\":\"alerts.enabled\"}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Value\",\"target\":\"toggle-switch-1\",\"value\":false}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"toggle-switch-1\",\"kind\":{\"$type\":\"Toggle\",\"label\":\"Enable alerts\",\"value\":{\"$type\":\"Static\",\"value\":false}}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-toggle-disabled",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Toggle.Disabled, a binding-typed member (Binding<bool>, optional), which section 3.4 applies as ReplaceBinding at slot `Disabled`.",
+      "input": {
+        "tree": "{\"id\":\"toggle-switch-1\",\"kind\":{\"$type\":\"Toggle\",\"label\":\"Enable alerts\",\"value\":{\"$type\":\"State\",\"defaultValue\":true,\"key\":\"alerts.enabled\"}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Disabled\",\"target\":\"toggle-switch-1\",\"value\":true}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"toggle-switch-1\",\"kind\":{\"$type\":\"Toggle\",\"disabled\":{\"$type\":\"Static\",\"value\":true},\"label\":\"Enable alerts\",\"value\":{\"$type\":\"State\",\"defaultValue\":true,\"key\":\"alerts.enabled\"}}}"
+      }
+    },
+    {
       "id": "update-prop-reach-button-affordance",
       "case": "UpdateProp",
       "description": "UpdateProp at Button.Affordance, a declared member of the kind (Affordance, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `affordance`; nothing else changes.",

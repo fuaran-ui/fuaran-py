@@ -3670,6 +3670,17 @@ class TableCitation:
 
 
 @dataclass(frozen=True)
+class RowAction:
+    """Phase 2549 (D105) — one per-row action button on a static table."""
+
+    label: TextSource
+    action: Action
+
+    def to_wire(self) -> Obj:
+        return _obj(None, {"action": self.action, "label": self.label})
+
+
+@dataclass(frozen=True)
 class Table:
     """Author-facing carrier for a static read-only table.
 
@@ -3697,6 +3708,8 @@ class Table:
     row_key_field: str | None = None
     #: Phase 2592 — the cells that cite their figures. Empty is no member on the wire.
     citations: tuple[TableCitation, ...] = ()
+    #: Phase 2549 (D105) — optional per-row action buttons (one entry per row in ``rows``).
+    row_action: tuple[RowAction, ...] | None = None
 
     def to_wire(self) -> Obj:
         return _obj(
@@ -3714,6 +3727,7 @@ class Table:
                         "citations": list(self.citations) if self.citations else None,
                         "defaultSort": self.default_sort,
                         "headers": list(self.headers),
+                        "rowAction": list(self.row_action) if self.row_action is not None else None,
                         "rows": [list(r) for r in self.rows],
                         "sortable": self.sortable,
                     },

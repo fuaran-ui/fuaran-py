@@ -4247,6 +4247,25 @@ def _decode_column(value: object, path: str) -> Value:
 _SORT_DIRECTIONS = _g.ENUM_SETS["SortDirection"]
 
 
+def _decode_row_action(value: object, path: str) -> Obj:
+    """Decode one ``RowAction`` record (Phase 2549, D105)."""
+    obj = _expect_object(value, path)
+    label_val = _decode_text_source(_require(obj, "label", path), f"{path}.label")
+    action_val = _decode_action(_require(obj, "action", path), f"{path}.action")
+    fields: dict[str, Value] = {"action": action_val, "label": label_val}
+    return Obj(None, _keep_undeclared(obj, fields, _record_members("RowAction")))
+
+
+def _validate_row_actions(raw: object, rows: object, path: str) -> None:
+    """Phase 2549 (D105) — ``staticRows.rowAction``, one entry per row in ``staticRows.rows``."""
+    items = _expect_array(raw, path)
+    table = rows if isinstance(rows, list) else []
+    if len(items) != len(table):
+        _fail(WRONG_TYPE, path, "one rowAction entry per row in staticRows.rows", "rowAction list")
+    for i, entry in enumerate(items):
+        _decode_row_action(entry, f"{path}[{i}]")
+
+
 def _validate_static_rows(raw: dict, path: str) -> None:
     """Phase 801 — check the two declarative sort-intent slots on ``staticRows``.
 
@@ -4262,6 +4281,8 @@ def _validate_static_rows(raw: dict, path: str) -> None:
         _fail(WRONG_TYPE, f"{path}.sortable", "sortable must be a boolean")
     if "citations" in raw:
         _validate_table_citations(raw["citations"], raw.get("rows"), f"{path}.citations")
+    if "rowAction" in raw:
+        _validate_row_actions(raw["rowAction"], raw.get("rows"), f"{path}.rowAction")
     default_sort = raw.get("defaultSort")
     if default_sort is None:
         return

@@ -1673,6 +1673,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         columns: list[t.Column] | None = None,
         row_key_field: str | None = None,
         citations: list[t.TableCitation] | None = None,
+        row_action: list[t.RowAction] | None = None,
     ) -> UiNode:
         """``sortable`` is TRI-STATE: absent is the pre-801 wire byte-for-byte,
         and an explicit ``False`` is an author declining the affordance rather
@@ -1685,7 +1686,10 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         ``field`` reads that cell of the selected row.
 
         ``citations`` (Phase 2592) name the cells that cite their figures, by zero-based
-        row and column."""
+        row and column.
+
+        ``row_action`` (Phase 2549, D105) declares one per-row action button (label + Action)
+        rendered as the table's trailing column."""
         spec = t.Table(
             tuple(_text(h) for h in headers),
             tuple(tuple(_text(c) for c in row) for row in rows),
@@ -1694,6 +1698,7 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             columns=tuple(columns or ()),
             row_key_field=row_key_field,
             citations=tuple(citations or ()),
+            row_action=tuple(row_action) if row_action is not None else None,
         )
         return _node(id, spec, accessibility.table)
 

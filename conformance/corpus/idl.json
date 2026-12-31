@@ -8470,6 +8470,42 @@
     },
     {
       "annotations": {
+        "doc": "A per-row action button on a static table: the button's label and the wire-serialisable `Action` it dispatches."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "The typed `Action` dispatched (through `CanDispatch`) when the row button is activated."
+          },
+          "name": "action",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "Action"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The text shown on the row's action button."
+          },
+          "name": "label",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "TextSource"
+          }
+        }
+      ],
+      "name": "RowAction"
+    },
+    {
+      "annotations": {
         "doc": "One option of a choice control: the text shown and the value it selects."
       },
       "fields": [
@@ -8771,7 +8807,7 @@
     },
     {
       "annotations": {
-        "doc": "A `DataGrid`'s static header-and-row content, with optional sort intent and cell citations."
+        "doc": "A `DataGrid`'s static header-and-row content, with optional sort intent, cell citations, and per-row action buttons."
       },
       "fields": [
         {
@@ -8821,6 +8857,22 @@
               "$type": "union",
               "args": [],
               "name": "TextSource"
+            }
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional per-row action buttons (one entry per row in `rows`), rendered as the table's trailing column. Omitted means no action column."
+          },
+          "name": "rowAction",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "record",
+              "name": "RowAction"
             }
           }
         },

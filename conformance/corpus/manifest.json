@@ -4668,6 +4668,15 @@
       "description": "Visualisation/Grid (Phase 2592 — static table with some figures cited, beside a toned column and sort intent)"
     },
     {
+      "id": "table-row-action",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/table-row-action.json",
+      "expectedFile": "nodes/table-row-action.json",
+      "description": "Visualisation/Grid (Phase 2549 — static-table mode with per-row rowAction buttons)"
+    },
+    {
       "id": "table-selectable-detail",
       "kind": "node-round-trip",
       "since": "0.98.0",
@@ -8796,6 +8805,46 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.staticRows.citations",
       "description": "an empty `citations` array — absent is the one spelling of none, so a document has one byte form"
+    },
+    {
+      "id": "reject-table-row-action-length-mismatch",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-table-row-action-length-mismatch.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.staticRows.rowAction",
+      "description": "a `staticRows.rowAction` list whose length does not match `staticRows.rows` — every row carries one action or none carries `rowAction`"
+    },
+    {
+      "id": "reject-table-row-action-missing-action",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-table-row-action-missing-action.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.staticRows.rowAction[0].action",
+      "description": "a `RowAction` missing its required `action` payload"
+    },
+    {
+      "id": "reject-table-row-action-missing-label",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-table-row-action-missing-label.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.staticRows.rowAction[0].label",
+      "description": "a `RowAction` missing its required `label` TextSource"
+    },
+    {
+      "id": "reject-table-row-action-not-array",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-table-row-action-not-array.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.staticRows.rowAction",
+      "description": "a `staticRows.rowAction` that is not a JSON array"
     },
     {
       "id": "reject-text-node-shaped-as-field",

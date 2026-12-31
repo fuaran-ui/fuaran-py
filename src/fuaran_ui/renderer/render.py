@@ -2246,11 +2246,15 @@ class Renderer:
 
     def _table(self, node: Node, fields: dict[str, Value]) -> str:
         headers = fields.get("headers")
+        row_actions = fields.get("rowAction")
+        has_row_action = isinstance(row_actions, Arr)
         header_cells = ""
         if isinstance(headers, Arr):
             header_cells = "".join(
                 text_element("th", [("class", "fuaran-table-header")], self._text(h)) for h in headers.items
             )
+        if has_row_action:
+            header_cells += text_element("th", [("class", "fuaran-table-header")], "")
         rows = fields.get("rows")
         body_rows = ""
         cited = table_citations(fields)
@@ -2258,6 +2262,20 @@ class Renderer:
             for i, row in enumerate(rows.items):
                 if isinstance(row, Arr):
                     cells = "".join(self._table_cell(c, cited.get((i, j))) for j, c in enumerate(row.items))
+                    if isinstance(row_actions, Arr) and i < len(row_actions.items):
+                        ra = row_actions.items[i]
+                        if isinstance(ra, Obj):
+                            btn_attrs: list[tuple[str, str]] = [
+                                ("class", "fuaran-grid-cell-button"),
+                                ("type", "button"),
+                            ]
+                            act = ra.fields.get("action")
+                            if isinstance(act, Obj) and act.tag == "CommitLocal":
+                                node_id = act.fields.get("nodeId")
+                                if isinstance(node_id, str):
+                                    btn_attrs.append(("data-fuaran-commit", node_id))
+                            btn = text_element("button", btn_attrs, self._text(ra.fields.get("label")))
+                            cells += element("td", [("class", "fuaran-table-cell")], btn)
                     body_rows += element("tr", [("class", "fuaran-table-row")], cells)
         thead = element("thead", [], element("tr", [], header_cells))
         tbody = element("tbody", [], body_rows)

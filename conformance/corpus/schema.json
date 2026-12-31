@@ -156,6 +156,21 @@
         "key"
       ]
     },
+    "RowAction": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "label": {
+          "$ref": "#/$defs/TextSource"
+        }
+      },
+      "required": [
+        "action",
+        "label"
+      ]
+    },
     "TextFormat": {
       "type": "string",
       "enum": [
@@ -11076,6 +11091,12 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/TextSource"
+              }
+            },
+            "rowAction": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/RowAction"
               }
             },
             "rows": {

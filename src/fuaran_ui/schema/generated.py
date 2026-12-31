@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "d6970a51b1427a48bcbba73e84775fd3eda4fa0ffb572999aec5252a4fc7fcdd"
+IDL_SHA256 = "5718a64d2c92547b580f045697a5c8ef8cc8cc7d721535e144300c1c1b2c5961"
 IDL_VERSION = 1
 
 
@@ -202,6 +202,8 @@ T_enum_FontVoice = T("enum", "FontVoice")
 T_enum_StyleWeight = T("enum", "StyleWeight")
 T_record_TableCitation = T("record", "TableCitation")
 T_list_record_TableCitation = T("list", of=T_record_TableCitation)
+T_record_RowAction = T("record", "RowAction")
+T_list_record_RowAction = T("list", of=T_record_RowAction)
 T_list_list_union_TextSource = T("list", of=T_list_union_TextSource)
 T_enum_TrackKind = T("enum", "TrackKind")
 T_list_union_Action = T("list", of=T_union_Action)
@@ -1140,6 +1142,10 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("max", "required", T_float),
         F("min", "required", T_float),
     ),
+    "RowAction": (
+        F("action", "required", T_union_Action),
+        F("label", "required", T_union_TextSource),
+    ),
     "SelectOption": (
         F("label", "required", T_union_TextSource),
         F("value", "required", T_str),
@@ -1171,6 +1177,7 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("citations", "omitDefault", T_list_record_TableCitation, default=[]),
         F("defaultSort", "optional", T_record_DefaultSort),
         F("headers", "required", T_list_union_TextSource),
+        F("rowAction", "optional", T_list_record_RowAction),
         F("rows", "required", T_list_list_union_TextSource),
         F("sortable", "optional", T_bool),
     ),

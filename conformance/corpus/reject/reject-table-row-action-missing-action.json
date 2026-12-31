@@ -1,0 +1,1 @@
+{"id":"t","kind":{"$type":"DataGrid","columns":[],"source":{"$type":"Static","value":[]},"staticRows":{"headers":["Item"],"rowAction":[{"label":"Open"}],"rows":[["Apples"]]}}}

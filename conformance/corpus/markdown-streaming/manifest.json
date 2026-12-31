@@ -1,0 +1,705 @@
+{
+  "version": 1,
+  "description": "Fuaran deterministic streaming-Markdown tail stabilisation conformance corpus (WIRE_FORMAT.md 14.2, Phase 3349). SELF-ENUMERATED family (`markdown-streaming`). Each fixture pins `stabiliseStreamingTail(source, streamOpen)` to its exact `stabilised` Markdown string and canonical rendered `html` under the named destination policy (`permissive`, `denyNonLocal`, or `declaredExample`), across prefix streams, trailing block-opener hold-backs, code-span precedence, emphasis/strong/strikethrough closure, open code fences, half-streamed links and images with scheme-floor/egress safety preserved, active trailing block scope, and settled `streamOpen = false` identity.",
+  "fixtures": [
+    {
+      "id": "settled-identity-empty",
+      "description": "streamOpen = false on empty string is empty",
+      "streamOpen": false,
+      "policy": "permissive",
+      "source": "",
+      "stabilised": "",
+      "html": ""
+    },
+    {
+      "id": "settled-identity-unclosed-bold",
+      "description": "streamOpen = false returns unclosed bold verbatim without mutation",
+      "streamOpen": false,
+      "policy": "permissive",
+      "source": "Hello **world",
+      "stabilised": "Hello **world",
+      "html": "<p>Hello **world</p>\n"
+    },
+    {
+      "id": "settled-identity-lone-hash",
+      "description": "streamOpen = false returns lone ATX hash verbatim",
+      "streamOpen": false,
+      "policy": "permissive",
+      "source": "###",
+      "stabilised": "###",
+      "html": "<h3></h3>\n"
+    },
+    {
+      "id": "settled-identity-crlf",
+      "description": "streamOpen = false preserves CRLF bytes verbatim",
+      "streamOpen": false,
+      "policy": "permissive",
+      "source": "line1\r\n**line2",
+      "stabilised": "line1\r\n**line2",
+      "html": "<p>line1\n**line2</p>\n"
+    },
+    {
+      "id": "settled-identity-javascript-link",
+      "description": "streamOpen = false on complete javascript: link still neutralises via scheme floor",
+      "streamOpen": false,
+      "policy": "denyNonLocal",
+      "source": "[x](javascript:alert(1))",
+      "stabilised": "[x](javascript:alert(1))",
+      "html": "<p><a href=\"about:blank\">x</a></p>\n"
+    },
+    {
+      "id": "streaming-empty",
+      "description": "streamOpen = true on empty string returns empty",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "",
+      "stabilised": "",
+      "html": ""
+    },
+
+    {
+      "id": "holdback-atx-h1",
+      "description": "lone trailing # is held back to avoid empty heading jump",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "#",
+      "stabilised": "",
+      "html": ""
+    },
+    {
+      "id": "holdback-atx-h3-space",
+      "description": "lone trailing ### with space is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "### ",
+      "stabilised": "",
+      "html": ""
+    },
+    {
+      "id": "holdback-atx-after-paragraph",
+      "description": "lone trailing ## after a closed paragraph is held back without touching paragraph",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Intro\n\n## ",
+      "stabilised": "Intro\n",
+      "html": "<p>Intro</p>\n"
+    },
+    {
+      "id": "atx-heading-with-text",
+      "description": "once heading text arrives, ATX heading renders immediately",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "### Summary",
+      "stabilised": "### Summary",
+      "html": "<h3>Summary</h3>\n"
+    },
+    {
+      "id": "atx-heading-with-open-bold",
+      "description": "ATX heading on active trailing line closes open bold inline",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "## **Key",
+      "stabilised": "## **Key**",
+      "html": "<h2><strong>Key</strong></h2>\n"
+    },
+    {
+      "id": "atx-seven-hashes-not-held-back",
+      "description": "7 hashes are not a valid ATX heading opener and render literally",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "#######",
+      "stabilised": "#######",
+      "html": "<p>#######</p>\n"
+    },
+    {
+      "id": "holdback-list-dash",
+      "description": "lone trailing - is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "-",
+      "stabilised": "",
+      "html": ""
+    },
+    {
+      "id": "holdback-list-dash-after-item",
+      "description": "lone trailing list marker after completed item avoids empty li flicker",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "- first\n- ",
+      "stabilised": "- first",
+      "html": "<ul>\n<li>first</li>\n</ul>\n"
+    },
+    {
+      "id": "holdback-double-dash-after-para",
+      "description": "partial -- after paragraph is held back to prevent premature setext heading jump",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Title\n--",
+      "stabilised": "Title",
+      "html": "<p>Title</p>\n"
+    },
+    {
+      "id": "holdback-list-star",
+      "description": "lone trailing * is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "* ",
+      "stabilised": "",
+      "html": ""
+    },
+    {
+      "id": "holdback-list-plus",
+      "description": "lone trailing + is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "+",
+      "stabilised": "",
+      "html": ""
+    },
+    {
+      "id": "holdback-ordered-list",
+      "description": "lone trailing ordered marker 1. is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "1. ",
+      "stabilised": "",
+      "html": ""
+    },
+    {
+      "id": "ordered-list-with-text",
+      "description": "ordered list item with text renders immediately",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "1. First",
+      "stabilised": "1. First",
+      "html": "<ol>\n<li>First</li>\n</ol>\n"
+    },
+    {
+      "id": "plain-number-not-held-back",
+      "description": "bare digits without . or ) are not held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "42",
+      "stabilised": "42",
+      "html": "<p>42</p>\n"
+    },
+    {
+      "id": "holdback-blockquote-empty",
+      "description": "lone trailing > is held back to avoid empty blockquote box jump",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "> ",
+      "stabilised": "",
+      "html": ""
+    },
+    {
+      "id": "holdback-fence-one-tick",
+      "description": "single leading backtick on incomplete line is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "`",
+      "stabilised": "",
+      "html": ""
+    },
+    {
+      "id": "holdback-fence-two-ticks",
+      "description": "two leading backticks on incomplete line are held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "``",
+      "stabilised": "",
+      "html": ""
+    },
+    {
+      "id": "holdback-fence-three-ticks-info",
+      "description": "partial fence opener ```fsharp before its newline is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Intro\n\n```fsharp",
+      "stabilised": "Intro\n",
+      "html": "<p>Intro</p>\n"
+    },
+    {
+      "id": "holdback-fence-three-tildes-info",
+      "description": "partial tilde fence opener ~~~python before its newline is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "~~~python",
+      "stabilised": "",
+      "html": ""
+    },
+
+    {
+      "id": "fence-open-empty-body",
+      "description": "open fence after newline closes deterministically",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "```fsharp\n",
+      "stabilised": "```fsharp\n```",
+      "html": "<pre><code class=\"language-fsharp\">\n</code></pre>\n"
+    },
+    {
+      "id": "fence-open-mid-line",
+      "description": "open fence mid-line appends newline and closing fence",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "```fsharp\nlet x = 1",
+      "stabilised": "```fsharp\nlet x = 1\n```",
+      "html": "<pre><code class=\"language-fsharp\">let x = 1\n</code></pre>\n"
+    },
+    {
+      "id": "fence-open-after-line-newline",
+      "description": "open fence ending in newline appends closing fence directly",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "```fsharp\nlet x = 1\n",
+      "stabilised": "```fsharp\nlet x = 1\n```",
+      "html": "<pre><code class=\"language-fsharp\">let x = 1\n</code></pre>\n"
+    },
+    {
+      "id": "fence-partial-closer-one-tick",
+      "description": "partial closing fence ` completes cleanly without flashing backtick in code body",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "```fsharp\nlet x = 1\n`",
+      "stabilised": "```fsharp\nlet x = 1\n```",
+      "html": "<pre><code class=\"language-fsharp\">let x = 1\n</code></pre>\n"
+    },
+    {
+      "id": "fence-partial-closer-two-ticks",
+      "description": "partial closing fence `` completes cleanly",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "```fsharp\nlet x = 1\n``",
+      "stabilised": "```fsharp\nlet x = 1\n```",
+      "html": "<pre><code class=\"language-fsharp\">let x = 1\n</code></pre>\n"
+    },
+    {
+      "id": "fence-already-closed",
+      "description": "already-closed fence is unchanged",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "```fsharp\nlet x = 1\n```",
+      "stabilised": "```fsharp\nlet x = 1\n```",
+      "html": "<pre><code class=\"language-fsharp\">let x = 1\n</code></pre>\n"
+    },
+    {
+      "id": "fence-tilde-open",
+      "description": "open tilde fence closes with matching tildes",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "~~~python\nprint(1)",
+      "stabilised": "~~~python\nprint(1)\n~~~",
+      "html": "<pre><code class=\"language-python\">print(1)\n</code></pre>\n"
+    },
+    {
+      "id": "fence-inline-delimiters-untouched",
+      "description": "inline markdown delimiters inside an open fenced code block are never closed as inline markup",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "```ts\nconst s = **notBold && [a](http://x",
+      "stabilised": "```ts\nconst s = **notBold && [a](http://x\n```",
+      "html": "<pre><code class=\"language-ts\">const s = **notBold &amp;&amp; [a](http://x\n</code></pre>\n"
+    },
+
+    {
+      "id": "code-span-bare-trailing-tick-held-back",
+      "description": "bare opening backtick at EOF is held back rather than flashing raw backtick",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Use `",
+      "stabilised": "Use ",
+      "html": "<p>Use</p>\n"
+    },
+    {
+      "id": "code-span-single-open",
+      "description": "open single-backtick code span closes with single backtick",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Use `fn()",
+      "stabilised": "Use `fn()`",
+      "html": "<p>Use <code>fn()</code></p>\n"
+    },
+    {
+      "id": "code-span-double-open",
+      "description": "open double-backtick code span closes with matching double backticks",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Use ``a`b",
+      "stabilised": "Use ``a`b``",
+      "html": "<p>Use <code>a`b</code></p>\n"
+    },
+    {
+      "id": "code-span-double-ending-in-tick",
+      "description": "double-backtick code span ending in a backtick inserts a separating space before ``",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Use ``a`",
+      "stabilised": "Use ``a` ``",
+      "html": "<p>Use <code>a` </code></p>\n"
+    },
+    {
+      "id": "code-span-priority-over-emphasis-and-links",
+      "description": "code span takes precedence so * and [text](url inside code span stay literal",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "See `*em* [x](http://e.com",
+      "stabilised": "See `*em* [x](http://e.com`",
+      "html": "<p>See <code>*em* [x](http://e.com</code></p>\n"
+    },
+    {
+      "id": "code-span-inside-bold",
+      "description": "open code span nested inside open bold closes LIFO: backtick then **",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "**bold `code",
+      "stabilised": "**bold `code`**",
+      "html": "<p><strong>bold <code>code</code></strong></p>\n"
+    },
+    {
+      "id": "code-span-bare-tick-inside-bold",
+      "description": "bare opening backtick inside open bold is held back while outer bold stays closed",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "**bold `",
+      "stabilised": "**bold** ",
+      "html": "<p><strong>bold</strong></p>\n"
+    },
+
+    {
+      "id": "emph-bold-prefix-1-bare-star",
+      "description": "bold prefix stream step 1: trailing bare * is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Hello *",
+      "stabilised": "Hello ",
+      "html": "<p>Hello</p>\n"
+    },
+    {
+      "id": "emph-bold-prefix-2-bare-stars",
+      "description": "bold prefix stream step 2: trailing bare ** is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Hello **",
+      "stabilised": "Hello ",
+      "html": "<p>Hello</p>\n"
+    },
+    {
+      "id": "emph-bold-prefix-3-open",
+      "description": "bold prefix stream step 3: open **w closes to **w**",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Hello **w",
+      "stabilised": "Hello **w**",
+      "html": "<p>Hello <strong>w</strong></p>\n"
+    },
+    {
+      "id": "emph-bold-prefix-4-trailing-space",
+      "description": "bold prefix stream step 4: trailing space places synthetic ** before space so right-flanking holds",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Hello **bold ",
+      "stabilised": "Hello **bold** ",
+      "html": "<p>Hello <strong>bold</strong></p>\n"
+    },
+    {
+      "id": "emph-bold-prefix-5-half-closed",
+      "description": "bold prefix stream step 5: half-closed **bold text* appends only one *",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Hello **bold text*",
+      "stabilised": "Hello **bold text**",
+      "html": "<p>Hello <strong>bold text</strong></p>\n"
+    },
+    {
+      "id": "emph-bold-prefix-6-complete",
+      "description": "bold prefix stream step 6: complete **bold text** is unchanged",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Hello **bold text**",
+      "stabilised": "Hello **bold text**",
+      "html": "<p>Hello <strong>bold text</strong></p>\n"
+    },
+    {
+      "id": "emph-italic-star",
+      "description": "single-star italic closes cleanly",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "*italic",
+      "stabilised": "*italic*",
+      "html": "<p><em>italic</em></p>\n"
+    },
+    {
+      "id": "emph-double-underscore",
+      "description": "double-underscore strong closes cleanly",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "__strong",
+      "stabilised": "__strong__",
+      "html": "<p><strong>strong</strong></p>\n"
+    },
+    {
+      "id": "emph-nested-bold-and-underscore",
+      "description": "nested ** and _ close in LIFO order",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "**bold _italic",
+      "stabilised": "**bold _italic_**",
+      "html": "<p><strong>bold <em>italic</em></strong></p>\n"
+    },
+    {
+      "id": "emph-underscore-intraword-safe",
+      "description": "intraword underscores in snake_case_name never trigger emphasis closure",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "snake_case_name",
+      "stabilised": "snake_case_name",
+      "html": "<p>snake_case_name</p>\n"
+    },
+    {
+      "id": "emph-multiplication-spaces-safe",
+      "description": "spaced multiplication 2 * 3 never triggers emphasis closure",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "2 * 3",
+      "stabilised": "2 * 3",
+      "html": "<p>2 * 3</p>\n"
+    },
+    {
+      "id": "emph-escaped-star-safe",
+      "description": "backslash-escaped delimiter never opens emphasis",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "\\*literal",
+      "stabilised": "\\*literal",
+      "html": "<p>*literal</p>\n"
+    },
+    {
+      "id": "emph-trailing-lone-backslash",
+      "description": "trailing lone backslash inside open bold is held back so it cannot escape synthetic **",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "**bold\\",
+      "stabilised": "**bold**",
+      "html": "<p><strong>bold</strong></p>\n"
+    },
+    {
+      "id": "strike-prefix-1-bare-tilde",
+      "description": "strikethrough prefix stream step 1: trailing bare ~ is held back",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Hello ~",
+      "stabilised": "Hello ",
+      "html": "<p>Hello</p>\n"
+    },
+    {
+      "id": "strike-prefix-2-open",
+      "description": "strikethrough prefix stream step 2: open ~~gone closes with ~~",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Hello ~~gone",
+      "stabilised": "Hello ~~gone~~",
+      "html": "<p>Hello <del>gone</del></p>\n"
+    },
+    {
+      "id": "strike-prefix-3-half-closed",
+      "description": "strikethrough prefix stream step 3: half-closed ~~gone~ appends single ~",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "Hello ~~gone~",
+      "stabilised": "Hello ~~gone~~",
+      "html": "<p>Hello <del>gone</del></p>\n"
+    },
+
+    {
+      "id": "link-incomplete-empty-dest",
+      "description": "incomplete link [guide]( renders clean label without raw brackets",
+      "streamOpen": true,
+      "policy": "declaredExample",
+      "source": "See [guide](",
+      "stabilised": "See guide",
+      "html": "<p>See guide</p>\n"
+    },
+    {
+      "id": "link-incomplete-partial-host",
+      "description": "incomplete link with partial host avoids false egress refusal while streaming",
+      "streamOpen": true,
+      "policy": "declaredExample",
+      "source": "See [guide](https://d",
+      "stabilised": "See guide",
+      "html": "<p>See guide</p>\n"
+    },
+    {
+      "id": "link-complete-declared-allowed",
+      "description": "completed link under declaredExample renders live anchor",
+      "streamOpen": true,
+      "policy": "declaredExample",
+      "source": "See [guide](https://docs.example/a)",
+      "stabilised": "See [guide](https://docs.example/a)",
+      "html": "<p>See <a href=\"https://docs.example/a\">guide</a></p>\n"
+    },
+    {
+      "id": "link-complete-deny-non-local-refused",
+      "description": "completed undeclared remote link under denyNonLocal still emits egress refusal",
+      "streamOpen": true,
+      "policy": "denyNonLocal",
+      "source": "See [guide](https://docs.example/a)",
+      "stabilised": "See [guide](https://docs.example/a)",
+      "html": "<p>See <a href=\"about:blank#fuaran-egress-refused\" data-fuaran-egress-refused=\"hyperlink:docs.example\">guide</a></p>\n"
+    },
+    {
+      "id": "link-half-streamed-javascript-prefix-jav",
+      "description": "half-streamed [x](jav never becomes a clickable relative link or bypasses scheme floor",
+      "streamOpen": true,
+      "policy": "denyNonLocal",
+      "source": "[x](jav",
+      "stabilised": "x",
+      "html": "<p>x</p>\n"
+    },
+    {
+      "id": "link-half-streamed-javascript-scheme",
+      "description": "half-streamed [x](javascript:alert(1 never bypasses Sanitize or emits href",
+      "streamOpen": true,
+      "policy": "denyNonLocal",
+      "source": "[x](javascript:alert(1",
+      "stabilised": "x",
+      "html": "<p>x</p>\n"
+    },
+    {
+      "id": "link-complete-javascript-streaming",
+      "description": "completed [x](javascript:alert(1)) while streamOpen = true neutralises to about:blank",
+      "streamOpen": true,
+      "policy": "denyNonLocal",
+      "source": "[x](javascript:alert(1))",
+      "stabilised": "[x](javascript:alert(1))",
+      "html": "<p><a href=\"about:blank\">x</a></p>\n"
+    },
+    {
+      "id": "link-incomplete-with-formatted-label",
+      "description": "unclosed emphasis inside an incomplete link label still closes cleanly",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "See [**bold](https://docs.example/a",
+      "stabilised": "See **bold**",
+      "html": "<p>See <strong>bold</strong></p>\n"
+    },
+    {
+      "id": "link-complete-followed-by-incomplete",
+      "description": "earlier completed link stays live while trailing incomplete link renders label",
+      "streamOpen": true,
+      "policy": "denyNonLocal",
+      "source": "[local](/ok) and [next](https://docs.example/x",
+      "stabilised": "[local](/ok) and next",
+      "html": "<p><a href=\"/ok\">local</a> and next</p>\n"
+    },
+    {
+      "id": "link-nested-parens-incomplete",
+      "description": "link with unbalanced nested parenthesis in URL is held back as incomplete",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "[w](https://docs.example/Foo_(bar)",
+      "stabilised": "w",
+      "html": "<p>w</p>\n"
+    },
+    {
+      "id": "link-nested-parens-complete",
+      "description": "link with balanced nested parenthesis in URL renders complete anchor",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "[w](https://docs.example/Foo_(bar))",
+      "stabilised": "[w](https://docs.example/Foo_(bar))",
+      "html": "<p><a href=\"https://docs.example/Foo_(bar)\">w</a></p>\n"
+    },
+    {
+      "id": "link-url-underscores-do-not-open-emphasis",
+      "description": "underscores inside a completed URL destination never leak onto the emphasis stack",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "[doc](https://docs.example/a_b_c) done",
+      "stabilised": "[doc](https://docs.example/a_b_c) done",
+      "html": "<p><a href=\"https://docs.example/a_b_c\">doc</a> done</p>\n"
+    },
+    {
+      "id": "image-incomplete-held-back",
+      "description": "incomplete inline image is held back entirely to prevent premature fetch or broken img",
+      "streamOpen": true,
+      "policy": "declaredExample",
+      "source": "Look ![chart](https://cdn.example/p",
+      "stabilised": "Look ",
+      "html": "<p>Look</p>\n"
+    },
+    {
+      "id": "image-incomplete-inside-bold-cleans-empty-opener",
+      "description": "incomplete image immediately after ** cleans the now-empty bold opener",
+      "streamOpen": true,
+      "policy": "declaredExample",
+      "source": "Look **![chart](https://cdn.example/p",
+      "stabilised": "Look",
+      "html": "<p>Look</p>\n"
+    },
+    {
+      "id": "image-complete-declared-allowed",
+      "description": "completed image under declaredExample renders img element",
+      "streamOpen": true,
+      "policy": "declaredExample",
+      "source": "Look ![chart](https://cdn.example/p.png)",
+      "stabilised": "Look ![chart](https://cdn.example/p.png)",
+      "html": "<p>Look <img src=\"https://cdn.example/p.png\" alt=\"chart\" /></p>\n"
+    },
+    {
+      "id": "image-complete-deny-non-local-refused",
+      "description": "completed remote image under denyNonLocal emits media egress refusal",
+      "streamOpen": true,
+      "policy": "denyNonLocal",
+      "source": "Look ![chart](https://cdn.example/p.png)",
+      "stabilised": "Look ![chart](https://cdn.example/p.png)",
+      "html": "<p>Look <img src=\"about:blank#fuaran-egress-refused\" alt=\"chart\" data-fuaran-egress-refused=\"media:cdn.example\" /></p>\n"
+    },
+
+    {
+      "id": "scope-preceding-closed-paragraph-untouched",
+      "description": "preceding closed paragraph with unmatched * is never modified; only active trailing block stabilises",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "First *unclosed\n\nSecond **bold",
+      "stabilised": "First *unclosed\n\nSecond **bold**",
+      "html": "<p>First *unclosed</p>\n<p>Second <strong>bold</strong></p>\n"
+    },
+    {
+      "id": "scope-preceding-closed-heading-untouched",
+      "description": "preceding completed ATX heading is untouched; active trailing paragraph stabilises",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "# Heading *unclosed\n**Body",
+      "stabilised": "# Heading *unclosed\n**Body**",
+      "html": "<h1>Heading *unclosed</h1>\n<p><strong>Body</strong></p>\n"
+    },
+    {
+      "id": "scope-preceding-closed-fence-untouched",
+      "description": "preceding closed code fence is untouched; active trailing block after it stabilises",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "```js\nconst a = 1\n```\n**After",
+      "stabilised": "```js\nconst a = 1\n```\n**After**",
+      "html": "<pre><code class=\"language-js\">const a = 1\n</code></pre>\n<p><strong>After</strong></p>\n"
+    },
+    {
+      "id": "scope-indented-code-block-untouched",
+      "description": "indented code block (4+ leading spaces) skips inline stabilisation",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "    let x = **a",
+      "stabilised": "    let x = **a",
+      "html": "<pre><code>let x = **a\n</code></pre>\n"
+    },
+    {
+      "id": "scope-active-list-item-bold",
+      "description": "unclosed bold in active trailing list item closes cleanly",
+      "streamOpen": true,
+      "policy": "permissive",
+      "source": "- done\n- **in progress",
+      "stabilised": "- done\n- **in progress**",
+      "html": "<ul>\n<li>done</li>\n<li><strong>in progress</strong></li>\n</ul>\n"
+    }
+  ]
+}

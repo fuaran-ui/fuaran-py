@@ -15,6 +15,19 @@ corpus, not by this file.
 
 ## 0.16.0 (draft — the release act sets the version)
 
+### additive (renderer) — render-time incomplete-Markdown streaming tail stabilisation (Phase 3349)
+
+- `fuaran_ui.renderer.markdown` (and `fuaran_ui.renderer`) adds `stabilise_streaming_tail(markdown, stream_open)`
+  (WIRE_FORMAT §14.2: pure, regex-free, linear single-pass normaliser with `stabilise_streaming_tail(s, False) == s`),
+  `MarkdownStreamingPolicy` (`"Off" | "Always" | AbstractSet[str]`), `is_markdown_streaming`,
+  `mark_markdown_streaming`, `close_markdown_stream`, and `track_streaming_op` (activating stabilisation for nodes
+  targeted by in-flight `AppendText` ops until stream close). `to_html`, `to_html_with_egress`, and `to_html_cited`
+  signatures and outputs are untouched.
+- `fuaran_ui.renderer.Renderer` and `fuaran_ui.renderer.render_html` gain the optional `markdown_streaming` parameter
+  (default `"Off"`).
+- `conformance/host-capability-manifest.json` declares `"markdown-streaming": "covered"`, and `conformance/corpus/`
+  bundles `markdown-streaming/manifest.json` certified by `tests/test_markdown_streaming.py`.
+
 ### additive (schema, ui, validator) — six statistical and comparison chart kinds (Phase 2656, D106)
 
 - `fuaran_ui.schema.types` gains `FunnelBase` (`"Reach" | "Conversion"`), `WaterfallStepKind`

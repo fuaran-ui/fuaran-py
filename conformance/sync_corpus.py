@@ -256,6 +256,7 @@ _DIRS = (
     "envelope",
     "elicitation",
     "markdown",
+    "markdown-streaming",
     "style-observer",
     "apply",
     "laws",

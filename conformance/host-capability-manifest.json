@@ -2,7 +2,7 @@
   "$manifest": "fuaran.host-capability/1",
   "host": "fuaran-py",
   "hostVersion": "0.15.1",
-  "corpusAuthority": "fdb6d130541f2768dfc8c04825c1ee4107c6a855",
+  "corpusAuthority": "8bf9cd12e0ee7c28e7b26559e2e6f693baea97be",
   "generator": "fuaran_ui.conformance.host_capability",
   "families": {
     "kinds": {
@@ -124,6 +124,7 @@
     "lowers-to": {
       "notApplicable": "this host carries no bounded program core for actions to lower onto (§30)"
     },
+    "markdown-streaming": "covered",
     "merge-conformance": "covered",
     "node-round-trip": "covered",
     "op-round-trip": "covered",

@@ -63,6 +63,14 @@ from .egress import (
     HostSuffix,
     allow_origin,
 )
+from .markdown import (
+    MarkdownStreamingPolicy,
+    close_markdown_stream,
+    is_markdown_streaming,
+    mark_markdown_streaming,
+    stabilise_streaming_tail,
+    track_streaming_op,
+)
 from .render import Renderer, render_html
 from .seeds import HOST_RESERVED_STATE_PREFIX, collect_state_seeds, with_state_seeds
 
@@ -148,16 +156,20 @@ __all__ = [
     "HostSuffix",
     "LintFinding",
     "MarkdownOptions",
+    "MarkdownStreamingPolicy",
     "Renderer",
     "SpeechOmission",
     "SpeechScript",
     "UnscopableCss",
     "WireSurvivabilityError",
     "allow_origin",
+    "close_markdown_stream",
     "collect_state_seeds",
     "display_html",
     "escape_ssml",
+    "is_markdown_streaming",
     "lint",
+    "mark_markdown_streaming",
     "mimebundle",
     "project_speech",
     "reference_css",
@@ -170,5 +182,7 @@ __all__ = [
     "scoped_reference_css",
     "speech_plain_text",
     "speech_ssml",
+    "stabilise_streaming_tail",
+    "track_streaming_op",
     "with_state_seeds",
 ]

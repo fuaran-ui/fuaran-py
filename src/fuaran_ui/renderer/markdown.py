@@ -46,8 +46,10 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
+from typing import Literal
 
 from ..limits import MAX_MARKDOWN_DEPTH
 from .egress import (
@@ -1469,6 +1471,523 @@ def _render_items(policy: EgressPolicy, citations: Sequence[Citation], refs: dic
                 + "</li>\n"
             )
     return "".join(out)
+
+
+# ── Streaming-tail stabilisation (WIRE_FORMAT §14.2, Phase 3349) ──────────────
+
+MarkdownStreamingPolicy = Literal["Off", "Always"] | AbstractSet[str]
+
+
+def is_markdown_streaming(policy: MarkdownStreamingPolicy, node_id: str) -> bool:
+    """Whether ``node_id`` is currently open for streaming-tail stabilisation."""
+    if policy == "Off":
+        return False
+    if policy == "Always":
+        return True
+    return node_id in policy
+
+
+def mark_markdown_streaming(policy: MarkdownStreamingPolicy, node_id: str) -> MarkdownStreamingPolicy:
+    """Mark ``node_id`` as having an open text stream (e.g. on ``AppendText``)."""
+    if policy == "Always":
+        return "Always"
+    if policy == "Off":
+        return frozenset({node_id})
+    return frozenset(policy) | {node_id}
+
+
+def close_markdown_stream(policy: MarkdownStreamingPolicy, node_id: str) -> MarkdownStreamingPolicy:
+    """Close the text stream for ``node_id`` so subsequent renders settle verbatim."""
+    if policy == "Off":
+        return "Off"
+    if policy == "Always":
+        return "Always"
+    remaining = frozenset(policy) - {node_id}
+    return "Off" if not remaining else remaining
+
+
+def track_streaming_op(policy: MarkdownStreamingPolicy, op: object) -> MarkdownStreamingPolicy:
+    """Activate streaming-tail stabilisation for every node targeted by an in-flight
+    ``AppendText`` op (including nested inside a ``Batch``). Supports decoded
+    ``Obj`` ops (``.tag`` / ``.fields``) as well as dict-shaped wire ops.
+    """
+    current = policy
+    tag = getattr(op, "tag", None)
+    fields = getattr(op, "fields", None)
+    if isinstance(tag, str) and isinstance(fields, Mapping):
+        if tag == "AppendText":
+            target = fields.get("target")
+            if isinstance(target, str):
+                return mark_markdown_streaming(current, target)
+        elif tag == "Batch":
+            ops_val = fields.get("ops")
+            items = getattr(ops_val, "items", ops_val)
+            if isinstance(items, Sequence) and not isinstance(items, (str, bytes)):
+                for child in items:
+                    current = track_streaming_op(current, child)
+        return current
+    if isinstance(op, Mapping):
+        op_type = op.get("$type") or op.get("kind")
+        if op_type == "AppendText":
+            target = op.get("target")
+            if isinstance(target, str):
+                return mark_markdown_streaming(current, target)
+        elif op_type == "Batch":
+            ops_list = op.get("ops")
+            if isinstance(ops_list, Sequence) and not isinstance(ops_list, (str, bytes)):
+                for child in ops_list:
+                    current = track_streaming_op(current, child)
+    return current
+
+
+@dataclass
+class _StreamEmphEntry:
+    ch: str
+    count: int
+    orig_count: int
+    can_close: bool
+    pos: int
+
+
+@dataclass(frozen=True)
+class _StreamBracketEntry:
+    is_image: bool
+    open_pos: int
+    label_start: int
+
+
+def _stream_line_indent(s: str, line_start: int, content_end: int) -> tuple[int, int]:
+    indent = 0
+    k = line_start
+    while k < content_end and (s[k] == " " or s[k] == "\t"):
+        indent += 4 if s[k] == "\t" else 1
+        k += 1
+    return indent, k
+
+
+def _stream_trim_end_ws(s: str, start: int, end_idx: int) -> int:
+    k = end_idx
+    while k > start and (s[k - 1] == " " or s[k - 1] == "\t"):
+        k -= 1
+    return k
+
+
+def _stream_try_fence_opener(s: str, first_non_ws: int, trimmed_end: int) -> tuple[str, int] | None:
+    if first_non_ws >= trimmed_end:
+        return None
+    c = s[first_non_ws]
+    if c != "`" and c != "~":
+        return None
+    j = first_non_ws
+    while j < trimmed_end and s[j] == c:
+        j += 1
+    run_len = j - first_non_ws
+    if run_len < 3:
+        return None
+    if c == "`":
+        for k in range(j, trimmed_end):
+            if s[k] == "`":
+                return None
+    return c, run_len
+
+
+def _stream_is_fence_closer(s: str, first_non_ws: int, trimmed_end: int, fence_char: str, fence_len: int) -> bool:
+    if trimmed_end - first_non_ws < fence_len:
+        return False
+    for k in range(first_non_ws, trimmed_end):
+        if s[k] != fence_char:
+            return False
+    return True
+
+
+def _stream_is_partial_fence_closer(
+    s: str, first_non_ws: int, trimmed_end: int, fence_char: str, fence_len: int
+) -> bool:
+    count = trimmed_end - first_non_ws
+    if count < 1 or count >= fence_len:
+        return False
+    for k in range(first_non_ws, trimmed_end):
+        if s[k] != fence_char:
+            return False
+    return True
+
+
+def _stream_is_complete_atx_heading(s: str, first_non_ws: int, trimmed_end: int) -> bool:
+    j = first_non_ws
+    while j < trimmed_end and s[j] == "#":
+        j += 1
+    lvl = j - first_non_ws
+    return 1 <= lvl <= 6 and (j == trimmed_end or s[j] == " " or s[j] == "\t")
+
+
+def _stream_is_complete_thematic_break(s: str, first_non_ws: int, trimmed_end: int) -> bool:
+    if first_non_ws >= trimmed_end:
+        return False
+    c = s[first_non_ws]
+    if c not in ("-", "*", "_"):
+        return False
+    count = 0
+    for k in range(first_non_ws, trimmed_end):
+        ch = s[k]
+        if ch == c:
+            count += 1
+        elif ch != " " and ch != "\t":
+            return False
+    return count >= 3
+
+
+def _stream_is_ambiguous_trailing_block_opener(s: str, first_non_ws: int, trimmed_end: int) -> bool:
+    t_len = trimmed_end - first_non_ws
+    if t_len <= 0:
+        return False
+    first = s[first_non_ws]
+    if first == "#":
+        if t_len > 6:
+            return False
+        for k in range(first_non_ws, trimmed_end):
+            if s[k] != "#":
+                return False
+        return True
+    if t_len == 1 and first in ("-", "*", "+", ">"):
+        return True
+    if t_len == 2 and ((first == "-" and s[first_non_ws + 1] == "-") or (first == "*" and s[first_non_ws + 1] == "*")):
+        return True
+    if _is_digit(first):
+        last = s[trimmed_end - 1]
+        if 2 <= t_len <= 10 and last in (".", ")"):
+            for k in range(first_non_ws, trimmed_end - 1):
+                if not _is_digit(s[k]):
+                    return False
+            return True
+        return False
+    if first == "`" or first == "~":
+        if t_len == 1 or (t_len == 2 and s[first_non_ws + 1] == first):
+            return True
+        return _stream_try_fence_opener(s, first_non_ws, trimmed_end) is not None
+    return False
+
+
+def _stabilise_inline_tail(tail: str) -> str:
+    n = len(tail)
+    open_code_ticks = 0
+    code_span_start = 0
+    code_span_content_start = 0
+    emph_stack: list[_StreamEmphEntry] = []
+    bracket_stack: list[_StreamBracketEntry] = []
+    unclosed_link: tuple[bool, int, int, int] | None = None
+    trailing_bare_opener_start = -1
+    trailing_lone_backslash = False
+    i = 0
+
+    while i < n:
+        c = tail[i]
+        if open_code_ticks > 0:
+            if c == "`":
+                j = i
+                while j < n and tail[j] == "`":
+                    j += 1
+                run_len = j - i
+                i = j
+                if run_len == open_code_ticks:
+                    open_code_ticks = 0
+            else:
+                i += 1
+        elif c == "\\":
+            if i + 1 < n and _is_ascii_punct(tail[i + 1]):
+                i += 2
+            elif i + 1 == n:
+                trailing_lone_backslash = True
+                i += 1
+            else:
+                i += 1
+        elif c == "`":
+            j = i
+            while j < n and tail[j] == "`":
+                j += 1
+            open_code_ticks = j - i
+            code_span_start = i
+            code_span_content_start = j
+            i = j
+        elif c == "!" and i + 1 < n and tail[i + 1] == "[":
+            bracket_stack.append(_StreamBracketEntry(True, i, i + 2))
+            i += 2
+        elif c == "[":
+            bracket_stack.append(_StreamBracketEntry(False, i, i + 1))
+            i += 1
+        elif c == "]":
+            if bracket_stack:
+                b = bracket_stack.pop()
+                if i + 1 < n and tail[i + 1] == "(":
+                    j = i + 2
+                    paren_depth = 1
+                    while j < n and paren_depth > 0:
+                        dc = tail[j]
+                        if dc == "\\" and j + 1 < n and _is_ascii_punct(tail[j + 1]):
+                            j += 2
+                        elif dc == "(":
+                            paren_depth += 1
+                            j += 1
+                        elif dc == ")":
+                            paren_depth -= 1
+                            j += 1
+                        else:
+                            j += 1
+                    if paren_depth == 0:
+                        while emph_stack and emph_stack[-1].pos >= b.open_pos:
+                            emph_stack.pop()
+                        i = j
+                    else:
+                        unclosed_link = (b.is_image, b.open_pos, b.label_start, i)
+                        i = n
+                else:
+                    i += 1
+            else:
+                i += 1
+        elif c == "*" or c == "_" or c == "~":
+            run_start = i
+            j = i
+            while j < n and tail[j] == c:
+                j += 1
+            run_end = j
+            orig_run_len = run_end - run_start
+            before = tail[run_start - 1] if run_start > 0 else " "
+            after = tail[run_end] if run_end < n else " "
+            before_ws = _is_ws(before)
+            after_ws = _is_ws(after)
+            before_punct = _is_ascii_punct(before)
+            after_punct = _is_ascii_punct(after)
+            left_flank = (not after_ws) and ((not after_punct) or before_ws or before_punct)
+            right_flank = (not before_ws) and ((not before_punct) or after_ws or after_punct)
+            if c == "_":
+                can_open = left_flank and ((not right_flank) or before_punct)
+                can_close = right_flank and ((not left_flank) or after_punct)
+            else:
+                can_open = left_flank
+                can_close = right_flank
+
+            if c == "~":
+                if orig_run_len == 2:
+                    matched = False
+                    if can_close:
+                        for k in range(len(emph_stack) - 1, -1, -1):
+                            if emph_stack[k].ch == "~":
+                                del emph_stack[k:]
+                                matched = True
+                                break
+                    if not matched:
+                        if can_open:
+                            emph_stack.append(_StreamEmphEntry("~", 2, 2, can_close, run_start))
+                        elif run_end == n and (before_ws or before_punct):
+                            trailing_bare_opener_start = run_start
+                elif orig_run_len == 1 and run_end == n:
+                    if right_flank:
+                        for k in range(len(emph_stack) - 1, -1, -1):
+                            if emph_stack[k].ch == "~":
+                                del emph_stack[k + 1 :]
+                                emph_stack[k].count = 1
+                                break
+                    elif before_ws or before_punct:
+                        trailing_bare_opener_start = run_start
+            else:
+                rem = orig_run_len
+                if can_close:
+                    while rem > 0:
+                        found = -1
+                        for k in range(len(emph_stack) - 1, -1, -1):
+                            opener = emph_stack[k]
+                            if opener.ch == c:
+                                if opener.can_close or can_open:
+                                    sum_ok = (opener.orig_count + orig_run_len) % 3 != 0 or (
+                                        opener.orig_count % 3 == 0 and orig_run_len % 3 == 0
+                                    )
+                                else:
+                                    sum_ok = True
+                                if sum_ok:
+                                    found = k
+                                    break
+                        if found >= 0:
+                            del emph_stack[found + 1 :]
+                            opener = emph_stack[found]
+                            use_count = min(rem, opener.count)
+                            opener.count -= use_count
+                            rem -= use_count
+                            if opener.count == 0:
+                                emph_stack.pop()
+                        else:
+                            break
+                if rem > 0:
+                    if can_open:
+                        emph_stack.append(_StreamEmphEntry(c, rem, orig_run_len, can_close, run_start))
+                    elif run_end == n and (not can_close) and (before_ws or before_punct) and rem <= 3:
+                        trailing_bare_opener_start = run_start
+            i = run_end
+        else:
+            i += 1
+
+    if unclosed_link is not None:
+        is_image, open_pos, label_start, close_bracket_pos = unclosed_link
+        if is_image:
+            while emph_stack and emph_stack[-1].pos >= open_pos:
+                emph_stack.pop()
+            base_tail = tail[:open_pos]
+        else:
+            for entry in emph_stack:
+                if entry.pos > open_pos:
+                    entry.pos -= 1
+            base_tail = tail[:open_pos] + tail[label_start:close_bracket_pos]
+    else:
+        base_tail = tail
+
+    closed_code_span = False
+    if open_code_ticks > 0:
+        if code_span_content_start == len(base_tail):
+            base_tail = base_tail[:code_span_start]
+        else:
+            pad = " " if base_tail and base_tail[-1] == "`" else ""
+            base_tail = base_tail + pad + ("`" * open_code_ticks)
+            closed_code_span = True
+    elif trailing_bare_opener_start >= 0:
+        base_tail = base_tail[:trailing_bare_opener_start]
+
+    if not emph_stack:
+        return base_tail
+    if closed_code_span:
+        closers = "".join(e.ch * e.count for e in reversed(emph_stack))
+        return base_tail + closers
+
+    ws_start = len(base_tail)
+    while ws_start > 0 and _is_ws(base_tail[ws_start - 1]):
+        ws_start -= 1
+    cut_end = ws_start
+    keep_ws = True
+
+    if trailing_lone_backslash and cut_end == len(base_tail) and cut_end > 0:
+        cut_end -= 1
+        keep_ws = False
+
+    while emph_stack and emph_stack[-1].pos + emph_stack[-1].orig_count >= cut_end:
+        popped = emph_stack.pop()
+        cut_end = popped.pos
+        keep_ws = False
+        while cut_end > 0 and _is_ws(base_tail[cut_end - 1]):
+            cut_end -= 1
+
+    if not emph_stack:
+        return base_tail[:cut_end] + base_tail[ws_start:] if keep_ws else base_tail[:cut_end]
+
+    closers = "".join(e.ch * e.count for e in reversed(emph_stack))
+    trailing_ws = base_tail[ws_start:] if keep_ws and ws_start < len(base_tail) else ""
+    return base_tail[:cut_end] + closers + trailing_ws
+
+
+def stabilise_streaming_tail(markdown: str, stream_open: bool) -> str:
+    """Pure, regex-free, linear single-pass streaming-tail normaliser (WIRE_FORMAT §14.2).
+
+    When ``stream_open`` is ``False``, returns ``markdown`` verbatim (settled identity law).
+    When ``stream_open`` is ``True``, leaves all preceding closed blocks untouched, holds
+    back ambiguous trailing block openers on the final incomplete line, and synthesises
+    temporary closing delimiters on the active trailing block.
+    """
+    if not stream_open:
+        return markdown
+    if not markdown:
+        return ""
+
+    length = len(markdown)
+    pos = 0
+    active_block_start = 0
+    in_fence = False
+    fence_char = " "
+    fence_len = 0
+    last_line_start = 0
+    last_line_has_newline = True
+    last_line_indent = 0
+    last_line_first_non_ws = 0
+    last_line_trimmed_end = 0
+    last_line_closed_fence = False
+
+    while pos < length:
+        line_start = pos
+        line_end = pos
+        while line_end < length and markdown[line_end] != "\n":
+            line_end += 1
+        has_newline = line_end < length
+        content_end = line_end - 1 if line_end > line_start and markdown[line_end - 1] == "\r" else line_end
+        indent, first_non_ws = _stream_line_indent(markdown, line_start, content_end)
+        trimmed_end = _stream_trim_end_ws(markdown, first_non_ws, content_end)
+
+        last_line_start = line_start
+        last_line_has_newline = has_newline
+        last_line_indent = indent
+        last_line_first_non_ws = first_non_ws
+        last_line_trimmed_end = trimmed_end
+        last_line_closed_fence = False
+
+        if in_fence:
+            if indent < 4 and _stream_is_fence_closer(markdown, first_non_ws, trimmed_end, fence_char, fence_len):
+                in_fence = False
+                last_line_closed_fence = True
+                active_block_start = line_end + 1 if has_newline else length
+        elif first_non_ws == trimmed_end:
+            if has_newline:
+                active_block_start = line_end + 1
+        elif indent < 4:
+            opener = _stream_try_fence_opener(markdown, first_non_ws, trimmed_end)
+            if opener is not None:
+                if has_newline:
+                    in_fence = True
+                    fence_char, fence_len = opener
+                    active_block_start = line_start
+            elif has_newline and (
+                _stream_is_complete_atx_heading(markdown, first_non_ws, trimmed_end)
+                or _stream_is_complete_thematic_break(markdown, first_non_ws, trimmed_end)
+            ):
+                active_block_start = line_end + 1
+
+        pos = line_end + 1 if has_newline else length
+
+    if in_fence:
+        closing_fence = fence_char * fence_len
+        if (
+            not last_line_has_newline
+            and last_line_indent < 4
+            and _stream_is_partial_fence_closer(
+                markdown, last_line_first_non_ws, last_line_trimmed_end, fence_char, fence_len
+            )
+        ):
+            return markdown[:last_line_start] + closing_fence
+        return markdown + closing_fence if markdown[-1] == "\n" else markdown + "\n" + closing_fence
+
+    hold_back_last_line = (
+        not last_line_has_newline
+        and not last_line_closed_fence
+        and last_line_indent < 4
+        and _stream_is_ambiguous_trailing_block_opener(markdown, last_line_first_non_ws, last_line_trimmed_end)
+    )
+    if hold_back_last_line and last_line_start == 0:
+        return ""
+
+    if hold_back_last_line:
+        break_pos = last_line_start - 1
+        effective_end = break_pos - 1 if break_pos > 0 and markdown[break_pos - 1] == "\r" else break_pos
+    else:
+        effective_end = length
+
+    effective = markdown if effective_end == length else markdown[:effective_end]
+    if active_block_start >= len(effective):
+        return effective
+
+    tail = effective[active_block_start:]
+    first_nl = 0
+    while first_nl < len(tail) and tail[first_nl] != "\n":
+        first_nl += 1
+    first_content_end = first_nl - 1 if first_nl > 0 and tail[first_nl - 1] == "\r" else first_nl
+    tail_indent, _ = _stream_line_indent(tail, 0, first_content_end)
+    if tail_indent >= 4:
+        return effective
+
+    stabilised = _stabilise_inline_tail(tail)
+    return stabilised if active_block_start == 0 else effective[:active_block_start] + stabilised
 
 
 # ── Public entry point ────────────────────────────────────────────────────────

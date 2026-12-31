@@ -339,6 +339,7 @@ class Renderer:
         fragments: dict[str, Node],
         egress_policy: EgressPolicy = DENY_NON_LOCAL_EGRESS,
         chart_table: ChartTablePolicy = "Offer",
+        markdown_streaming: markdown.MarkdownStreamingPolicy = "Off",
     ) -> None:
         self.sources = sources
         self.fragments = fragments
@@ -346,6 +347,9 @@ class Renderer:
         # Phase 2804 — whether a lowered chart offers its data table (host chrome,
         # never wire): ``"Offer"`` by default, ``"Off"`` renders as before.
         self.chart_table = chart_table
+        # Phase 3349 — whether in-flight ``Markdown`` nodes stabilise incomplete
+        # trailing blocks before HTML emission (WIRE_FORMAT §14.2); ``"Off"`` by default.
+        self.markdown_streaming: markdown.MarkdownStreamingPolicy = markdown_streaming
         self._depth: int = 0
         self._id_prefix: str = ""
         self._expanding: set[str] = set()
@@ -925,7 +929,11 @@ class Renderer:
             for entry in (citations.items if isinstance(citations, Arr) else ())
             if isinstance(entry, Obj)
         ]
-        html = markdown.to_html_cited(self.egress_policy, cited, self._text(fields.get("text")))
+        raw_text = self._text(fields.get("text"))
+        effective_text = markdown.stabilise_streaming_tail(
+            raw_text, markdown.is_markdown_streaming(self.markdown_streaming, node.id)
+        )
+        html = markdown.to_html_cited(self.egress_policy, cited, effective_text)
         return element("div", [("class", "fuaran-markdown")], html)
 
     def _text_kind(self, node: Node, fields: dict[str, Value]) -> str:
@@ -3121,6 +3129,7 @@ def render_html(
     sources: BindingSourcesLike | None = None,
     egress_policy: EgressPolicy = DENY_NON_LOCAL_EGRESS,
     chart_table: ChartTablePolicy = "Offer",
+    markdown_streaming: markdown.MarkdownStreamingPolicy = "Off",
 ) -> str:
     """Render a decoded :class:`~fuaran_ui.model.Node` tree to a body-fragment HTML string.
 
@@ -3153,5 +3162,5 @@ def render_html(
     # sources: a seed is never an override. See :mod:`fuaran_ui.renderer.seeds`.
     seeded = with_state_seeds(node, sources)
     chunks: list[str] = []
-    Renderer(seeded, fragments, egress_policy, chart_table).render_node_into(node, chunks)
+    Renderer(seeded, fragments, egress_policy, chart_table, markdown_streaming).render_node_into(node, chunks)
     return "".join(chunks)

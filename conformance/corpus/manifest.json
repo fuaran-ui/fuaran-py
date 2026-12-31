@@ -3714,6 +3714,15 @@
       "description": "Visualisation/Grid (Phase 1473 repeatHeader, the only new member)"
     },
     {
+      "id": "grid-row-varying-actions",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/grid-row-varying-actions.json",
+      "expectedFile": "nodes/grid-row-varying-actions.json",
+      "description": "Visualisation/DataGrid (Phase 3363 - row-varying Button and ButtonGroup action cells via whenField, whenEquals, disabledField, labelField)"
+    },
+    {
       "id": "grid-sort-ascending",
       "kind": "node-round-trip",
       "since": "0.83.0",
@@ -7385,6 +7394,56 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.fields[0].validation",
       "description": "'validation' near-miss on a FormField — the canonical key is 'rule' (Phase 864)"
+    },
+    {
+      "id": "reject-grid-button-empty-when-field",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-grid-button-empty-when-field.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.columns[0].kind.whenField",
+      "description": "Phase 3363 — CellKindErased.Button declaring empty whenField is refused with WRONG_TYPE at $.kind.columns[0].kind.whenField"
+    },
+    {
+      "id": "reject-grid-button-group-blank-disabled-field",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-grid-button-group-blank-disabled-field.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.columns[0].kind.buttons[0].disabledField",
+      "description": "Phase 3363 — ButtonGroupItem declaring whitespace-only disabledField is refused with WRONG_TYPE at $.kind.columns[0].kind.buttons[0].disabledField"
+    },
+    {
+      "id": "reject-grid-button-group-blank-label-field",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-grid-button-group-blank-label-field.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.columns[0].kind.buttons[0].labelField",
+      "description": "Phase 3363 — ButtonGroupItem declaring empty labelField is refused with WRONG_TYPE at $.kind.columns[0].kind.buttons[0].labelField"
+    },
+    {
+      "id": "reject-grid-button-group-when-equals-without-field",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-grid-button-group-when-equals-without-field.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.columns[0].kind.buttons[0].whenEquals",
+      "description": "Phase 3363 — ButtonGroupItem declaring whenEquals without whenField is refused with WRONG_TYPE at $.kind.columns[0].kind.buttons[0].whenEquals"
+    },
+    {
+      "id": "reject-grid-button-when-equals-without-field",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-grid-button-when-equals-without-field.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.columns[0].kind.whenEquals",
+      "description": "Phase 3363 — CellKindErased.Button declaring whenEquals without whenField is refused with WRONG_TYPE at $.kind.columns[0].kind.whenEquals"
     },
     {
       "id": "reject-i18n-arg-binding-missing-key",

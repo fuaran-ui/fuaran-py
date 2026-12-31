@@ -8088,17 +8088,42 @@
             "$type": {
               "const": "Button"
             },
+            "disabledField": {
+              "type": "string",
+              "pattern": "\\S"
+            },
             "label": {
               "$ref": "#/$defs/TextSource"
             },
+            "labelField": {
+              "type": "string",
+              "pattern": "\\S"
+            },
             "onClick": {
               "const": "<closure>"
+            },
+            "whenEquals": {
+              "type": "string"
+            },
+            "whenField": {
+              "type": "string",
+              "pattern": "\\S"
             }
           },
           "required": [
             "$type",
             "label"
-          ]
+          ],
+          "if": {
+            "required": [
+              "whenEquals"
+            ]
+          },
+          "then": {
+            "required": [
+              "whenField"
+            ]
+          }
         },
         {
           "type": "object",
@@ -8111,16 +8136,41 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "disabledField": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
                   "label": {
                     "$ref": "#/$defs/TextSource"
                   },
+                  "labelField": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
                   "onClick": {
                     "const": "<closure>"
+                  },
+                  "whenEquals": {
+                    "type": "string"
+                  },
+                  "whenField": {
+                    "type": "string",
+                    "pattern": "\\S"
                   }
                 },
                 "required": [
                   "label"
-                ]
+                ],
+                "if": {
+                  "required": [
+                    "whenEquals"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "whenField"
+                  ]
+                }
               }
             }
           },

@@ -343,3 +343,57 @@ def window_row_index[R](window: PresentedWindow[R] | None, row_index: int) -> in
     if window is None or not window.windowed:
         return None
     return window.offset + row_index + 2
+
+
+@dataclass(frozen=True)
+class RowButtonState:
+    """Phase 3363 (D107) — evaluated state of one row-varying action button."""
+
+    visible: bool
+    disabled: bool
+    label: str
+
+
+def _row_scalar_string(value: object) -> str | None:
+    """Project a non-empty row cell value to its canonical scalar string (``None`` if empty/missing)."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (int, float)):
+        return str(value)
+    return None
+
+
+def eval_row_button(row: object, fallback_label: str, fields: Mapping[str, Value]) -> RowButtonState:
+    """Phase 3363 (D107) — evaluate declarative row-field predicates (``whenField``,
+    ``whenEquals``, ``disabledField``, ``labelField``) for one action button against
+    a single resolved row, parity-locked with ``.NET`` ``GridModel.evalRowButton``."""
+    members = _members(row)
+    visible = True
+    when_field = fields.get("whenField")
+    if isinstance(when_field, str):
+        cell = None if members is None else members.get(when_field)
+        when_equals = fields.get("whenEquals")
+        if isinstance(when_equals, str):
+            scalar = _row_scalar_string(cell)
+            visible = scalar is not None and scalar == when_equals
+        else:
+            visible = cell is True
+
+    disabled = False
+    disabled_field = fields.get("disabledField")
+    if isinstance(disabled_field, str):
+        cell = None if members is None else members.get(disabled_field)
+        disabled = cell is True
+
+    label = fallback_label
+    label_field = fields.get("labelField")
+    if isinstance(label_field, str):
+        cell = None if members is None else members.get(label_field)
+        if isinstance(cell, str) and cell != "":
+            label = cell
+
+    return RowButtonState(visible=visible, disabled=disabled, label=label)

@@ -6836,7 +6836,7 @@
     },
     {
       "annotations": {
-        "doc": "One button in a `ButtonGroup` grid cell, with a label and a click handler over the row."
+        "doc": "One button in a `ButtonGroup` grid cell, with a label, optional row-field predicates, and a click handler over the row."
       },
       "fields": [
         {
@@ -6869,6 +6869,54 @@
               "typescript": "(v: unknown) => Action"
             },
             "wire": "<closure>"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional row property name controlling visibility: visible when the field is boolean `true` (if `whenEquals` is absent) or when its scalar string matches `whenEquals`."
+          },
+          "name": "whenField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional expected scalar string paired with `whenField` (ordinal comparison; requires `whenField` to be present)."
+          },
+          "name": "whenEquals",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional row property name: when boolean `true`, the rendered button carries native `disabled` and suppresses click dispatch."
+          },
+          "name": "disabledField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional row property name: when it resolves to a non-empty string, overrides `label` for that row."
+          },
+          "name": "labelField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
           }
         }
       ],
@@ -11442,6 +11490,54 @@
                   "typescript": "(v: unknown) => Action"
                 },
                 "wire": "<closure>"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "Optional row property name controlling visibility: visible when the field is boolean `true` (if `whenEquals` is absent) or when its scalar string matches `whenEquals`."
+              },
+              "name": "whenField",
+              "optionality": {
+                "$type": "optional"
+              },
+              "type": {
+                "$type": "str"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "Optional expected scalar string paired with `whenField` (ordinal comparison; requires `whenField` to be present)."
+              },
+              "name": "whenEquals",
+              "optionality": {
+                "$type": "optional"
+              },
+              "type": {
+                "$type": "str"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "Optional row property name: when boolean `true`, the rendered button carries native `disabled` and suppresses click dispatch."
+              },
+              "name": "disabledField",
+              "optionality": {
+                "$type": "optional"
+              },
+              "type": {
+                "$type": "str"
+              }
+            },
+            {
+              "annotations": {
+                "doc": "Optional row property name: when it resolves to a non-empty string, overrides `label` for that row."
+              },
+              "name": "labelField",
+              "optionality": {
+                "$type": "optional"
+              },
+              "type": {
+                "$type": "str"
               }
             }
           ],

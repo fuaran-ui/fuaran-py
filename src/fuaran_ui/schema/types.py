@@ -4468,7 +4468,8 @@ class ColumnWidth:
 
 @dataclass(frozen=True)
 class ButtonGroupItem:
-    """One button of a ``ButtonGroup`` cell (Phase 2316, the fuaran#1909 grid column rules).
+    """One button of a ``ButtonGroup`` cell (Phase 2316, the fuaran#1909 grid column rules;
+    Phase 3363 adds declarative row-field predicates).
 
     The click handler is a ``(row) -> …`` closure, so it rides as a flag that erases to
     :data:`CLOSURE`, like every other handler slot in this module.
@@ -4476,9 +4477,23 @@ class ButtonGroupItem:
 
     label: TextSource
     on_click: bool = False
+    when_field: str | None = None
+    when_equals: str | None = None
+    disabled_field: str | None = None
+    label_field: str | None = None
 
     def to_wire(self) -> Value:
-        return _obj(None, {"label": self.label, "onClick": CLOSURE if self.on_click else None})
+        return _obj(
+            None,
+            {
+                "disabledField": self.disabled_field,
+                "label": self.label,
+                "labelField": self.label_field,
+                "onClick": CLOSURE if self.on_click else None,
+                "whenEquals": self.when_equals,
+                "whenField": self.when_field,
+            },
+        )
 
 
 @dataclass(frozen=True)
@@ -4488,7 +4503,8 @@ class ColumnKind:
     Every cell kind but the toned pill carries a ``(row) -> …`` closure that erases on the wire,
     so the discriminator is most of what survives. Phase 2316 adds the two row-ACTION cells' wire
     members (fuaran#1909): a ``Button`` cell's ``label`` and click flag, and a ``ButtonGroup``
-    cell's ``buttons``. Each is refused on any other kind, so a member never rides a cell whose
+    cell's ``buttons``; Phase 3363 adds declarative row-field predicates on ``Button`` and
+    ``ButtonGroupItem``. Each is refused on any other kind, so a member never rides a cell whose
     wire case does not declare it.
     """
 
@@ -4496,10 +4512,23 @@ class ColumnKind:
     label: TextSource | None = None
     on_click: bool = False
     buttons: tuple[ButtonGroupItem, ...] = ()
+    when_field: str | None = None
+    when_equals: str | None = None
+    disabled_field: str | None = None
+    label_field: str | None = None
 
     def __post_init__(self) -> None:
-        if self.kind != "Button" and (self.label is not None or self.on_click):
-            raise ValueError(f"'label' / 'on_click' belong to a Button cell, not a {self.kind!r} cell")
+        if self.kind != "Button" and (
+            self.label is not None
+            or self.on_click
+            or self.when_field is not None
+            or self.when_equals is not None
+            or self.disabled_field is not None
+            or self.label_field is not None
+        ):
+            raise ValueError(
+                f"'label' / 'on_click' / row-button predicates belong to a Button cell, not a {self.kind!r} cell"
+            )
         if self.kind != "ButtonGroup" and self.buttons:
             raise ValueError(f"'buttons' belong to a ButtonGroup cell, not a {self.kind!r} cell")
 
@@ -4508,8 +4537,12 @@ class ColumnKind:
             self.kind,
             {
                 "buttons": list(self.buttons) if self.buttons else None,
+                "disabledField": self.disabled_field,
                 "label": self.label,
+                "labelField": self.label_field,
                 "onClick": CLOSURE if self.on_click else None,
+                "whenEquals": self.when_equals,
+                "whenField": self.when_field,
             },
         )
 

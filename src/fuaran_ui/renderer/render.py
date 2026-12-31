@@ -81,6 +81,7 @@ from .form_controls import Slot, draw_control, field_value, held_text, held_text
 from .grid import (
     PresentedWindow,
     effective_sort,
+    eval_row_button,
     grid_host_windows,
     grid_page,
     grid_window,
@@ -2420,9 +2421,39 @@ class Renderer:
             else:
                 out.append(row_open_plain)
             for c in columns:
-                out.append('<td class="fuaran-grid-cell"><span>')
-                out.append(escape_text(self._grid_cell_text(c, row)))
-                out.append("</span></td>")
+                kind = c.get("kind")
+                ktag = kind.tag if isinstance(kind, Obj) else None
+                if ktag == "Button" and isinstance(kind, Obj):
+                    out.append('<td class="fuaran-grid-cell">')
+                    state = eval_row_button(row, self._text(kind.fields.get("label")), kind.fields)
+                    if state.visible:
+                        if state.disabled:
+                            out.append('<button class="fuaran-grid-cell-button" disabled="">')
+                        else:
+                            out.append('<button class="fuaran-grid-cell-button">')
+                        out.append(escape_text(state.label))
+                        out.append("</button>")
+                    out.append("</td>")
+                elif ktag == "ButtonGroup" and isinstance(kind, Obj):
+                    out.append('<td class="fuaran-grid-cell"><span class="fuaran-grid-cell-button-group">')
+                    buttons = kind.fields.get("buttons")
+                    if isinstance(buttons, Arr):
+                        for item in buttons.items:
+                            if not isinstance(item, Obj):
+                                continue
+                            state = eval_row_button(row, self._text(item.fields.get("label")), item.fields)
+                            if state.visible:
+                                if state.disabled:
+                                    out.append('<button class="fuaran-grid-cell-button" disabled="">')
+                                else:
+                                    out.append('<button class="fuaran-grid-cell-button">')
+                                out.append(escape_text(state.label))
+                                out.append("</button>")
+                    out.append("</span></td>")
+                else:
+                    out.append('<td class="fuaran-grid-cell"><span>')
+                    out.append(escape_text(self._grid_cell_text(c, row)))
+                    out.append("</span></td>")
             out.append("</tr>")
         out.append("</tbody></table>")
 

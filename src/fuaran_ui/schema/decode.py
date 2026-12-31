@@ -4083,6 +4083,29 @@ def _decode_toned_pill(obj: dict, path: str) -> Obj:
     return Obj("TonedPill", fields)
 
 
+def _check_row_button_predicates(fields: dict[str, Value], path: str) -> None:
+    """Phase 3363 (D107) — enforce row-field predicate invariants on Button and ButtonGroupItem:
+    ``whenField``, ``disabledField``, and ``labelField`` must be non-empty/non-whitespace when
+    present, and ``whenEquals`` requires ``whenField``."""
+    for key in ("whenField", "disabledField", "labelField"):
+        if key in fields:
+            val = fields[key]
+            if isinstance(val, str) and val.strip() == "":
+                _fail(
+                    WRONG_TYPE,
+                    f"{path}.{key}",
+                    "expected a non-empty field name string",
+                    "a non-empty field name string",
+                )
+    if "whenEquals" in fields and "whenField" not in fields:
+        _fail(
+            WRONG_TYPE,
+            f"{path}.whenEquals",
+            "whenEquals requires whenField to be present",
+            "whenField to be present alongside whenEquals",
+        )
+
+
 def _decode_cell_kind(value: object, path: str) -> Value:
     """A DataGrid column's cell kind — a `$type`-discriminated case, preserved
     structurally (the closure/handler payloads are host-side) except for the one case
@@ -4101,7 +4124,17 @@ def _decode_cell_kind(value: object, path: str) -> Value:
     # and can never carry one.
     if tag == "Pill" and any(k in obj for k in ("map", *_TONE_MAP_KEYS)):
         return _decode_toned_pill(obj, path)
-    return _structural(value, _g.T("union", "CellKindErased"))
+    decoded = _structural(value, _g.T("union", "CellKindErased"))
+    if isinstance(decoded, Obj):
+        if tag == "Button":
+            _check_row_button_predicates(decoded.fields, path)
+        elif tag == "ButtonGroup":
+            buttons = decoded.fields.get("buttons")
+            if isinstance(buttons, Arr):
+                for idx, item in enumerate(buttons.items):
+                    if isinstance(item, Obj):
+                        _check_row_button_predicates(item.fields, f"{path}.buttons[{idx}]")
+    return decoded
 
 
 def _decode_row_cell(value: object, path: str) -> Value:

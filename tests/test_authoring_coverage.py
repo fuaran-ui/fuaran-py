@@ -297,6 +297,116 @@ AUTHORED: Mapping[str, Callable[[], t.UiNode]] = {
             sort_state_key="spend-sort",
         ),
     ),
+    # Phase 3363 (D107) — row-varying Button and ButtonGroup action cells.
+    "grid-row-varying-actions": lambda: t.UiNode(
+        "grid-row-varying-actions",
+        t.DataGrid(
+            cp.TransformBinding(
+                cp.Embedded(
+                    cp.Table(
+                        [
+                            ("name", "string"),
+                            ("status", "string"),
+                            ("isPending", "bool"),
+                            ("canPromote", "bool"),
+                            ("archiveLabel", "string"),
+                            ("promoteLabel", "string"),
+                        ],
+                        [
+                            cp.Column(
+                                "name",
+                                "string",
+                                [cp.cell_str("Alpha"), cp.cell_str("Beta"), cp.cell_str("Gamma"), cp.cell_str("Delta")],
+                            ),
+                            cp.Column(
+                                "status",
+                                "string",
+                                [
+                                    cp.cell_str("active"),
+                                    cp.cell_str("active"),
+                                    cp.cell_str("archived"),
+                                    cp.cell_str("pending"),
+                                ],
+                            ),
+                            cp.Column(
+                                "isPending",
+                                "bool",
+                                [cp.cell_bool(False), cp.cell_bool(True), cp.cell_bool(False), cp.cell_bool(False)],
+                            ),
+                            cp.Column(
+                                "canPromote",
+                                "bool",
+                                [cp.cell_bool(True), cp.cell_bool(False), cp.cell_bool(False), cp.cell_bool(False)],
+                            ),
+                            cp.Column(
+                                "archiveLabel",
+                                "string",
+                                [cp.cell_str(""), cp.cell_str("Archiving..."), cp.cell_str(""), cp.cell_str("")],
+                            ),
+                            cp.Column(
+                                "promoteLabel",
+                                "string",
+                                [cp.cell_str("Promote now"), cp.cell_str(""), cp.cell_str(""), cp.cell_str("")],
+                            ),
+                        ],
+                    )
+                ),
+                (),
+            ),
+            (
+                t.Column("Name", field_name="name"),
+                t.Column(
+                    "Status",
+                    kind=t.TonedPillColumnKind("status", {"active": "Success", "archived": "Info"}),
+                    field_name="status",
+                ),
+                t.Column(
+                    "Actions",
+                    kind=t.ColumnKind(
+                        "ButtonGroup",
+                        buttons=(
+                            t.ButtonGroupItem(
+                                t.LiteralText("Archive"),
+                                on_click=True,
+                                when_field="status",
+                                when_equals="active",
+                                disabled_field="isPending",
+                                label_field="archiveLabel",
+                            ),
+                            t.ButtonGroupItem(
+                                t.LiteralText("Restore"),
+                                on_click=True,
+                                when_field="status",
+                                when_equals="archived",
+                                disabled_field="isPending",
+                            ),
+                            t.ButtonGroupItem(
+                                t.LiteralText("Delete"),
+                                on_click=True,
+                                when_field="status",
+                                when_equals="archived",
+                                disabled_field="isPending",
+                            ),
+                        ),
+                    ),
+                    value=False,
+                ),
+                t.Column(
+                    "Promote",
+                    kind=t.ColumnKind(
+                        "Button",
+                        label=t.LiteralText("Promote"),
+                        on_click=True,
+                        when_field="canPromote",
+                        disabled_field="isPending",
+                        label_field="promoteLabel",
+                    ),
+                    value=False,
+                ),
+            ),
+            row_key_field="name",
+        ),
+    ),
     # Phase 2334 — `on_read` is the authored declaration of the read handler.
     "btn-read-workbook": lambda: t.UiNode(
         "btn-read-workbook",
@@ -505,3 +615,28 @@ def test_an_authored_nested_cell_is_the_opaque_sentinel_the_decoder_also_writes(
     decoded = decode_node(json.dumps(_with_row_feed(document, [{**row, "note": nested} for row in rows])))
     assert isinstance(decoded, Ok), decoded
     assert _row_feed_of(json.loads(encode_node(decoded.value))) == json.loads(authored)
+
+
+def test_row_varying_action_cells_render_ssr() -> None:
+    from fuaran_ui.renderer import render_html
+
+    raw = (CORPUS_ROOT / "nodes" / "grid-row-varying-actions.json").read_text(encoding="utf-8")
+    decoded = decode_node(raw)
+    assert isinstance(decoded, Ok), decoded
+    html = render_html(decoded.value)
+    assert (
+        '<span class="fuaran-grid-cell-button-group">'
+        '<button class="fuaran-grid-cell-button">Archive</button></span>' in html
+    )
+    assert '<td class="fuaran-grid-cell"><button class="fuaran-grid-cell-button">Promote now</button></td>' in html
+    assert (
+        '<span class="fuaran-grid-cell-button-group">'
+        '<button class="fuaran-grid-cell-button" disabled="">Archiving...</button></span>' in html
+    )
+    assert (
+        '<span class="fuaran-grid-cell-button-group">'
+        '<button class="fuaran-grid-cell-button">Restore</button>'
+        '<button class="fuaran-grid-cell-button">Delete</button></span>' in html
+    )
+    assert '<span class="fuaran-grid-cell-button-group"></span>' in html
+    assert html.count('<td class="fuaran-grid-cell"></td>') == 3

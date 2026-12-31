@@ -200,6 +200,7 @@ KNOWN_HOST_DIVERGENCES: dict[str, str] = {
 # for it. The set is self-retiring: once a regenerated golden covers one, the coverage test
 # below fails until it is dropped here.
 AWAITING_REFERENCE: dict[str, str] = {
+    "grid-row-varying-actions": "DataGrid row-varying action cells, added in Phase 3363 (D107)",
     "table-row-action": "StaticRows.rowAction, added in Phase 2549 (D105)",
     "callout-on-dismiss-1": "Callout.onDismiss, added in Phase 2538 (D104)",
     "toggle-switch-1": "standalone Toggle (Switch), added in Phase 2538 (D104)",

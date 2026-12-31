@@ -1,0 +1,1 @@
+{"id":"r-3363-b1","kind":{"$type":"DataGrid","columns":[{"kind":{"$type":"Button","label":"Archive","whenField":""},"label":"Actions"}],"rowKeyField":"id","source":{"$type":"State","key":"rows"}}}

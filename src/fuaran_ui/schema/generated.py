@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "027dc473b30d7aa7a3ad0b41f06d76d29abe60b67152badabb7f41d574fb139c"
+IDL_SHA256 = "2fb60fea0ac09330301dc3541a3a3fd6dc5713af7111305b95ec0db3055136ba"
 IDL_VERSION = 1
 
 
@@ -998,6 +998,10 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
     "ButtonGroupItem": (
         F("label", "required", T_union_TextSource),
         F("onClick", "optional", T_fn),
+        F("whenField", "optional", T_str),
+        F("whenEquals", "optional", T_str),
+        F("disabledField", "optional", T_str),
+        F("labelField", "optional", T_str),
     ),
     "ChartHandle": (
         F("label", "required", T_union_TextSource),
@@ -1544,6 +1548,10 @@ UNION_CASE_FIELDS: dict[str, dict[str, tuple[F, ...]]] = {
         "Button": (
             F("label", "required", T_union_TextSource),
             F("onClick", "optional", T_fn),
+            F("whenField", "optional", T_str),
+            F("whenEquals", "optional", T_str),
+            F("disabledField", "optional", T_str),
+            F("labelField", "optional", T_str),
         ),
         "ButtonGroup": (F("buttons", "required", T_list_record_ButtonGroupItem),),
         "Link": (

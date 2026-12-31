@@ -3309,11 +3309,25 @@ _BINDING_DECODERS: dict[str, FieldDecoder] = {
     "list<record:SelectOption>": _decode_binding_select_options,
     "list<record:MapMarker>": _decode_binding_marker_seq,
 }
+
+
 #: Lists, by the spelling of their element type.
+def _decode_waterfall_steps(value: object, path: str) -> Value:
+    """Phase 2656 (D106) — ``Chart.steps``: a Waterfall's step roles (`key` and `WaterfallStepKind`)."""
+    kinds = _g.ENUM_SETS["WaterfallStepKind"]
+    for i, item in enumerate(_expect_array(value, path)):
+        at = f"{path}[{i}]"
+        o = _expect_object(item, at)
+        _expect_string(_require(o, "key", at), f"{at}.key")
+        _enum(_require(o, "kind", at), f"{at}.kind", kinds, "WaterfallStepKind")
+    return _structural(value, _g.T("list", of=_g.T("record", "WaterfallStep")), path)
+
+
 _LIST_DECODERS: dict[str, FieldDecoder] = {
     "node": _decode_children,
     "str": _decode_string_list,
     "int": _decode_int_array,
+    "float": _decode_float_array,
     "union:TextSource": _decode_text_source_array,
     "union:Shape": _decode_shape_array,
     "record:TreeItem": _decode_tree_items,
@@ -3324,6 +3338,7 @@ _LIST_DECODERS: dict[str, FieldDecoder] = {
     "record:SrcSetEntry": _decode_srcset,
     "record:DrawingHandle": _decode_drawing_handles,
     "record:KeyBinding": _decode_box_key_bindings,
+    "record:WaterfallStep": _decode_waterfall_steps,
     "enum:EmbedPermission": _decode_permissions,
 }
 _SCALAR_DECODERS: dict[str, FieldDecoder] = {

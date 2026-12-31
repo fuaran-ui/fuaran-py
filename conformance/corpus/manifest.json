@@ -2319,6 +2319,15 @@
       "description": "Visualisation/Chart (Phase 3131 — Choropleth: regions)"
     },
     {
+      "id": "chart-correspondence-map",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-correspondence-map.json",
+      "expectedFile": "nodes/chart-correspondence-map.json",
+      "description": "Visualisation/Chart (Phase 2656 — CorrespondenceMap: row/column association plane)"
+    },
+    {
       "id": "chart-data-labels",
       "kind": "node-round-trip",
       "since": "0.26.0",
@@ -2337,6 +2346,15 @@
       "description": "Visualisation/Chart (Phase 3127 — Donut: innerRadius and centreLabel)"
     },
     {
+      "id": "chart-dumbbell",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-dumbbell.json",
+      "expectedFile": "nodes/chart-dumbbell.json",
+      "description": "Visualisation/Chart (Phase 2656 — Dumbbell: paired gap comparison)"
+    },
+    {
       "id": "chart-exploration",
       "kind": "node-round-trip",
       "since": "0.125.0",
@@ -2353,6 +2371,15 @@
       "inputFile": "nodes/chart-exportable-1.json",
       "expectedFile": "nodes/chart-exportable-1.json",
       "description": "Visualisation/Chart (Phase 2768 exportable, the only new member)"
+    },
+    {
+      "id": "chart-fan",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-fan.json",
+      "expectedFile": "nodes/chart-fan.json",
+      "description": "Visualisation/Chart (Phase 2656 — Fan: mirrored share comparison)"
     },
     {
       "id": "chart-handle-x",
@@ -2389,6 +2416,15 @@
       "inputFile": "nodes/chart-legend-position.json",
       "expectedFile": "nodes/chart-legend-position.json",
       "description": "Visualisation/Chart (Phase 880 — legendPosition: the legend's declared edge)"
+    },
+    {
+      "id": "chart-nested-funnel",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-nested-funnel.json",
+      "expectedFile": "nodes/chart-nested-funnel.json",
+      "description": "Visualisation/Chart (Phase 2656 — NestedFunnel: ordered stages and conversion base)"
     },
     {
       "id": "chart-normalized",
@@ -2445,6 +2481,15 @@
       "description": "Visualisation/Chart (Phase 3126 — series stated one by one: mark, axis, stack, interval, role and fact)"
     },
     {
+      "id": "chart-slope",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-slope.json",
+      "expectedFile": "nodes/chart-slope.json",
+      "description": "Visualisation/Chart (Phase 2656 — Slope: two-period entity movement)"
+    },
+    {
       "id": "chart-state-rows",
       "kind": "node-round-trip",
       "since": "0.12.0",
@@ -2488,6 +2533,15 @@
       "inputFile": "nodes/chart-value-format.json",
       "expectedFile": "nodes/chart-value-format.json",
       "description": "Visualisation/Chart (Phase 876 — valueFormat: the value axis's declared number format)"
+    },
+    {
+      "id": "chart-waterfall",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/chart-waterfall.json",
+      "expectedFile": "nodes/chart-waterfall.json",
+      "description": "Visualisation/Chart (Phase 2656 — Waterfall: additive step bridge)"
     },
     {
       "id": "code-1",
@@ -6793,6 +6847,16 @@
       "description": "A Chart curve no line has (Phase 3127)"
     },
     {
+      "id": "reject-chart-funnel-base-unknown",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-funnel-base-unknown.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.funnelBase",
+      "description": "A NestedFunnel funnelBase outside Reach | Conversion (Phase 2656)"
+    },
+    {
       "id": "reject-chart-groupfield-list",
       "kind": "reject",
       "since": "0.125.0",
@@ -6861,6 +6925,16 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.handles",
       "description": "A Chart handles written as one handle, not a list of them (Phase 3129)"
+    },
+    {
+      "id": "reject-chart-inertia-text",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-inertia-text.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.inertia[1]",
+      "description": "A CorrespondenceMap inertia share written as formatted text rather than a number (Phase 2656)"
     },
     {
       "id": "reject-chart-innerradius-string",
@@ -6991,6 +7065,26 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.viewportStateKey",
       "description": "A Chart viewportStateKey holding a window rather than the name of the State key that holds one (Phase 3128)"
+    },
+    {
+      "id": "reject-chart-waterfall-step-kind-unknown",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-waterfall-step-kind-unknown.json",
+      "expectedErrorCode": "UNKNOWN_DU_CASE",
+      "expectedPath": "$.kind.steps[0].kind",
+      "description": "A Waterfall step kind outside Start | Delta | Subtotal | Total (Phase 2656)"
+    },
+    {
+      "id": "reject-chart-waterfall-step-no-key",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-chart-waterfall-step-no-key.json",
+      "expectedErrorCode": "MISSING_FIELD",
+      "expectedPath": "$.kind.steps[0].key",
+      "description": "A Waterfall step entry missing its required key (Phase 2656)"
     },
     {
       "id": "reject-chart-yscale-string",

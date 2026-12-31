@@ -16,6 +16,7 @@ from typing import TypeGuard, cast
 
 from ..charts import (
     MARK_KINDS,
+    PROMOTED_KINDS,
     ChartSpec,
     _string_of,
     _try_parse_day,
@@ -26,7 +27,7 @@ from ..charts import (
     mark_field_problem,
     scale_problem,
 )
-from ..charts.mark_rows import mark_rows_problem, region_problem
+from ..charts.mark_rows import mark_rows_problem, promoted_spec_problem, region_problem
 from ..emission_grammar import find_src_doc_unsafe_reason, is_fuaran_custom_property_name, is_safe_theme_scope_value
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import Position, Slot, slots
@@ -828,7 +829,7 @@ def _check_chart_annotations(kind: Obj, path: str, findings: list[Finding]) -> N
     # so there is no axis form for an address to match or mismatch, and a code
     # that fired on one would report the absence of a space rather than a defect.
     chart_kind = kind.fields.get("kind")
-    if chart_kind in ("Pie", "Donut", "Treemap", "Sankey", "Choropleth"):
+    if chart_kind in ("Pie", "Donut") or chart_kind in MARK_KINDS or chart_kind in PROMOTED_KINDS:
         return
 
     # A continuous axis of dates, or of instants (Phase 3127): the first discards an
@@ -1039,7 +1040,9 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
 
     # FUARAN089 (Warning) — `stacked` is dead intent outside Bar/Area.
     if kind.fields.get("stacked") is True and (
-        chart_kind in MARK_KINDS or chart_kind in ("Line", "Scatter", "Pie", "Donut", "Histogram")
+        chart_kind in MARK_KINDS
+        or chart_kind in PROMOTED_KINDS
+        or chart_kind in ("Line", "Scatter", "Pie", "Donut", "Histogram")
     ):
         findings.append(
             Finding(
@@ -1068,10 +1071,10 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
     # (Phase 3131) is given to draw: its columns, its regions, and its rows where they are in
     # the tree.
     def refuse_marks(at: str, problem: str) -> None:
-        phase = 3131 if chart_kind == "Choropleth" else 3130
+        phase = 2656 if chart_kind in PROMOTED_KINDS else (3131 if chart_kind == "Choropleth" else 3130)
         findings.append(Finding("FUARAN218", at, f"chart '{node.id}' {problem} (Phase {phase})"))
 
-    marks = spec if spec is not None and spec.kind in MARK_KINDS else None
+    marks = spec if spec is not None and spec.kind in MARK_KINDS | PROMOTED_KINDS else None
     if marks is not None:
         if ends_on_time(marks) and marks.value_format is not None:
             refuse_marks(
@@ -1080,11 +1083,14 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
             )
         columns = mark_field_problem(marks)
         outlines = region_problem(marks) if marks.series is None else None
+        promoted_spec = promoted_spec_problem(marks) if marks.series is None else None
         rows = _static_rows(kind)
         if columns is not None:
             refuse_marks(f"{path}.yFields", columns)
         elif outlines is not None:
             refuse_marks(f"{path}.regions", outlines)
+        elif promoted_spec is not None:
+            refuse_marks(f"{path}.{promoted_spec[0]}", promoted_spec[1])
         elif rows is not None:
             held = mark_rows_problem(marks, rows)
             if held is not None:
@@ -1163,7 +1169,11 @@ def _check_chart(node: Node, kind: Obj, path: str, findings: list[Finding]) -> N
         # Without the narrowing a correctly-authored time-series scatter would
         # raise a mismatch about the very column it declared.
         # A bin starts at a number, whatever the chart declares its x to mean (Phase 3127).
-        ground(x_field, require_numeric=chart_kind == "Histogram" or (chart_kind == "Scatter" and not temporal_x))
+        ground(
+            x_field,
+            require_numeric=chart_kind in ("Histogram", "CorrespondenceMap")
+            or (chart_kind == "Scatter" and not temporal_x),
+        )
     # yFields[0] is a Heatmap's categorical row field and the node a Sankey's flow goes to:
     # a name on both, grounded (FUARAN086) and not required to be a number (FUARAN087). A
     # range bar's ends on an axis of dates are dates (Phase 3130).

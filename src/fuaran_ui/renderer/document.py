@@ -762,6 +762,7 @@ class _MarkdownRenderer:
             _WITHHELD_WORD,
             MARK_KINDS,
             MAX_SERIES,
+            PROMOTED_KINDS,
             _heatmap_cell_rows,
             _is_withheld_row,
             chart_spec_of,
@@ -789,7 +790,7 @@ class _MarkdownRenderer:
             # Phase 3126 — the series stated one by one, a column once.
             named = [s.fields.get("field") for s in stated.items if isinstance(s, Obj)]
             y_fields = list(dict.fromkeys(f for f in named if isinstance(f, str)))
-        elif kind in MARK_KINDS and (spec := chart_spec_of(kind, fields)) is not None:
+        elif kind in MARK_KINDS | PROMOTED_KINDS and (spec := chart_spec_of(kind, fields)) is not None:
             # Phase 3130 — what names each mark, and then what it is worth.
             leading, y_fields = list(mark_names(spec)), list(mark_values(spec))
         elif not y_fields:

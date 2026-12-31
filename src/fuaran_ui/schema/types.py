@@ -66,6 +66,8 @@ CurveMethod = _g.CurveMethod
 ChartSeriesKind = _g.ChartSeriesKind
 ChartSeriesAxis = _g.ChartSeriesAxis
 ChartSeriesRole = _g.ChartSeriesRole
+FunnelBase = _g.FunnelBase
+WaterfallStepKind = _g.WaterfallStepKind
 #: Sort direction on a :class:`DefaultSort`. Lower-case on the wire, unlike the
 #: capitalised display vocabularies above — the wire's own spelling, not a style.
 SortDirection = _g.SortDirection
@@ -3397,6 +3399,18 @@ class ChartRegion:
         )
 
 
+@dataclass(frozen=True)
+class WaterfallStep:
+    """One step role of a ``Waterfall`` chart (Phase 2656, D106): ``key`` matches a row's
+    ``x_field``, and ``kind`` declares ``Start``, ``Delta``, ``Subtotal`` or ``Total``."""
+
+    key: str
+    kind: WaterfallStepKind
+
+    def to_wire(self) -> Value:
+        return _obj(None, {"key": self.key, "kind": self.kind})
+
+
 # ── The row feed (WIRE_FORMAT.md §5 "Row payloads") ────────────────────────
 #
 # Phase 1960 — "The two encode refusals". A row cell holding an ``int`` outside
@@ -3582,6 +3596,16 @@ class Chart:
     #: Phase 3131 (D96) — the regions a ``Choropleth`` colours, in the order a reader is told
     #: them. A row's ``x_field`` holds the key of the region it is about.
     regions: tuple[ChartRegion, ...] = ()
+    #: Phase 2656 (D106) — six statistical and comparison chart kinds (``Fan``, ``NestedFunnel``,
+    #: ``Dumbbell``, ``Waterfall``, ``Slope``, ``CorrespondenceMap``).
+    series2: str | None = None
+    stages: tuple[str, ...] | None = None
+    funnel_base: FunnelBase | None = None
+    steps: tuple[WaterfallStep, ...] | None = None
+    mover_threshold: float | None = None
+    row_field: str | None = None
+    column_field: str | None = None
+    inertia: tuple[float, ...] | None = None
 
     def to_wire(self) -> Obj:
         return _obj(
@@ -3591,26 +3615,32 @@ class Chart:
                 "binEndField": self.bin_end_field,
                 "brushStateKey": self.brush_state_key,
                 "centreLabel": self.centre_label,
+                "columnField": self.column_field,
                 "curve": self.curve,
                 "dataLabels": self.data_labels,
                 "exportable": True if self.exportable else None,
                 "facetField": self.facet_field,
                 "factField": self.fact_field,
+                "funnelBase": self.funnel_base,
                 "groupField": self.group_field,
                 "handles": list(self.handles) if self.handles else None,
+                "inertia": list(self.inertia) if self.inertia is not None else None,
                 "innerRadius": self.inner_radius,
                 "interval": self.interval,
                 "kind": self.kind,
                 "legendPosition": self.legend_position,
                 "markers": True if self.markers else None,
+                "moverThreshold": self.mover_threshold,
                 "normalized": True if self.normalized else None,
                 "onPointClick": CLOSURE if self.on_point_click else None,
                 "orientation": None if self.orientation == "Vertical" else self.orientation,
                 "outlierField": self.outlier_field,
                 "pathField": self.path_field,
                 "regions": list(self.regions) if self.regions else None,
+                "rowField": self.row_field,
                 "scale": self.scale,
                 "series": list(self.series) if self.series is not None else None,
+                "series2": self.series2,
                 "showNavigator": True if self.show_navigator else None,
                 "sizeField": self.size_field,
                 "sortBy": self.sort_by,
@@ -3618,6 +3648,8 @@ class Chart:
                 # Phase 1585 — omitted-when-false. Every host's decoder restores
                 # `False` on absence, so a grouped chart pays no key for it.
                 "stacked": True if self.stacked else None,
+                "stages": list(self.stages) if self.stages is not None else None,
+                "steps": list(self.steps) if self.steps is not None else None,
                 "subtitle": self.subtitle,
                 "title": self.title,
                 "valueFormat": self.value_format,

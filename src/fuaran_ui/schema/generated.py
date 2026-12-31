@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "5718a64d2c92547b580f045697a5c8ef8cc8cc7d721535e144300c1c1b2c5961"
+IDL_SHA256 = "027dc473b30d7aa7a3ad0b41f06d76d29abe60b67152badabb7f41d574fb139c"
 IDL_VERSION = 1
 
 
@@ -90,6 +90,10 @@ T_record_ChartHandle = T("record", "ChartHandle")
 T_list_record_ChartHandle = T("list", of=T_record_ChartHandle)
 T_record_ChartRegion = T("record", "ChartRegion")
 T_list_record_ChartRegion = T("list", of=T_record_ChartRegion)
+T_enum_FunnelBase = T("enum", "FunnelBase")
+T_record_WaterfallStep = T("record", "WaterfallStep")
+T_list_record_WaterfallStep = T("list", of=T_record_WaterfallStep)
+T_list_float = T("list", of=T_float)
 T_int = T("int")
 T_list_int = T("list", of=T_int)
 T_json = T("json")
@@ -152,7 +156,6 @@ T_union_Binding_list_record_SelectOption = T("union", "Binding", args=(T_list_re
 T_union_Binding_list_str = T("union", "Binding", args=(T_list_str,))
 T_record_SelectOptionGroup = T("record", "SelectOptionGroup")
 T_list_record_SelectOptionGroup = T("list", of=T_record_SelectOptionGroup)
-T_list_float = T("list", of=T_float)
 T_union_Binding_list_float = T("union", "Binding", args=(T_list_float,))
 T_record_SwitchCase = T("record", "SwitchCase")
 T_list_record_SwitchCase = T("list", of=T_record_SwitchCase)
@@ -206,6 +209,7 @@ T_record_RowAction = T("record", "RowAction")
 T_list_record_RowAction = T("list", of=T_record_RowAction)
 T_list_list_union_TextSource = T("list", of=T_list_union_TextSource)
 T_enum_TrackKind = T("enum", "TrackKind")
+T_enum_WaterfallStepKind = T("enum", "WaterfallStepKind")
 T_list_union_Action = T("list", of=T_union_Action)
 T_record_InvokeArg = T("record", "InvokeArg")
 T_list_record_InvokeArg = T("list", of=T_record_InvokeArg)
@@ -272,6 +276,12 @@ ChartKind = Literal[
     "Treemap",
     "Sankey",
     "Choropleth",
+    "Fan",
+    "NestedFunnel",
+    "Dumbbell",
+    "Waterfall",
+    "Slope",
+    "CorrespondenceMap",
 ]
 ChartLegendPosition = Literal["Top", "Right", "Bottom", "None", "EndsWithSeries"]
 ChartSeriesAxis = Literal["Primary", "Secondary"]
@@ -289,6 +299,7 @@ EmbedPermission = Literal["AllowScripts", "AllowSameOrigin", "AllowForms", "Allo
 Emphasis = Literal["Quiet", "Normal", "Loud"]
 FileReadEncoding = Literal["Text", "Base64", "DataUrl"]
 FontVoice = Literal["Default", "Display", "Structural"]
+FunnelBase = Literal["Reach", "Conversion"]
 HashStrictness = Literal["StrictReplay", "AdvisoryWarning", "Enforced"]
 HostEffect = Literal["Pure", "ReadsHost", "WritesHost"]
 IconSize = Literal["Small", "Medium", "Large"]
@@ -329,6 +340,7 @@ ToggleAppearance = Literal["Switch", "Checkbox"]
 ToneVariant = Literal["Default", "Subdued", "Brand", "Success", "Warning", "Critical", "Info"]
 TrackKind = Literal["Subtitles", "Captions", "Descriptions", "Chapters"]
 TrendPolarity = Literal["HigherIsBetter", "LowerIsBetter"]
+WaterfallStepKind = Literal["Start", "Delta", "Subtotal", "Total"]
 
 #: Every enum's wire cases, in declaration order.
 ENUM_CASES: dict[str, tuple[str, ...]] = {
@@ -352,6 +364,12 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
         "Treemap",
         "Sankey",
         "Choropleth",
+        "Fan",
+        "NestedFunnel",
+        "Dumbbell",
+        "Waterfall",
+        "Slope",
+        "CorrespondenceMap",
     ),
     "ChartLegendPosition": ("Top", "Right", "Bottom", "None", "EndsWithSeries"),
     "ChartSeriesAxis": ("Primary", "Secondary"),
@@ -369,6 +387,7 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
     "Emphasis": ("Quiet", "Normal", "Loud"),
     "FileReadEncoding": ("Text", "Base64", "DataUrl"),
     "FontVoice": ("Default", "Display", "Structural"),
+    "FunnelBase": ("Reach", "Conversion"),
     "HashStrictness": ("StrictReplay", "AdvisoryWarning", "Enforced"),
     "HostEffect": ("Pure", "ReadsHost", "WritesHost"),
     "IconSize": ("Small", "Medium", "Large"),
@@ -409,6 +428,7 @@ ENUM_CASES: dict[str, tuple[str, ...]] = {
     "ToneVariant": ("Default", "Subdued", "Brand", "Success", "Warning", "Critical", "Info"),
     "TrackKind": ("Subtitles", "Captions", "Descriptions", "Chapters"),
     "TrendPolarity": ("HigherIsBetter", "LowerIsBetter"),
+    "WaterfallStepKind": ("Start", "Delta", "Subtotal", "Total"),
 }
 
 #: The host-language spellings of the enums whose wire tokens are not PascalCase.
@@ -646,6 +666,14 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("outlierField", "optional", T_str),
         F("groupField", "optional", T_str),
         F("regions", "omitDefault", T_list_record_ChartRegion, default=[]),
+        F("series2", "optional", T_str),
+        F("stages", "optional", T_list_str),
+        F("funnelBase", "optional", T_enum_FunnelBase),
+        F("steps", "optional", T_list_record_WaterfallStep),
+        F("moverThreshold", "optional", T_float),
+        F("rowField", "optional", T_str),
+        F("columnField", "optional", T_str),
+        F("inertia", "optional", T_list_float),
         F("onPointClick", "optional", T_fn),
     ),
     "CodeBlock": (
@@ -1230,6 +1258,10 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("minX", "required", T_float),
         F("minY", "required", T_float),
         F("width", "required", T_float),
+    ),
+    "WaterfallStep": (
+        F("key", "required", T_str),
+        F("kind", "required", T_enum_WaterfallStepKind),
     ),
 }
 

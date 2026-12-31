@@ -295,7 +295,29 @@
         "RangeBar",
         "Treemap",
         "Sankey",
-        "Choropleth"
+        "Choropleth",
+        "Fan",
+        "NestedFunnel",
+        "Dumbbell",
+        "Waterfall",
+        "Slope",
+        "CorrespondenceMap"
+      ]
+    },
+    "FunnelBase": {
+      "type": "string",
+      "enum": [
+        "Reach",
+        "Conversion"
+      ]
+    },
+    "WaterfallStepKind": {
+      "type": "string",
+      "enum": [
+        "Start",
+        "Delta",
+        "Subtotal",
+        "Total"
       ]
     },
     "ChartLegendPosition": {
@@ -11366,6 +11388,61 @@
             "$ref": "#/$defs/ChartRegion"
           }
         },
+        "series2": {
+          "type": "string"
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "funnelBase": {
+          "$ref": "#/$defs/FunnelBase"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WaterfallStep"
+          }
+        },
+        "moverThreshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "NaN",
+                "Infinity",
+                "-Infinity"
+              ]
+            }
+          ]
+        },
+        "rowField": {
+          "type": "string"
+        },
+        "columnField": {
+          "type": "string"
+        },
+        "inertia": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "NaN",
+                  "Infinity",
+                  "-Infinity"
+                ]
+              }
+            ]
+          }
+        },
         "onPointClick": {
           "const": "<closure>"
         }
@@ -12014,6 +12091,21 @@
       "required": [
         "key",
         "outline"
+      ]
+    },
+    "WaterfallStep": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/WaterfallStepKind"
+        }
+      },
+      "required": [
+        "key",
+        "kind"
       ]
     },
     "MapMarker": {

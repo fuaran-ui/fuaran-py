@@ -1,0 +1,1 @@
+{"id":"chart-dumbbell","kind":{"$type":"Chart","kind":"Dumbbell","orientation":"Horizontal","series2":"followup","source":{"$type":"Query","name":"gaps"},"xField":"attribute","yFields":["baseline"]}}

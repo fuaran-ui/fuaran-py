@@ -1,0 +1,1 @@
+{"id":"chart-waterfall","kind":{"$type":"Chart","kind":"Waterfall","source":{"$type":"Query","name":"bridge"},"steps":[{"key":"Opening","kind":"Start"},{"key":"Operating","kind":"Subtotal"},{"key":"Closing","kind":"Total"}],"xField":"step","yFields":["amount"]}}

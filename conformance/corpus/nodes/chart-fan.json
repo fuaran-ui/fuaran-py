@@ -1,0 +1,1 @@
+{"id":"chart-fan","kind":{"$type":"Chart","centreLabel":"Share","kind":"Fan","series2":"cohortB","source":{"$type":"Query","name":"shares"},"xField":"segment","yFields":["cohortA"]}}

@@ -1568,6 +1568,14 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         show_navigator: bool = False,
         handles: Sequence[t.ChartHandle] = (),
         regions: Sequence[t.ChartRegion] = (),
+        series2: str | None = None,
+        stages: Sequence[str] | None = None,
+        funnel_base: t.FunnelBase | None = None,
+        steps: Sequence[t.WaterfallStep] | None = None,
+        mover_threshold: float | None = None,
+        row_field: str | None = None,
+        column_field: str | None = None,
+        inertia: Sequence[float] | None = None,
     ) -> UiNode:
         """Every slot past ``stacked`` is ABSENT (or at its omitted default) by default, so a chart
         authored before they existed encodes byte-for-byte as it did.
@@ -1659,6 +1667,14 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
             show_navigator=show_navigator,
             handles=tuple(handles),
             regions=tuple(regions),
+            series2=series2,
+            stages=tuple(stages) if stages is not None else None,
+            funnel_base=funnel_base,
+            steps=tuple(steps) if steps is not None else None,
+            mover_threshold=mover_threshold,
+            row_field=row_field,
+            column_field=column_field,
+            inertia=tuple(inertia) if inertia is not None else None,
         )
         return _node(id, spec, accessibility.chart)
 

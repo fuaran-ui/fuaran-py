@@ -1,0 +1,1 @@
+{"id":"chart-nested-funnel","kind":{"$type":"Chart","funnelBase":"Conversion","kind":"NestedFunnel","series2":"benchmark","source":{"$type":"Query","name":"funnel"},"stages":["Aware","Consider","Trial","Repeat"],"xField":"stage","yFields":["primary"]}}

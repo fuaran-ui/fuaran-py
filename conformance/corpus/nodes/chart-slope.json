@@ -1,0 +1,1 @@
+{"id":"chart-slope","kind":{"$type":"Chart","kind":"Slope","moverThreshold":5,"series2":"period2","source":{"$type":"Query","name":"periods"},"xField":"entity","yFields":["period1"]}}

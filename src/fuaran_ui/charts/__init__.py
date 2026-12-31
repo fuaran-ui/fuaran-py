@@ -1636,6 +1636,15 @@ class ChartSpec:
     group_field: str | None = None
     #: Phase 3131 (D96) — the regions a Choropleth colours, each its canonical wire record.
     regions: Sequence[Obj] = ()
+    #: Phase 2656 (D106) — six statistical and comparison chart kinds.
+    series2: str | None = None
+    stages: tuple[str, ...] | None = None
+    funnel_base: str | None = None
+    steps: Sequence[Obj] | None = None
+    mover_threshold: float | None = None
+    row_field: str | None = None
+    column_field: str | None = None
+    inertia: tuple[float, ...] | None = None
     # Phase 876 — the axis-unit mode + gate. NOT wire fields: the chart style is
     # a lowering parameter, so a display-unit convention is the host's choice.
     axis_unit_mode: str = "Words"
@@ -1645,6 +1654,10 @@ class ChartSpec:
 MARK_KINDS = frozenset({"BoxPlot", "RangeBar", "Treemap", "Sankey", "Choropleth"})
 """The kinds drawn from what their rows hold rather than a value a category (Phase 3130, D95;
 Phase 3131, D96)."""
+
+PROMOTED_KINDS = frozenset({"Fan", "NestedFunnel", "Dumbbell", "Waterfall", "Slope", "CorrespondenceMap"})
+"""Phase 2656 (D106) — six statistical and comparison chart kinds, validated pre-emit (FUARAN217 /
+FUARAN218) and rendered as the declared chart placeholder on this static SSR host."""
 
 LOWERED_KINDS = MARK_KINDS | {"Bar", "Line", "Area", "Scatter", "Pie", "Heatmap", "Donut", "Histogram"}
 """The ``ChartKind``s this module lowers to a real ``Drawing`` (the render
@@ -1767,6 +1780,10 @@ def chart_spec_of(kind: str, fields: dict[str, Value]) -> ChartSpec | None:
     fact_src = fields.get("factField")
     handles_src = fields.get("handles")
     regions_src = fields.get("regions")
+    stages_src = fields.get("stages")
+    steps_src = fields.get("steps")
+    mover_src = fields.get("moverThreshold")
+    inertia_src = fields.get("inertia")
     # Phase 3127 — the analytical forms, carried as declared: the lowering settles
     # which of them the chart draws.
     curve_src = fields.get("curve")
@@ -1815,6 +1832,20 @@ def chart_spec_of(kind: str, fields: dict[str, Value]) -> ChartSpec | None:
         outlier_field=str_field(Obj(None, fields), "outlierField"),
         group_field=str_field(Obj(None, fields), "groupField"),
         regions=[r for r in regions_src.items if isinstance(r, Obj)] if isinstance(regions_src, Arr) else (),
+        series2=str_field(Obj(None, fields), "series2"),
+        stages=tuple(s for s in stages_src.items if isinstance(s, str)) if isinstance(stages_src, Arr) else None,
+        funnel_base=str_field(Obj(None, fields), "funnelBase"),
+        steps=[s for s in steps_src.items if isinstance(s, Obj)] if isinstance(steps_src, Arr) else None,
+        mover_threshold=float(mover_src)
+        if isinstance(mover_src, (int, float)) and not isinstance(mover_src, bool)
+        else None,
+        row_field=str_field(Obj(None, fields), "rowField"),
+        column_field=str_field(Obj(None, fields), "columnField"),
+        inertia=tuple(
+            float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else math.nan for v in inertia_src.items
+        )
+        if isinstance(inertia_src, Arr)
+        else None,
         handles=[h for h in handles_src.items if isinstance(h, Obj)] if isinstance(handles_src, Arr) else (),
     )
 
@@ -1831,6 +1862,8 @@ def mark_names(spec: ChartSpec) -> tuple[str, ...]:
     row still says these."""
     if spec.kind == "Treemap" and spec.group_field is not None:
         return spec.group_field, spec.x_field
+    if spec.kind == "CorrespondenceMap":
+        return tuple(f for f in (spec.row_field, spec.column_field) if f)
     return (spec.x_field, *spec.y_fields[:1]) if spec.kind == "Sankey" else (spec.x_field,)
 
 
@@ -1838,6 +1871,10 @@ def mark_values(spec: ChartSpec) -> tuple[str, ...]:
     """The columns that hold what a mark is worth, in the same order."""
     if spec.kind == "Sankey":
         return tuple(spec.y_fields[1:])
+    if spec.kind in ("Fan", "NestedFunnel", "Dumbbell", "Slope"):
+        return (*spec.y_fields, *((spec.series2,) if spec.series2 else ()))
+    if spec.kind == "CorrespondenceMap":
+        return (spec.x_field, *spec.y_fields)
     outliers = (spec.outlier_field,) if spec.kind == "BoxPlot" and spec.outlier_field is not None else ()
     return (*spec.y_fields, *outliers)
 
@@ -1861,6 +1898,19 @@ _MARK_COLUMNS: Mapping[str, tuple[int, str]] = {
         "a flow has an end and a size, so name the columns of its target and its value, in that order",
     ),
     "Choropleth": (1, "a region has one fill, so name the one column that holds its value"),
+    "Fan": (1, "a fan chart compares one primary share column in yFields against series2"),
+    "NestedFunnel": (
+        1,
+        "a nested funnel reads one primary stage-value column in yFields "
+        "(and an optional comparison column in series2)",
+    ),
+    "Dumbbell": (1, "a dumbbell chart pairs one primary value column in yFields with series2"),
+    "Waterfall": (1, "a waterfall reads one signed step-value column in yFields"),
+    "Slope": (1, "a slope chart pairs one first-period column in yFields with series2"),
+    "CorrespondenceMap": (
+        1,
+        "a correspondence map places Dimension 1 in xField and Dimension 2 in the one column of yFields",
+    ),
 }
 """How many value columns each of the five reads, and what they are."""
 
@@ -2013,7 +2063,7 @@ def _is_time_scale(spec: ChartSpec) -> bool:
 def _draws_time_axis(spec: ChartSpec) -> bool:
     """Whether the chart draws its x column on such an axis: a slice has none, and a bin has
     its own."""
-    return spec.kind not in MARK_KINDS | {"Pie", "Donut", "Histogram"} and _is_time_scale(spec)
+    return spec.kind not in MARK_KINDS | PROMOTED_KINDS | {"Pie", "Donut", "Histogram"} and _is_time_scale(spec)
 
 
 def _time_place(spec: ChartSpec, iso: str) -> int | None:
@@ -2069,8 +2119,19 @@ def _on_logarithm(scale: Mapping[str, object] | None) -> bool:
 
 def _place_problem(spec: ChartSpec) -> str | None:
     """Why the chart has nothing a handle could move along."""
-    words = {"BoxPlot": "box plot", "RangeBar": "range bar", "Sankey": "flow diagram", "Choropleth": "map"}
-    if spec.kind in MARK_KINDS or spec.kind in ("Pie", "Donut", "Heatmap"):
+    words = {
+        "BoxPlot": "box plot",
+        "RangeBar": "range bar",
+        "Sankey": "flow diagram",
+        "Choropleth": "map",
+        "Fan": "fan",
+        "NestedFunnel": "funnel",
+        "Dumbbell": "dumbbell",
+        "Waterfall": "waterfall",
+        "Slope": "slope chart",
+        "CorrespondenceMap": "correspondence map",
+    }
+    if spec.kind in MARK_KINDS | PROMOTED_KINDS or spec.kind in ("Pie", "Donut", "Heatmap"):
         return f"has nothing to move on a {words.get(spec.kind, spec.kind.lower())}"
     if spec.facet_field is not None:
         return "cannot move on a faceted chart, which has an axis in every panel"

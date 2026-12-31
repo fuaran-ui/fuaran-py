@@ -2062,6 +2062,78 @@ def _authored() -> dict[str, t.UiNode]:
                 ],
             )
         ),
+        "chart-fan": node.bare(
+            fuaran.chart(
+                "chart-fan",
+                source=t.Query("shares"),
+                x_field="segment",
+                y_fields=["cohortA"],
+                kind="Fan",
+                series2="cohortB",
+                centre_label="Share",
+            )
+        ),
+        "chart-nested-funnel": node.bare(
+            fuaran.chart(
+                "chart-nested-funnel",
+                source=t.Query("funnel"),
+                x_field="stage",
+                y_fields=["primary"],
+                kind="NestedFunnel",
+                stages=["Aware", "Consider", "Trial", "Repeat"],
+                funnel_base="Conversion",
+                series2="benchmark",
+            )
+        ),
+        "chart-dumbbell": node.bare(
+            fuaran.chart(
+                "chart-dumbbell",
+                source=t.Query("gaps"),
+                x_field="attribute",
+                y_fields=["baseline"],
+                kind="Dumbbell",
+                series2="followup",
+                orientation="Horizontal",
+            )
+        ),
+        "chart-waterfall": node.bare(
+            fuaran.chart(
+                "chart-waterfall",
+                source=t.Query("bridge"),
+                x_field="step",
+                y_fields=["amount"],
+                kind="Waterfall",
+                steps=[
+                    t.WaterfallStep("Opening", "Start"),
+                    t.WaterfallStep("Operating", "Subtotal"),
+                    t.WaterfallStep("Closing", "Total"),
+                ],
+            )
+        ),
+        "chart-slope": node.bare(
+            fuaran.chart(
+                "chart-slope",
+                source=t.Query("periods"),
+                x_field="entity",
+                y_fields=["period1"],
+                kind="Slope",
+                series2="period2",
+                mover_threshold=5,
+            )
+        ),
+        "chart-correspondence-map": node.bare(
+            fuaran.chart(
+                "chart-correspondence-map",
+                source=t.Query("biplot"),
+                x_field="dim1",
+                y_fields=["dim2"],
+                kind="CorrespondenceMap",
+                row_field="rowEntity",
+                column_field="colEntity",
+                inertia=[0.62, 0.24],
+                path_field="ringOrder",
+            )
+        ),
         "chart-scales-and-curve": node.bare(
             fuaran.chart(
                 "chart-scales-and-curve",

@@ -183,8 +183,17 @@
         "Choropleth": {
           "doc": "A map of regions, each filled by the bin its row's value falls in; see `regions` and `scale`. For places marked on a map of the world, see the `Map` kind."
         },
+        "CorrespondenceMap": {
+          "doc": "Shared-axis 2-D biplot of row entities (`rowField`) and column entities (`columnField`) around `(0, 0)`, with optional axis `inertia` shares and `pathField` closed fidelity ring."
+        },
         "Donut": {
           "doc": "A pie chart with a hole, which can hold the total."
+        },
+        "Dumbbell": {
+          "doc": "Paired series (`yFields[0]` and `series2`) joined per category with signed gap readout, supporting `sortBy`, `interval`, and `orientation`."
+        },
+        "Fan": {
+          "doc": "Two share series (`yFields[0]` clockwise on the right, `series2` mirrored anticlockwise on the left) across equal-angle radial slots with wedge annular area proportional to value, around an optional `centreLabel` hub."
         },
         "Heatmap": {
           "doc": "A heatmap."
@@ -194,6 +203,9 @@
         },
         "Line": {
           "doc": "A line chart."
+        },
+        "NestedFunnel": {
+          "doc": "Strictly nested monotonic stages (`0 <= s_{i+1} <= s_i`), drawn by cumulative `Reach` or step `Conversion` (`funnelBase`) with an optional `series2` reference-entity outline."
         },
         "Pie": {
           "doc": "A pie chart."
@@ -207,8 +219,14 @@
         "Scatter": {
           "doc": "A scatter plot."
         },
+        "Slope": {
+          "doc": "Two-period comparison (`yFields[0]` left spine, `series2` right spine), one line per entity with movers highlighted (`moverThreshold`)."
+        },
         "Treemap": {
           "doc": "Tiles whose areas are their values, in at most one level of groups; see `groupField`."
+        },
+        "Waterfall": {
+          "doc": "Additive signed steps summing to reconciled `Subtotal` and `Total` checkpoints (`steps`)."
         }
       },
       "cases": [
@@ -224,7 +242,13 @@
         "RangeBar",
         "Treemap",
         "Sankey",
-        "Choropleth"
+        "Choropleth",
+        "Fan",
+        "NestedFunnel",
+        "Dumbbell",
+        "Waterfall",
+        "Slope",
+        "CorrespondenceMap"
       ],
       "name": "ChartKind"
     },
@@ -620,6 +644,24 @@
         "Structural"
       ],
       "name": "FontVoice"
+    },
+    {
+      "annotations": {
+        "doc": "Which denominator a `NestedFunnel` measures and draws each stage against."
+      },
+      "caseAnnotations": {
+        "Conversion": {
+          "doc": "Conditional step conversion from the stage immediately above (`s_i / s_{i-1}`), drawn as concentric polar conversion rings."
+        },
+        "Reach": {
+          "doc": "Cumulative reach as a share of the top entry stage (`s_i / s_0`), drawn as nested area-proportional discs. The default when `funnelBase` is omitted."
+        }
+      },
+      "cases": [
+        "Reach",
+        "Conversion"
+      ],
+      "name": "FunnelBase"
     },
     {
       "annotations": {
@@ -1345,6 +1387,32 @@
         "LowerIsBetter"
       ],
       "name": "TrendPolarity"
+    },
+    {
+      "annotations": {
+        "doc": "The role a step plays in a `Waterfall` additive decomposition."
+      },
+      "caseAnnotations": {
+        "Delta": {
+          "doc": "A floating signed increment (`running` to `running + value`). The default for any step not listed in `Chart.steps`."
+        },
+        "Start": {
+          "doc": "The opening grounded baseline bar at the first step (`0` to `value`), seeding the running sum."
+        },
+        "Subtotal": {
+          "doc": "An intermediate grounded bar (`0` to `value`) checked to equal the running sum."
+        },
+        "Total": {
+          "doc": "A closing grounded bar (`0` to `value`) checked to equal the running sum."
+        }
+      },
+      "cases": [
+        "Start",
+        "Delta",
+        "Subtotal",
+        "Total"
+      ],
+      "name": "WaterfallStepKind"
     }
   ],
   "harden": {
@@ -2300,6 +2368,113 @@
             "of": {
               "$type": "record",
               "name": "ChartRegion"
+            }
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The second paired or mirrored value column: required on `Fan` (mirrored anticlockwise shares), `Dumbbell` (paired comparison series), and `Slope` (second period spine), and optional on `NestedFunnel` (reference-entity dashed outline). Refused on every other kind (FUARAN172)."
+          },
+          "name": "series2",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The ordered stage ladder of a `NestedFunnel` (matching `xField` keys, at least two distinct stages). Absent reads the stages in row order. Refused on every other kind (FUARAN172)."
+          },
+          "name": "stages",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "str"
+            }
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Whether a `NestedFunnel` measures and draws cumulative share of the top stage (`Reach`, the default when omitted) or step-to-step conversion from the preceding stage (`Conversion`). Refused on every other kind (FUARAN172)."
+          },
+          "name": "funnelBase",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "enum",
+            "name": "FunnelBase"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The step roles (`Start`, `Delta`, `Subtotal`, `Total`) of a `Waterfall`, keyed by `xField`. Unlisted steps default to `Delta`; `Subtotal` and `Total` require exact additive reconciliation with the running sum (FUARAN218). Refused on every other kind (FUARAN172)."
+          },
+          "name": "steps",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "record",
+              "name": "WaterfallStep"
+            }
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Non-negative absolute delta threshold `|v2 - v1| >= threshold` highlighting movers on a `Slope` chart. Absent highlights entities whose absolute movement is at least half the largest observed absolute movement. Refused on every other kind (FUARAN172)."
+          },
+          "name": "moverThreshold",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The column holding contingency-table row-entity names on a `CorrespondenceMap` (required on `CorrespondenceMap`, refused on every other kind via FUARAN172)."
+          },
+          "name": "rowField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The column holding contingency-table column-entity names on a `CorrespondenceMap` (required on `CorrespondenceMap`, refused on every other kind via FUARAN172)."
+          },
+          "name": "columnField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Two-element list `[dim1Share, dim2Share]` of explained inertia shares (`0 < s <= 1`, `s1 + s2 <= 1`) written onto the Dimension 1 and Dimension 2 axis titles of a `CorrespondenceMap`. Refused on every other kind (FUARAN172)."
+          },
+          "name": "inertia",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "float"
             }
           }
         },
@@ -9435,6 +9610,39 @@
         }
       ],
       "name": "ViewBox"
+    },
+    {
+      "annotations": {
+        "doc": "One step-role declaration on a `Waterfall` chart: the step's `xField` key and its `WaterfallStepKind`."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "The `xField` step name this role applies to. Unique within `Chart.steps`."
+          },
+          "name": "key",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Whether this step opens the bridge (`Start`), adds a signed increment (`Delta`), or reconciles the running sum (`Subtotal`, `Total`)."
+          },
+          "name": "kind",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "enum",
+            "name": "WaterfallStepKind"
+          }
+        }
+      ],
+      "name": "WaterfallStep"
     }
   ],
   "unions": [

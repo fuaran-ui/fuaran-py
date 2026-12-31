@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"Chart","columnField":"c","inertia":[0.6,"25%"],"kind":"CorrespondenceMap","rowField":"r","source":{"$type":"Static","value":[]},"xField":"x","yFields":["y"]},"state":{},"style":{"emphasis":"Normal","tone":"Default","weight":"Standard"}}

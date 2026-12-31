@@ -1,0 +1,1 @@
+{"id":"chart-correspondence-map","kind":{"$type":"Chart","columnField":"colEntity","inertia":[0.62,0.24],"kind":"CorrespondenceMap","pathField":"ringOrder","rowField":"rowEntity","source":{"$type":"Query","name":"biplot"},"xField":"dim1","yFields":["dim2"]}}

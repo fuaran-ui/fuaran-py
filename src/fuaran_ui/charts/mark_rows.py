@@ -13,9 +13,11 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
+from ..canonical import format_finite_double
 from ..model import Arr, Obj, Value
 from . import (
     _SUMMARY_MAX_NAME_CHARS,
+    PROMOTED_KINDS,
     ChartSpec,
     _clamp_text,
     _is_withheld_row,
@@ -512,8 +514,254 @@ def mark_rows_problem(spec: ChartSpec, rows: Sequence[Row]) -> str | None:
     read only where it names what they are read by."""
     if spec.series is not None and mark_field_problem(replace(spec, series=None)) is not None:
         return None
+    if spec.kind in PROMOTED_KINDS:
+        if mark_field_problem(spec) is not None or promoted_spec_problem(spec) is not None:
+            return None
+        return _promoted_rows_problem(spec, rows)
     try:
         read_mark_rows(spec, rows)
     except RowProblem as problem:
         return str(problem)
+    return None
+
+
+# ── Six statistical and comparison chart kinds (Phase 2656, D106) ────────────
+
+
+def promoted_spec_problem(spec: ChartSpec) -> tuple[str, str] | None:
+    """``(member, words)`` for a spec-level invariant violated by one of Phase 2656's six kinds."""
+    match spec.kind:
+        case "Fan":
+            if not spec.series2:
+                return (
+                    "series2",
+                    "names no series2; a fan mirrors two share series about its vertical, so name the mirrored "
+                    "column in series2",
+                )
+        case "Dumbbell":
+            if not spec.series2:
+                return (
+                    "series2",
+                    "names no series2; a dumbbell joins two series per category, so name the paired column in series2",
+                )
+        case "Slope":
+            if not spec.series2:
+                return (
+                    "series2",
+                    "names no series2; a slope chart compares two periods per entity, so name the second period "
+                    "in series2",
+                )
+            if spec.mover_threshold is not None and (
+                not math.isfinite(spec.mover_threshold) or spec.mover_threshold < 0.0
+            ):
+                return (
+                    "moverThreshold",
+                    "declares a moverThreshold that is below zero or not a finite number; "
+                    "state a finite threshold >= 0",
+                )
+        case "NestedFunnel":
+            if spec.series2 == "":
+                return ("series2", "declares an empty series2; name the reference entity's column, or drop series2")
+            if spec.stages is not None:
+                if len(spec.stages) < 2:
+                    noun = "stage" if len(spec.stages) == 1 else "stages"
+                    return (
+                        "stages",
+                        f"states {len(spec.stages)} {noun} in stages; a funnel needs at least 2 nested stages",
+                    )
+                if any(s == "" for s in spec.stages):
+                    return ("stages", "states an empty stage name in stages; give every stage a name")
+                counts: dict[str, int] = {}
+                for s in spec.stages:
+                    counts[s] = counts.get(s, 0) + 1
+                dup = next((s for s in spec.stages if counts[s] > 1), None)
+                if dup is not None:
+                    return (
+                        "stages",
+                        f"names stage {_quoted(dup)} {counts[dup]} times in stages; each stage appears once",
+                    )
+        case "Waterfall":
+            if spec.steps is not None:
+                keys = [k if isinstance(k := step.fields.get("key"), str) else "" for step in spec.steps]
+                if any(k == "" for k in keys):
+                    return ("steps", "has a step in steps with no key, which no row can name")
+                step_counts: dict[str, int] = {}
+                for k in keys:
+                    step_counts[k] = step_counts.get(k, 0) + 1
+                dup_key = next((k for k in keys if step_counts[k] > 1), None)
+                if dup_key is not None:
+                    return (
+                        "steps",
+                        f"has {step_counts[dup_key]} entries in steps with the key {_quoted(dup_key)}; "
+                        "each step needs at most one role",
+                    )
+        case "CorrespondenceMap":
+            if not spec.row_field:
+                return (
+                    "rowField",
+                    "names no rowField; a correspondence map plots row and column entities together, so name the "
+                    "row-entity column in rowField",
+                )
+            if not spec.column_field:
+                return (
+                    "columnField",
+                    "names no columnField; a correspondence map plots row and column entities together, so name the "
+                    "column-entity column in columnField",
+                )
+            if spec.inertia is not None:
+                if len(spec.inertia) != 2:
+                    noun = "share" if len(spec.inertia) == 1 else "shares"
+                    return (
+                        "inertia",
+                        f"states {len(spec.inertia)} inertia {noun}; state exactly 2 shares [dim1, dim2]",
+                    )
+                if any(not math.isfinite(s) or not (0.0 < s <= 1.0) for s in spec.inertia):
+                    return (
+                        "inertia",
+                        "states an inertia share outside (0, 1]; each axis explains a positive share at most 1",
+                    )
+                if spec.inertia[0] + spec.inertia[1] > 1.0 + 1e-6:
+                    return (
+                        "inertia",
+                        "states two inertia shares whose sum exceeds 1; the two axes together cannot explain more "
+                        "than 100% of total inertia",
+                    )
+    return None
+
+
+def _duplicate_key_problem(spec: ChartSpec, rows: Sequence[Row], what: str) -> str | None:
+    counts: dict[str, int] = {}
+    for row in rows:
+        key = _string_of(row, spec.x_field)
+        counts[key] = counts.get(key, 0) + 1
+    dup = next((k for k, n in counts.items() if n > 1), None)
+    return None if dup is None else f"has {counts[dup]} rows for {_quoted(dup)}; {what}"
+
+
+def _canonical_sum_text(value: float) -> str:
+    if abs(value) < 1e-12:
+        rounded = 0.0
+    else:
+        mag = math.floor(abs(value) * 1e6 + 0.5) / 1e6
+        rounded = -mag if value < 0.0 else mag
+    return format_finite_double(rounded)
+
+
+def _promoted_rows_problem(spec: ChartSpec, rows: Sequence[Row]) -> str | None:  # noqa: C901, PLR0911, PLR0912
+    primary_field = spec.y_fields[0] if spec.y_fields else ""
+    match spec.kind:
+        case "Fan":
+            dup = _duplicate_key_problem(spec, rows, "a fan gives each category one mirrored pair")
+            if dup is not None:
+                return dup
+            mirrored = spec.series2 or ""
+            for row in rows:
+                if _is_withheld_row(spec.withheld_field, row):
+                    continue
+                name = _string_of(row, spec.x_field)
+                for col in (primary_field, mirrored):
+                    val = _present_value_of(row, col)
+                    if val is not None and val < 0.0:
+                        return (
+                            f"holds the negative share {_string_of(row, col)} for {_quoted(name)}; "
+                            "a fan wedge has no meaning below zero"
+                        )
+            return None
+        case "NestedFunnel":
+            if not rows:
+                return None
+            dup = _duplicate_key_problem(spec, rows, "a funnel gives each stage one row")
+            if dup is not None:
+                return dup
+            indexed = [(_string_of(row, spec.x_field), row) for row in rows]
+            by_key = dict(indexed)
+            if spec.stages is not None:
+                ordered: list[tuple[str, Row]] = []
+                for stage in spec.stages:
+                    if stage not in by_key:
+                        return f"names stage {_quoted(stage)} in stages, which no row holds"
+                    ordered.append((stage, by_key[stage]))
+            else:
+                if len(rows) == 1:
+                    return "has 1 stage; a funnel needs at least 2 nested stages"
+                ordered = indexed
+
+            def check_ladder(col: str) -> str | None:
+                prev: tuple[str, str, float] | None = None
+                for name, row in ordered:
+                    if _is_withheld_row(spec.withheld_field, row):
+                        continue
+                    val = _present_value_of(row, col)
+                    if val is None:
+                        continue
+                    if val < 0.0:
+                        return (
+                            f"holds the negative value {_string_of(row, col)} at stage {_quoted(name)}; "
+                            "a funnel stage cannot be below zero"
+                        )
+                    if prev is not None and val > prev[2] + 1e-9:
+                        return (
+                            f"is not nested: stage {_quoted(name)} ({_string_of(row, col)}) "
+                            f"exceeds earlier stage {_quoted(prev[0])} ({prev[1]})"
+                        )
+                    prev = (name, _string_of(row, col), val)
+                return None
+
+            return check_ladder(primary_field) or (check_ladder(spec.series2) if spec.series2 else None)
+        case "Dumbbell":
+            return _duplicate_key_problem(spec, rows, "a dumbbell gives each category one pair")
+        case "Slope":
+            return _duplicate_key_problem(spec, rows, "a slope chart gives each entity one line")
+        case "Waterfall":
+            dup = _duplicate_key_problem(spec, rows, "a waterfall gives each step one bar")
+            if dup is not None:
+                return dup
+            roles = {
+                step.fields["key"]: step.fields["kind"]
+                for step in (spec.steps or ())
+                if isinstance(step.fields.get("key"), str) and isinstance(step.fields.get("kind"), str)
+            }
+            running = 0.0
+            tainted = False
+            for i, row in enumerate(rows):
+                name = _string_of(row, spec.x_field)
+                role = roles.get(name, "Delta")
+                if role == "Start" and i > 0:
+                    return f"places Start step {_quoted(name)} after the opening step; Start may appear only first"
+                if _is_withheld_row(spec.withheld_field, row):
+                    tainted = True
+                    continue
+                val = _present_value_of(row, primary_field)
+                if val is None:
+                    tainted = True
+                    continue
+                if role == "Start":
+                    running = val
+                    tainted = False
+                elif role == "Delta":
+                    running += val
+                else:
+                    tol = 1e-6 * max(1.0, abs(running), abs(val))
+                    if not tainted and abs(running - val) > tol:
+                        return (
+                            f"does not reconcile at {_quoted(name)}: the steps sum to "
+                            f"{_canonical_sum_text(running)}, not {_string_of(row, primary_field)}"
+                        )
+                    running = val
+                    tainted = False
+            return None
+        case "CorrespondenceMap":
+            row_col = spec.row_field or ""
+            col_col = spec.column_field or ""
+            for row in rows:
+                if _is_withheld_row(spec.withheld_field, row):
+                    continue
+                r_name = _string_of(row, row_col)
+                c_name = _string_of(row, col_col)
+                if r_name and c_name:
+                    return (
+                        f"names both row {_quoted(r_name)} and column {_quoted(c_name)} on one row; "
+                        "give each row either a rowField label or a columnField label"
+                    )
+            return None
     return None

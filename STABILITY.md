@@ -15,6 +15,21 @@ corpus, not by this file.
 
 ## 0.16.0 (draft — the release act sets the version)
 
+### additive (schema, ui, validator) — six statistical and comparison chart kinds (Phase 2656, D106)
+
+- `fuaran_ui.schema.types` gains `FunnelBase` (`"Reach" | "Conversion"`), `WaterfallStepKind`
+  (`"Start" | "Delta" | "Subtotal" | "Total"`), and `WaterfallStep`, widens `ChartKind` with `"Fan"`,
+  `"NestedFunnel"`, `"Dumbbell"`, `"Waterfall"`, `"Slope"`, and `"CorrespondenceMap"`, and adds the optional
+  `series2`, `stages`, `funnel_base`, `steps`, `mover_threshold`, `row_field`, `column_field`, and `inertia`
+  fields on `Chart` (and `fuaran.chart`, WIRE_FORMAT §3.6.53).
+- `fuaran_ui.schema.decode` and `fuaran_ui.schema.encode` round-trip all six chart kinds, `WaterfallStep`, and the
+  eight optional `Chart` members byte-for-byte.
+- `fuaran_ui.validator` extends `FUARAN217` (handle refusal), `FUARAN089` (`stacked` dead-intent warning), `FUARAN087`
+  (numeric `xField` check on `CorrespondenceMap`), and `FUARAN218` (column arity, spec invariants, and static-row
+  contracts) across all six kinds. On this static SSR host the six kinds render the declared `Chart` hydration
+  placeholder (WIRE_FORMAT §11.0). The bundled corpus snapshot, `schema/generated.py`, and
+  `conformance/host-capability-manifest.json` are re-synced.
+
 ### additive (ops) — `AppendText` TreeOp for streamed literal text (Phase 2537)
 
 - `fuaran_ui.ops.decode.decode_op`, `fuaran_ui.ops.apply.apply`, and `fuaran_ui.footprint` gain the `AppendText` op

@@ -1,0 +1,1 @@
+{"id":"x","kind":{"$type":"Chart","funnelBase":"Cumulative","kind":"NestedFunnel","source":{"$type":"Static","value":[]},"xField":"s","yFields":["v"]},"state":{},"style":{"emphasis":"Normal","tone":"Default","weight":"Standard"}}

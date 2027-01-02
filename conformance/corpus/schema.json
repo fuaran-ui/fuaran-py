@@ -10711,6 +10711,37 @@
         "name"
       ]
     },
+    "ButtonMenuItem": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "label": {
+          "$ref": "#/$defs/TextSource",
+          "if": {
+            "type": "string"
+          },
+          "then": {
+            "pattern": "\\S"
+          }
+        },
+        "tone": {
+          "$ref": "#/$defs/ToneVariant"
+        }
+      },
+      "required": [
+        "action",
+        "label"
+      ]
+    },
     "ButtonSpec": {
       "type": "object",
       "properties": {
@@ -10728,11 +10759,17 @@
         },
         "affordance": {
           "$ref": "#/$defs/Affordance"
+        },
+        "menu": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ButtonMenuItem"
+          },
+          "maxItems": 32
         }
       },
       "required": [
-        "label",
-        "onClick"
+        "label"
       ],
       "allOf": [
         {
@@ -10740,6 +10777,23 @@
             "required": [
               "variant"
             ]
+          }
+        }
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "onClick"
+          ]
+        },
+        {
+          "required": [
+            "menu"
+          ],
+          "properties": {
+            "menu": {
+              "minItems": 1
+            }
           }
         }
       ]

@@ -2854,11 +2854,35 @@ class Drawing:
 
 
 @dataclass(frozen=True)
+class ButtonMenuItem:
+    """Phase 3341 (D118) — one secondary action item in :attr:`Button.menu` (WIRE_FORMAT §3.6.54)."""
+
+    label: TextSource
+    action: Action
+    icon: str | None = None
+    disabled: bool = False
+    tone: Tone = "Default"
+
+    def to_wire(self) -> Obj:
+        return _obj(
+            None,
+            {
+                "action": self.action,
+                "disabled": True if self.disabled else None,
+                "icon": self.icon,
+                "label": self.label,
+                "tone": None if self.tone == "Default" else self.tone,
+            },
+        )
+
+
+@dataclass(frozen=True)
 class Button:
     label: TextSource
-    on_click: Action = field(default_factory=Chain)
+    on_click: Action | None = field(default_factory=Chain)
     disabled: Binding | None = None
     icon: str | None = None
+    menu: Sequence[ButtonMenuItem] = ()
 
     def to_wire(self) -> Obj:
         # ButtonSpec.Tooltip is intentionally never emitted (WIRE_FORMAT.md §10.1).
@@ -2868,6 +2892,7 @@ class Button:
                 "disabled": self.disabled,
                 "icon": self.icon,
                 "label": self.label,
+                "menu": Arr([_lower(m) for m in self.menu]) if self.menu else None,
                 "onClick": self.on_click,
             },
         )

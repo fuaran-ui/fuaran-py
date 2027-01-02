@@ -2220,6 +2220,15 @@
       "description": "Input/Button (Phase 818 — SetState.valueFrom: a derived state write from the selected row's field)"
     },
     {
+      "id": "button-split-menu-1",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/button-split-menu-1.json",
+      "expectedFile": "nodes/button-split-menu-1.json",
+      "description": "Input/Button (Phase 3341 — split primary+chevron button and pure action-menu button)"
+    },
+    {
       "id": "call-into",
       "kind": "node-round-trip",
       "since": "0.3.0",
@@ -6831,6 +6840,46 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.layout.cols",
       "description": "Masonry cols 0 — refused: a column count names how many columns the children fill, so a non-positive one describes a layout no renderer can realise. Refused rather than canonicalised to `Auto`, unlike a column-less `Grid`: that leniency works because `Auto` already means the browser's own choice, and masonry has no such case for the rewrite to land on"
+    },
+    {
+      "id": "reject-button-menu-blank-icon",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-button-menu-blank-icon.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.menu[0].icon",
+      "description": "Phase 3341 — ButtonMenuItem carrying a whitespace-only icon name is refused with WRONG_TYPE at $.kind.menu[0].icon"
+    },
+    {
+      "id": "reject-button-menu-blank-label",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-button-menu-blank-label.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.menu[0].label",
+      "description": "Phase 3341 — ButtonMenuItem carrying a whitespace-only literal label is refused with WRONG_TYPE at $.kind.menu[0].label"
+    },
+    {
+      "id": "reject-button-menu-empty-without-onclick",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-button-menu-empty-without-onclick.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.menu",
+      "description": "Phase 3341 — Button omitting onClick while supplying an empty menu array is refused with WRONG_TYPE at $.kind.menu"
+    },
+    {
+      "id": "reject-button-menu-over-cap",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-button-menu-over-cap.json",
+      "expectedErrorCode": "LIMIT_EXCEEDED",
+      "expectedPath": "$.kind.menu",
+      "description": "Phase 3341 — Button.menu exceeding MaxButtonMenuItems (33 > 32, WIRE_FORMAT 21.13) is refused with LIMIT_EXCEEDED at $.kind.menu"
     },
     {
       "id": "reject-callout-invalid-on-dismiss",

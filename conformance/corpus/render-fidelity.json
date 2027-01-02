@@ -217,17 +217,39 @@
     {
       "kind": "Button",
       "sensitive": false,
-      "source": "the label, variant, disabled binding and the declared action",
-      "fallback": "the button element with its classes, resolved label and `disabled` state, carrying no event handlers",
+      "source": "the label, variant, disabled binding, and the declared primary `onClick` action and/or bounded `menu` secondary action items",
+      "fallback": "for a single-action button (`menu` empty), the `<button>` element with its classes, resolved label and `disabled` state, carrying no event handlers; when `menu` is non-empty (Phase 3341 / D118), a deterministic zero-JS `<details class=\"fuaran-button-menu\">` disclosure (either standalone for a pure menu button when `onClick` is absent, or paired beside the primary `<button class=\"fuaran-button … fuaran-button-split-primary\" type=\"button\">` inside `<div class=\"fuaran-button-split\" role=\"group\">` for a split button) whose `<summary>` trigger opens `<div class=\"fuaran-button-menu-list\" role=\"menu\">` holding `<button class=\"fuaran-button-menu-item…\" type=\"button\" role=\"menuitem\" data-menu-index=\"<i>\">` items with per-item tone classes and native `disabled` / `aria-disabled=\"true\"` state",
       "rich": {
         "class": "behavioural",
-        "enhancement": "the declared action is wired on hydration",
-        "seam": "the control is inert server-side and gains behaviour, not structure, at hydration (Phase 143)",
+        "enhancement": "the declared primary and secondary menu actions are wired on hydration with WAI-ARIA `aria-haspopup=\"menu\"`, roving arrow/Home/End focus, Escape focus return, outside-pointer dismiss, and per-item `CanDispatch` checking",
+        "seam": "the single-action control is inert server-side and gains behaviour at hydration (Phase 143); split and action-menu buttons floor on native `<details>` disclosure server-side and upgrade to the WAI-ARIA menu button pattern on the client while keeping the identical `fuaran-*` class set (Phase 3341)",
         "meaning": "attached on hydration; adds behaviour, never DOM - it cannot cause a hydration mismatch, so it stays inside the parity contract"
       },
-      "fixtures": [],
+      "fixtures": [
+        "nodes/btn-1.json",
+        "nodes/button-split-menu-1.json"
+      ],
       "obligations": [],
-      "intrinsic": [],
+      "intrinsic": [
+        {
+          "element": "the split-button container pairing primary and chevron triggers",
+          "role": "group",
+          "condition": "both `onClick` and a non-empty `menu` are declared",
+          "tier": "bothPipelines"
+        },
+        {
+          "element": "the secondary action menu container",
+          "role": "menu",
+          "condition": "a non-empty `menu` is declared",
+          "tier": "bothPipelines"
+        },
+        {
+          "element": "each secondary action item button",
+          "role": "menuitem",
+          "condition": "a non-empty `menu` is declared",
+          "tier": "bothPipelines"
+        }
+      ],
       "speech": {
         "class": "announced-only",
         "note": "'Button: <label>' - the declared action is never described as done"
@@ -240,7 +262,7 @@
         ],
         "note": "an ActionSet holding one action: Navigate to an absolute allowed URL is Action.OpenUrl, an action the backend can run is Action.Execute with a declared verb, a client-only action is open-live; a disabled button is a note"
       },
-      "contract": "docs/SSR.md (Input - rendered inert)"
+      "contract": "docs/SSR.md (Input - rendered inert); WIRE_FORMAT.md §3.6.54"
     },
     {
       "kind": "Callout",

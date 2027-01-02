@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "1253abb397b4e24fcdc6abc1207cc276cab99123d729b3042c7298ecfd0482cc"
+IDL_SHA256 = "e4d34ec6c57006d0a49b585a19d9e2db65ee3e02cfc22d44b29d0a9b6a2201f5"
 IDL_VERSION = 1
 
 
@@ -67,6 +67,8 @@ T_union_Action = T("union", "Action")
 T_fn = T("fn", wire="<closure>")
 T_union_Binding_bool = T("union", "Binding", args=(T_bool,))
 T_record_Affordance = T("record", "Affordance")
+T_record_ButtonMenuItem = T("record", "ButtonMenuItem")
+T_list_record_ButtonMenuItem = T("list", of=T_record_ButtonMenuItem)
 T_enum_ChartKind = T("enum", "ChartKind")
 T_hosted_json = T("hosted", wire="json")
 T_union_Binding_hosted_json = T("union", "Binding", args=(T_hosted_json,))
@@ -170,6 +172,7 @@ T_record_SemanticStyle = T("record", "SemanticStyle")
 T_enum_LiveRegionKind = T("enum", "LiveRegionKind")
 T_record_AffordanceAlias = T("record", "AffordanceAlias")
 T_list_record_AffordanceAlias = T("list", of=T_record_AffordanceAlias)
+T_enum_ToneVariant = T("enum", "ToneVariant")
 T_union_ChartHandleMove = T("union", "ChartHandleMove")
 T_list_list_float = T("list", of=T_list_float)
 T_record_DrawPoint = T("record", "DrawPoint")
@@ -200,7 +203,6 @@ T_enum_Appearance = T("enum", "Appearance")
 T_enum_TextDirection = T("enum", "TextDirection")
 T_enum_StyleRole = T("enum", "StyleRole")
 T_enum_SurfaceRole = T("enum", "SurfaceRole")
-T_enum_ToneVariant = T("enum", "ToneVariant")
 T_enum_FontVoice = T("enum", "FontVoice")
 T_enum_StyleWeight = T("enum", "StyleWeight")
 T_record_TableCitation = T("record", "TableCitation")
@@ -610,11 +612,12 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
     ),
     "Button": (
         F("label", "required", T_union_TextSource),
-        F("onClick", "required", T_union_Action),
+        F("onClick", "optional", T_union_Action),
         F("icon", "optional", T_str),
         F("tooltip", "hostOnly", T_fn),
         F("disabled", "optional", T_union_Binding_bool),
         F("affordance", "optional", T_record_Affordance),
+        F("menu", "omitDefault", T_list_record_ButtonMenuItem, default=[]),
     ),
     "Callout": (
         F("body", "required", T_union_TextSource),
@@ -1004,6 +1007,13 @@ RECORD_FIELDS: dict[str, tuple[F, ...]] = {
         F("whenEquals", "optional", T_str),
         F("disabledField", "optional", T_str),
         F("labelField", "optional", T_str),
+    ),
+    "ButtonMenuItem": (
+        F("action", "required", T_union_Action),
+        F("disabled", "omitDefault", T_bool, default=False),
+        F("icon", "optional", T_str),
+        F("label", "required", T_union_TextSource),
+        F("tone", "omitDefault", T_enum_ToneVariant, default="Default"),
     ),
     "ChartHandle": (
         F("label", "required", T_union_TextSource),

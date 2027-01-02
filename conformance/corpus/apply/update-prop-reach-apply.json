@@ -198,6 +198,32 @@
       }
     },
     {
+      "id": "update-prop-reach-button-menu",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Button.Menu, a declared member of the kind (list<ButtonMenuItem>, omitDefault; Phase 3341 / D118) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `menu`; default-valued `disabled: false` and `tone: Default` omit on canonical re-encode.",
+      "input": {
+        "tree": "{\"id\":\"action-navigate-target\",\"kind\":{\"$type\":\"Button\",\"label\":\"Read the documentation\",\"onClick\":{\"$type\":\"Navigate\",\"route\":\"/docs/orders\",\"target\":\"Blank\"}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Menu\",\"target\":\"action-navigate-target\",\"value\":[{\"action\":{\"$type\":\"Navigate\",\"route\":\"/docs/orders/pdf\"},\"label\":\"Download PDF\",\"tone\":\"Brand\"}]}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"action-navigate-target\",\"kind\":{\"$type\":\"Button\",\"label\":\"Read the documentation\",\"menu\":[{\"action\":{\"$type\":\"Navigate\",\"route\":\"/docs/orders/pdf\"},\"label\":\"Download PDF\",\"tone\":\"Brand\"}],\"onClick\":{\"$type\":\"Navigate\",\"route\":\"/docs/orders\",\"target\":\"Blank\"}}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-button-menu-clear-without-onclick",
+      "case": "UpdateProp",
+      "description": "UpdateProp at Button.Menu setting an empty `[]` on a pure action-menu Button (`onClick` absent; Phase 3341 / D118) is refused with KindMismatch because a Button must carry either `onClick` or a non-empty `menu`.",
+      "input": {
+        "tree": "{\"id\":\"menu-only-1\",\"kind\":{\"$type\":\"Button\",\"label\":\"Actions\",\"menu\":[{\"action\":{\"$type\":\"Print\"},\"label\":\"Print\"}]}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"Menu\",\"target\":\"menu-only-1\",\"value\":[]}"
+      },
+      "expected": {
+        "verdict": "reject",
+        "code": "KindMismatch"
+      }
+    },
+    {
       "id": "update-prop-reach-callout-body",
       "case": "UpdateProp",
       "description": "UpdateProp at Callout.Body, a declared member of the kind (TextSource, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `body`; nothing else changes.",

@@ -1592,7 +1592,7 @@
     },
     {
       "annotations": {
-        "doc": "Input kind (§4b): a clickable control that dispatches an `Action`."
+        "doc": "Input kind (§4b): a clickable control that dispatches an `Action` or opens a compact secondary action `menu`."
       },
       "category": "Input",
       "fields": [
@@ -1612,11 +1612,11 @@
         },
         {
           "annotations": {
-            "doc": "The `Action` dispatched when the button is activated."
+            "doc": "The primary `Action` dispatched when the button is activated. Optional when `menu` is non-empty (pure action-menu button); supplying neither `onClick` nor a non-empty `menu` is refused."
           },
           "name": "onClick",
           "optionality": {
-            "$type": "required"
+            "$type": "optional"
           },
           "type": {
             "$type": "union",
@@ -1656,7 +1656,7 @@
         },
         {
           "annotations": {
-            "doc": "A binding that disables the button while it resolves to `true`. Omitted means always enabled."
+            "doc": "A binding that disables the button (and any secondary `menu` items) while it resolves to `true`. Omitted means always enabled."
           },
           "name": "disabled",
           "optionality": {
@@ -1683,6 +1683,26 @@
           "type": {
             "$type": "record",
             "name": "Affordance"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional bounded secondary action items (`ButtonMenuItem`, at most `MaxButtonMenuItems = 32` per §21.13). Renders a split primary-plus-chevron button when `onClick` is present, or a single menu-trigger button when `onClick` is omitted. Omitted when empty."
+          },
+          "name": "menu",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "list",
+              "items": []
+            }
+          },
+          "type": {
+            "$type": "list",
+            "of": {
+              "$type": "record",
+              "name": "ButtonMenuItem"
+            }
           }
         }
       ],
@@ -6945,6 +6965,87 @@
         }
       ],
       "name": "ButtonGroupItem"
+    },
+    {
+      "annotations": {
+        "doc": "One secondary action item in `ButtonSpec.menu` (§3.6.54), routed through the host's default-deny `CanDispatch` gate."
+      },
+      "fields": [
+        {
+          "annotations": {
+            "doc": "The `Action` dispatched through `CanDispatch` when the reader activates this menu item."
+          },
+          "name": "action",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "Action"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Whether this individual menu item is unavailable (`disabled` + `aria-disabled=\"true\"`). Omitted on the wire at `false`."
+          },
+          "name": "disabled",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "bool",
+              "value": false
+            }
+          },
+          "type": {
+            "$type": "bool"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional non-empty leading icon identifier rendered beside the item label. Omitted means no icon."
+          },
+          "name": "icon",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Required non-empty visible and accessible `TextSource` label of the menu item."
+          },
+          "name": "label",
+          "optionality": {
+            "$type": "required"
+          },
+          "type": {
+            "$type": "union",
+            "args": [],
+            "name": "TextSource"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Semantic `ToneVariant` styling for the menu item (for example `Critical` for a destructive secondary action). Omitted on the wire at `Default`."
+          },
+          "name": "tone",
+          "optionality": {
+            "$type": "omitDefault",
+            "default": {
+              "$type": "enum",
+              "case": "Default"
+            }
+          },
+          "type": {
+            "$type": "enum",
+            "name": "ToneVariant"
+          }
+        }
+      ],
+      "name": "ButtonMenuItem"
     },
     {
       "annotations": {

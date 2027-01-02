@@ -137,3 +137,6 @@ MAX_DOCUMENT_BYTES = 33554432
 
 #: WIRE_FORMAT §21.9 — maximum Markdown container / inline-link nesting depth.
 MAX_MARKDOWN_DEPTH = 32
+
+#: WIRE_FORMAT §21.13 (Phase 3341, D118) — maximum number of ``ButtonMenuItem`` entries on one ``Button.menu``.
+MAX_BUTTON_MENU_ITEMS = 32

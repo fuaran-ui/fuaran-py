@@ -19,7 +19,14 @@ from typing import TypeVar, cast
 
 from ..canonical import encode_value, utf16_order_key
 from ..emission_grammar import is_fuaran_custom_property_name, is_safe_theme_scope_value
-from ..limits import MAX_EXPR_NODES, MAX_NODE_DEPTH, MAX_NODES, MAX_SKELETON_ROWS, MAX_STRING_LENGTH
+from ..limits import (
+    MAX_BUTTON_MENU_ITEMS,
+    MAX_EXPR_NODES,
+    MAX_NODE_DEPTH,
+    MAX_NODES,
+    MAX_SKELETON_ROWS,
+    MAX_STRING_LENGTH,
+)
 from ..model import Arr, Node, Obj, Value, from_json, holds_null
 from ..result import (
     EMPTY_NODE_ID,
@@ -3471,6 +3478,72 @@ def _decode_theme_scope_map(value: object, path: str) -> Value:
     return Obj(None, out)
 
 
+def _decode_button_menu(value: object, path: str) -> Value:
+    """Phase 3341 (D118) — ``Button.menu`` (WIRE_FORMAT §3.6.54 / §21.13): a bounded list of
+    ``ButtonMenuItem`` records (at most ``MAX_BUTTON_MENU_ITEMS = 32``), omit-at-default (``[]``
+    decodes to the absent member when ``onClick`` is present)."""
+    arr = _expect_array(value, path)
+    if len(arr) > MAX_BUTTON_MENU_ITEMS:
+        _fail(
+            LIMIT_EXCEEDED,
+            path,
+            f"button menu length {len(arr)} exceeds the maximum of {MAX_BUTTON_MENU_ITEMS} (WIRE_FORMAT 21.13)",
+            f"at most {MAX_BUTTON_MENU_ITEMS} menu items on one Button",
+        )
+    items: list[Value] = []
+    for i, raw_item in enumerate(arr):
+        ip = f"{path}[{i}]"
+        iobj = _expect_object(raw_item, ip)
+        action = _decode_action(_require(iobj, "action", ip), f"{ip}.action")
+        label = _decode_text_source(_require(iobj, "label", ip), f"{ip}.label")
+        if isinstance(label, str) and label.strip() == "":
+            _fail(
+                WRONG_TYPE,
+                f"{ip}.label",
+                "menu item label must be a non-empty, non-whitespace string",
+                "a non-empty menu item label",
+            )
+        ifields: dict[str, Value] = {"action": action, "label": label}
+        if "disabled" in iobj and _expect_bool(iobj["disabled"], f"{ip}.disabled"):
+            ifields["disabled"] = True
+        if "icon" in iobj:
+            ic = _expect_string(iobj["icon"], f"{ip}.icon")
+            if ic.strip() == "":
+                _fail(
+                    WRONG_TYPE,
+                    f"{ip}.icon",
+                    "menu item icon must be a non-empty, non-whitespace icon name",
+                    "a non-empty icon name",
+                )
+            ifields["icon"] = ic
+        if "tone" in iobj:
+            tn = _enum(iobj["tone"], f"{ip}.tone", TONE, "ToneVariant")
+            if tn != "Default":
+                ifields["tone"] = tn
+        items.append(Obj(None, _keep_undeclared(iobj, ifields, _record_members("ButtonMenuItem"))))
+    return Arr(items) if items else _DROP  # type: ignore[return-value]
+
+
+def _check_button_menu(fields: dict[str, Value], obj: dict, path: str) -> None:
+    """Enforce ``Button`` at-least-one-action invariant (Phase 3341, D118)."""
+    has_onclick = "onClick" in fields and fields["onClick"] is not None
+    has_menu = "menu" in fields and isinstance(fields["menu"], Arr) and len(fields["menu"].items) > 0
+    if not has_onclick and not has_menu:
+        if "menu" in obj:
+            _fail(
+                WRONG_TYPE,
+                f"{path}.menu",
+                "Button.menu must be non-empty when 'onClick' is omitted",
+                "a non-empty ButtonMenuItem list when 'onClick' is omitted",
+            )
+        _fail(
+            MISSING_FIELD,
+            f"{path}.onClick",
+            "missing required field 'onClick' (Button must specify 'onClick' or a non-empty 'menu')",
+            "Action 'onClick' or non-empty ButtonMenuItem list 'menu'",
+        )
+
+
 def _check_embed_source_shape(fields: dict[str, Value], path: str) -> None:
     """Enforce `Embed` `src XOR srcDoc` (Phase 3179, D80)."""
     has_src = "src" in fields and fields["src"] is not None
@@ -3701,6 +3774,8 @@ KIND_SCHEMAS: dict[str, list[SchemaEntry]] = {
         {
             # Phase 2517 — a button is a CLICK: its patterns name no slot (WIRE_FORMAT §31.2).
             "affordance": _decode_affordance_click,
+            # Phase 3341 (D118) — bounded secondary action menu (WIRE_FORMAT §3.6.54 / §21.13).
+            "menu": _decode_button_menu,
         },
     ),
     # Switch (Phase 392, selector widened Phase 768) — decoded by a dedicated
@@ -3935,6 +4010,8 @@ def _decode_schema_kind(tag: str, obj: dict, path: str, schema: list[SchemaEntry
         _check_embed_source_shape(fields, path)
     elif tag == "DataGrid":
         _check_tree_grid_fields(fields, path)
+    elif tag == "Button":
+        _check_button_menu(fields, obj, path)
     legacy_validators = _LEGACY_STYLE_VALIDATORS.get(tag)
     if legacy_validators is not None:
         for lkey, ldec in legacy_validators.items():

@@ -15,6 +15,21 @@ corpus, not by this file.
 
 ## 0.16.0 (draft — the release act sets the version)
 
+### additive (schema, ui, ops, validator, renderer) — compact secondary action menu and split-button on `Button.menu` (Phase 3341, D118)
+
+- `fuaran_ui.schema.types` adds `ButtonMenuItem` (`label`, `action`, optional `icon`, `disabled=False`, `tone="Default"`)
+  and widens `Button` (`on_click: Action | None = Chain()`, `menu: Sequence[ButtonMenuItem] = ()`, `MAX_BUTTON_MENU_ITEMS = 32`
+  in `fuaran_ui.limits`, WIRE_FORMAT §3.6.54 / §21.13, D118). `fuaran_ui.ui.fuaran` gains `button_menu_item`,
+  `menu_button`, `split_button`, and `menu` on `fuaran.button`. Every existing single-action `Button` call encodes and
+  renders byte-identically.
+- `fuaran_ui.schema.decode`, `fuaran_ui.schema.encode`, and `fuaran_ui.ops.apply` round-trip `Button.menu` and optional
+  `Button.onClick`, enforcing at least one of `onClick` or non-empty `menu`, `LIMIT_EXCEEDED` above 32 items, and
+  non-blank `label` and `icon`. `fuaran_ui.validator` gains `FUARAN227`.
+- `fuaran_ui.renderer` serves the deterministic script-free `<details class="fuaran-button-menu">` disclosure floor for
+  pure action-menu buttons and split primary-plus-chevron buttons while leaving single-action `<button>` output unchanged.
+  The bundled corpus snapshot, reference CSS, `schema/generated.py`, and `conformance/host-capability-manifest.json` are
+  re-synced.
+
 ### additive (schema, ui, ops, renderer) — hierarchical expandable multi-column `DataGrid` treegrid (Phase 3340, D117)
 
 - `fuaran_ui.schema.types.DataGrid` and `fuaran_ui.ui.fuaran.data_grid` gain optional `parent_key_field: str | None`

@@ -29,6 +29,7 @@ from ..charts import (
 )
 from ..charts.mark_rows import mark_rows_problem, promoted_spec_problem, region_problem
 from ..emission_grammar import find_src_doc_unsafe_reason, is_fuaran_custom_property_name, is_safe_theme_scope_value
+from ..limits import MAX_BUTTON_MENU_ITEMS
 from ..model import Arr, Node, Obj, Value
 from ..ops.enumeration import Position, Slot, slots
 from ..schema.decode import KNOWN_KINDS, kept_member_paths
@@ -113,6 +114,9 @@ def _walk(node: Node, path: str, findings: list[Finding], seen_ids: set[str]) ->
 
     if node.kind.tag == "DataGrid":
         _check_tree_grid(node, node.kind, f"{path}.kind", findings)
+
+    if node.kind.tag == "Button":
+        _check_button_menu(node, node.kind, f"{path}.kind", findings)
 
     _check_inert_control(node, node.kind, f"{path}.kind", findings)
 
@@ -1748,6 +1752,47 @@ def _check_tree_grid(node: Node, kind: Obj, path: str, findings: list[Finding]) 
             emit("expandedStateKey", "expandedStateKey must be a non-empty, non-whitespace State key")
         elif ek.startswith("host."):
             emit("expandedStateKey", f"expandedStateKey ('{ek}') must not start with the reserved 'host.' prefix")
+
+
+def _check_button_menu(node: Node, kind: Obj, path: str, findings: list[Finding]) -> None:
+    """FUARAN227 (Phase 3341 / D118) — Button action menu invariants."""
+
+    def emit(subpath: str, problem: str) -> None:
+        findings.append(
+            Finding(
+                "FUARAN227",
+                subpath,
+                f"button '{node.id}' declares invalid action menu: {problem} (Phase 3341, D118)",
+            )
+        )
+
+    has_onclick = "onClick" in kind.fields and kind.fields["onClick"] is not None
+    raw_menu = kind.fields.get("menu")
+    menu_items = raw_menu.items if isinstance(raw_menu, Arr) else []
+
+    if not has_onclick and len(menu_items) == 0:
+        emit(path, "button must declare either onClick or at least one menu item")
+
+    if len(menu_items) > MAX_BUTTON_MENU_ITEMS:
+        emit(
+            f"{path}.menu",
+            f"menu length {len(menu_items)} exceeds the maximum of {MAX_BUTTON_MENU_ITEMS} items (WIRE_FORMAT §21.13)",
+        )
+
+    for i, item in enumerate(menu_items):
+        if not isinstance(item, Obj):
+            continue
+        item_label = item.fields.get("label")
+        if isinstance(item_label, str) and item_label.strip() == "":
+            emit(f"{path}.menu[{i}].label", f"menu[{i}].label must be a non-empty, non-whitespace string")
+        elif isinstance(item_label, Obj) and item_label.tag == "Literal":
+            txt = item_label.fields.get("text")
+            if isinstance(txt, str) and txt.strip() == "":
+                emit(f"{path}.menu[{i}].label", f"menu[{i}].label must be a non-empty, non-whitespace string")
+
+        item_icon = item.fields.get("icon")
+        if isinstance(item_icon, str) and item_icon.strip() == "":
+            emit(f"{path}.menu[{i}].icon", f"menu[{i}].icon must be a non-empty, non-whitespace icon identifier")
 
 
 def _check_filter_edges(node: Node, findings: list[Finding]) -> None:

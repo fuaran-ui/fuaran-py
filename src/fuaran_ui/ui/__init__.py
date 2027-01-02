@@ -38,6 +38,7 @@ from ..schema.types import (
     Accessibility,
     Action,
     Binding,
+    ButtonMenuItem,
     CellFormat,
     CompareRule,
     FieldRule,
@@ -1313,6 +1314,17 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
 
     # ── Input ────────────────────────────────────────────────────────────────
     @staticmethod
+    def button_menu_item(
+        label: t.TextInput,
+        action: Action,
+        *,
+        icon: str | None = None,
+        disabled: bool = False,
+        tone: t.Tone = "Default",
+    ) -> ButtonMenuItem:
+        return t.ButtonMenuItem(_text(label), action, icon=icon, disabled=disabled, tone=tone)
+
+    @staticmethod
     def button(
         id: str,  # noqa: A002
         *,
@@ -1320,8 +1332,35 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         on_click: Action | None = None,
         disabled: Binding | None = None,
         icon: str | None = None,
+        menu: Sequence[ButtonMenuItem] = (),
     ) -> UiNode:
-        kind = t.Button(_text(label), on_click if on_click is not None else t.Chain(), disabled, icon)
+        resolved_click = on_click if on_click is not None else (None if menu else t.Chain())
+        kind = t.Button(_text(label), resolved_click, disabled, icon, tuple(menu))
+        return _node(id, kind, accessibility.button)
+
+    @staticmethod
+    def menu_button(
+        id: str,  # noqa: A002
+        *,
+        label: t.TextInput,
+        menu: Sequence[ButtonMenuItem],
+        disabled: Binding | None = None,
+        icon: str | None = None,
+    ) -> UiNode:
+        kind = t.Button(_text(label), None, disabled, icon, tuple(menu))
+        return _node(id, kind, accessibility.button)
+
+    @staticmethod
+    def split_button(
+        id: str,  # noqa: A002
+        *,
+        label: t.TextInput,
+        on_click: Action,
+        menu: Sequence[ButtonMenuItem],
+        disabled: Binding | None = None,
+        icon: str | None = None,
+    ) -> UiNode:
+        kind = t.Button(_text(label), on_click, disabled, icon, tuple(menu))
         return _node(id, kind, accessibility.button)
 
     @staticmethod
@@ -1973,6 +2012,7 @@ __all__ = [
     "accessibility",
     "encode",
     "UiNode",
+    "ButtonMenuItem",
     "Accessibility",
     "SemanticStyle",
     "StateBehaviour",

@@ -2094,16 +2094,139 @@ class Renderer:
 
     def _button(self, node: Node, fields: dict[str, Value], semantic_attrs: Sequence[tuple[str, str]] = ()) -> str:
         variant = button_variant_class(_node_style(node))
+        base_btn_class = f"fuaran-button fuaran-button-{variant}"
         disabled = resolve_binding(fields.get("disabled"), self.sources)
-        attrs: list[tuple[str, str]] = [("class", f"fuaran-button fuaran-button-{variant}")]
+        is_disabled = disabled is True
         tooltip = fields.get("tooltip")
+        label_text = self._text(fields.get("label"))
+        menu_val = fields.get("menu")
+        menu_items = menu_val.items if isinstance(menu_val, Arr) else []
+
+        if not menu_items:
+            attrs: list[tuple[str, str]] = [("class", base_btn_class)]
+            if tooltip is not None:
+                attrs.append(("title", self._text(tooltip)))
+            # Before `disabled`, matching the reference server renderer's order.
+            attrs.extend(semantic_attrs)
+            if is_disabled:
+                attrs.append(("disabled", ""))
+            return text_element("button", attrs, label_text)
+
+        # Phase 3341 (D118; WIRE_FORMAT §3.6.54) — deterministic zero-JS `<details>`
+        # disclosure floor matching F# `ElementPlan.InputPlan.button`.
+        def icon_span(ic: object) -> str:
+            if isinstance(ic, str) and ic != "":
+                return element(
+                    "span",
+                    [("class", "fuaran-icon fuaran-button-icon"), ("data-icon", ic), ("aria-hidden", "true")],
+                    "",
+                )
+            return ""
+
+        chevron_html = text_element(
+            "span",
+            [("class", "fuaran-button-menu-chevron"), ("aria-hidden", "true")],
+            "\u25be",
+        )
+
+        rendered_items: list[str] = []
+        for idx, raw_item in enumerate(menu_items):
+            if not isinstance(raw_item, Obj):
+                continue
+            ifields = raw_item.fields
+            item_label = self._text(ifields.get("label"))
+            item_disabled = is_disabled or (ifields.get("disabled") is True)
+            item_tone = ifields.get("tone")
+            item_class = (
+                f"fuaran-button-menu-item fuaran-button-menu-item-{item_tone.lower()}"
+                if isinstance(item_tone, str) and item_tone != "Default"
+                else "fuaran-button-menu-item"
+            )
+            item_attrs: list[tuple[str, str]] = [
+                ("class", item_class),
+                ("type", "button"),
+                ("role", "menuitem"),
+                ("data-menu-index", str(idx)),
+            ]
+            item_action = ifields.get("action")
+            if isinstance(item_action, Obj) and item_action.tag == "CommitLocal":
+                commit_id = item_action.fields.get("nodeId")
+                if isinstance(commit_id, str):
+                    item_attrs.append(("data-fuaran-commit", commit_id))
+            if item_disabled:
+                item_attrs.append(("aria-disabled", "true"))
+                item_attrs.append(("disabled", "true"))
+            item_icon_html = icon_span(ifields.get("icon"))
+            if item_icon_html:
+                rendered_items.append(element("button", item_attrs, item_icon_html + escape_text(item_label)))
+            else:
+                rendered_items.append(text_element("button", item_attrs, item_label))
+
+        menu_list_html = element(
+            "div",
+            [("class", "fuaran-button-menu-list"), ("role", "menu")],
+            "".join(rendered_items),
+        )
+
+        on_click = fields.get("onClick")
+        btn_icon_html = icon_span(fields.get("icon"))
+        if on_click is None:
+            details_class = "fuaran-button-menu fuaran-button-menu-disabled" if is_disabled else "fuaran-button-menu"
+            details_attrs: list[tuple[str, str]] = [("class", details_class)]
+            if is_disabled:
+                details_attrs.append(("aria-disabled", "true"))
+
+            summary_attrs: list[tuple[str, str]] = [("class", f"{base_btn_class} fuaran-button-menu-trigger")]
+            if tooltip is not None:
+                summary_attrs.append(("title", self._text(tooltip)))
+            summary_attrs.extend(semantic_attrs)
+            if is_disabled:
+                summary_attrs.append(("aria-disabled", "true"))
+                summary_attrs.append(("tabindex", "-1"))
+
+            summary_inner = btn_icon_html + escape_text(label_text) + chevron_html
+            return element("details", details_attrs, element("summary", summary_attrs, summary_inner) + menu_list_html)
+
+        primary_attrs: list[tuple[str, str]] = [
+            ("class", f"{base_btn_class} fuaran-button-split-primary"),
+            ("type", "button"),
+        ]
         if tooltip is not None:
-            attrs.append(("title", self._text(tooltip)))
-        # Before `disabled`, matching the reference server renderer's order.
-        attrs.extend(semantic_attrs)
-        if disabled is True:
-            attrs.append(("disabled", ""))
-        return text_element("button", attrs, self._text(fields.get("label")))
+            primary_attrs.append(("title", self._text(tooltip)))
+        if isinstance(on_click, Obj) and on_click.tag == "CommitLocal":
+            commit_id = on_click.fields.get("nodeId")
+            if isinstance(commit_id, str):
+                primary_attrs.append(("data-fuaran-commit", commit_id))
+        primary_attrs.extend(semantic_attrs)
+        if is_disabled:
+            primary_attrs.append(("disabled", "true"))
+        primary_html = (
+            element("button", primary_attrs, btn_icon_html + escape_text(label_text))
+            if btn_icon_html
+            else text_element("button", primary_attrs, label_text)
+        )
+
+        more_label = "More actions" if label_text.strip() == "" else f"More actions for {label_text}"
+        summary_attrs = [
+            ("class", f"{base_btn_class} fuaran-button-menu-trigger fuaran-button-split-trigger"),
+            ("aria-label", more_label),
+        ]
+        if is_disabled:
+            summary_attrs.append(("aria-disabled", "true"))
+            summary_attrs.append(("tabindex", "-1"))
+
+        details_attrs = [("class", "fuaran-button-menu")]
+        if is_disabled:
+            details_attrs.append(("aria-disabled", "true"))
+        disclosure_html = element(
+            "details", details_attrs, element("summary", summary_attrs, chevron_html) + menu_list_html
+        )
+
+        split_class = "fuaran-button-split fuaran-button-menu-disabled" if is_disabled else "fuaran-button-split"
+        split_attrs: list[tuple[str, str]] = [("class", split_class), ("role", "group")]
+        if is_disabled:
+            split_attrs.append(("aria-disabled", "true"))
+        return element("div", split_attrs, primary_html + disclosure_html)
 
     def _toggle(self, node: Node, fields: dict[str, Value]) -> str:
         current = resolve_binding(fields.get("value"), self.sources) is True

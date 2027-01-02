@@ -135,7 +135,6 @@ AUTHORING_DEFAULTS: Mapping[str, Mapping[str, str]] = {
     # (`omitDefault`): a wire-optional member's authoring default is the ordinary case and
     # needs no declaration here.
     "kind:Box": {"children": _EMPTY, "layout": "a vertical FlexLayout(), the commonest stack"},
-    "kind:Button": {"onClick": "the no-op Chain() action"},
     "kind:Chart": {"kind": _COMMON_CASE},
     "kind:Custom": {"props": "an empty props map"},
     "kind:DataGrid": {"columns": _EMPTY},

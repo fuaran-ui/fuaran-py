@@ -4010,6 +4010,8 @@ def _decode_schema_kind(tag: str, obj: dict, path: str, schema: list[SchemaEntry
         _check_embed_source_shape(fields, path)
     elif tag == "DataGrid":
         _check_tree_grid_fields(fields, path)
+    elif tag == "SplitPanel":
+        _check_split_panel_fields(fields, path)
     elif tag == "Button":
         _check_button_menu(fields, obj, path)
     legacy_validators = _LEGACY_STYLE_VALIDATORS.get(tag)
@@ -4881,6 +4883,73 @@ def _decode_format_structural(value: object, path: str) -> Value:
 # re-emitted as a SECOND canonical form; the generated table now types every member and drops each
 # omit-at-false flag at its IDL default. The fuaran#1123 transfer keys, the Phase 1892 row window
 # and the state keys are plain strings and `rowTotal` a `Binding<int>`, all read by type.
+def _decode_split_panel_state_key(value: object, path: str) -> Value:
+    """Phase 3342 (D119) — SplitPanel state keys must be non-blank and outside ``host.``."""
+    s = _expect_string(value, path)
+    if s.strip() == "":
+        _fail(
+            WRONG_TYPE,
+            path,
+            "SplitPanel state key must be a non-empty, non-whitespace string (Phase 3342, D119)",
+            "a non-empty stateKey string",
+        )
+    if s.startswith("host."):
+        _fail(
+            WRONG_TYPE,
+            path,
+            f"SplitPanel state key ('{s}') must not start with the reserved 'host.' prefix (Phase 3342, D119)",
+            "a stateKey outside the host-reserved 'host.' prefix",
+        )
+    return s
+
+
+def _decode_split_panel_bound(value: object, path: str) -> Value:
+    """Phase 3342 (D119) — ``minWeight`` / ``maxWeight`` must be finite numbers in ``[0.05, 0.95]``."""
+    n = _decode_number(value, path)
+    if not isinstance(n, (int, float)) or isinstance(n, bool):
+        _fail(
+            WRONG_TYPE,
+            path,
+            "SplitPanel weight bound must be a finite number in [0.05, 0.95] (Phase 3342, D119)",
+            "a finite number in [0.05, 0.95]",
+        )
+    assert isinstance(n, (int, float))
+    f = float(n)
+    if not math.isfinite(f) or f < 0.05 or f > 0.95:
+        _fail(
+            WRONG_TYPE,
+            path,
+            f"SplitPanel weight bound ({f}) must be a finite number in [0.05, 0.95] (Phase 3342, D119)",
+            "a finite number in [0.05, 0.95]",
+        )
+    return n
+
+
+def _check_split_panel_fields(fields: dict[str, Value], path: str) -> None:
+    """Phase 3342 (D119) — enforce ``effectiveMin <= effectiveMax`` on ``SplitPanel``."""
+    raw_min = fields.get("minWeight")
+    raw_max = fields.get("maxWeight")
+    eff_min = float(raw_min) if isinstance(raw_min, (int, float)) and not isinstance(raw_min, bool) else 0.05
+    eff_max = float(raw_max) if isinstance(raw_max, (int, float)) and not isinstance(raw_max, bool) else 0.95
+    if eff_min > eff_max:
+        _fail(
+            WRONG_TYPE,
+            f"{path}.maxWeight",
+            f"SplitPanel minWeight ({eff_min}) must not exceed maxWeight ({eff_max}) (Phase 3342, D119)",
+            "a bound >= minWeight",
+        )
+
+
+KIND_SCHEMAS["SplitPanel"] = _kind_schema(
+    "SplitPanel",
+    {
+        "weightStateKey": _decode_split_panel_state_key,
+        "collapsedStateKey": _decode_split_panel_state_key,
+        "minWeight": _decode_split_panel_bound,
+        "maxWeight": _decode_split_panel_bound,
+    },
+)
+
 KIND_SCHEMAS["DataGrid"] = _kind_schema(
     "DataGrid",
     {

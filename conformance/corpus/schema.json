@@ -12575,6 +12575,30 @@
               ]
             }
           ]
+        },
+        "weightStateKey": {
+          "type": "string",
+          "pattern": "\\S",
+          "not": {
+            "pattern": "^host\\."
+          }
+        },
+        "collapsedStateKey": {
+          "type": "string",
+          "pattern": "\\S",
+          "not": {
+            "pattern": "^host\\."
+          }
+        },
+        "minWeight": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.95
+        },
+        "maxWeight": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.95
         }
       },
       "required": [

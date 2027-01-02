@@ -5373,6 +5373,54 @@
           "type": {
             "$type": "float"
           }
+        },
+        {
+          "annotations": {
+            "doc": "Optional State key holding the live first-pane weight fraction on an interactive `SplitPanel`; must be non-blank and must not start with the host-reserved `host.` prefix. Omitted means weight is not persisted in State."
+          },
+          "name": "weightStateKey",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional State key holding a boolean indicating whether the first pane is collapsed on an interactive `SplitPanel`; must be non-blank and must not start with the host-reserved `host.` prefix. Omitted means no collapse toggle is rendered."
+          },
+          "name": "collapsedStateKey",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional finite lower clamp bound for interactive first-pane weight in `[0.05, 0.95]` (`minWeight <= maxWeight`). Defaults to `0.05` when omitted."
+          },
+          "name": "minWeight",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "Optional finite upper clamp bound for interactive first-pane weight in `[0.05, 0.95]` (`minWeight <= maxWeight`). Defaults to `0.95` when omitted."
+          },
+          "name": "maxWeight",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "float"
+          }
         }
       ],
       "tag": "SplitPanel"

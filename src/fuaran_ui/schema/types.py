@@ -1512,9 +1512,22 @@ def MasonryLayoutBox(  # noqa: N802
 class SplitPanel:
     children: tuple[UiNode, ...] = ()
     weight: float = 0.5
+    weight_state_key: str | None = None
+    collapsed_state_key: str | None = None
+    min_weight: float | None = None
+    max_weight: float | None = None
 
     def to_wire(self) -> Obj:
-        return _obj("SplitPanel", {"children": list(self.children), "weight": self.weight})
+        fields: dict[str, object] = {"children": list(self.children), "weight": self.weight}
+        if self.weight_state_key is not None:
+            fields["weightStateKey"] = self.weight_state_key
+        if self.collapsed_state_key is not None:
+            fields["collapsedStateKey"] = self.collapsed_state_key
+        if self.min_weight is not None:
+            fields["minWeight"] = self.min_weight
+        if self.max_weight is not None:
+            fields["maxWeight"] = self.max_weight
+        return _obj("SplitPanel", fields)
 
 
 @dataclass(frozen=True)

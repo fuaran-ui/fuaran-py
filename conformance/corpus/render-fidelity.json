@@ -1430,15 +1430,22 @@
     {
       "kind": "SplitPanel",
       "sensitive": false,
-      "source": "the two child subtrees + the split declaration",
-      "fallback": "the full structural container, classes identical on both sides",
+      "source": "the two child subtrees, the split weight, and optional `weightStateKey`, `collapsedStateKey`, `minWeight`, and `maxWeight` declarations",
+      "fallback": "in static mode (both `weightStateKey` and `collapsedStateKey` absent), the unchanged two-pane container; when either state key is declared (Phase 3342 / D119), the interactive container (`fuaran-split-interactive`, plus `fuaran-split-collapsed` and `data-collapsed=\"true\"` when collapsed), the panes sized through `Csp.Declarations.splitPane` (zero inline `style` under `CspMode.Strict`), a focusable `role=\"separator\"` divider (`aria-orientation=\"vertical\"`, deterministic half-up integer `aria-valuemin`/`aria-valuemax`/`aria-valuenow`), and a sibling `.fuaran-split-collapse-toggle` button when `collapsedStateKey` is set — identical on client and SSR, with pointer-capture drag, keyboard arrow/Home/End resizing, and collapse state writes through `CanDispatch` wired on hydration",
       "rich": {
         "class": "none",
         "meaning": "no client-only tier - the parity-checked fallback is the whole render"
       },
       "fixtures": [],
       "obligations": [],
-      "intrinsic": [],
+      "intrinsic": [
+        {
+          "element": "the interactive split divider",
+          "role": "separator",
+          "condition": "a SplitPanel declaring `weightStateKey` or `collapsedStateKey`",
+          "tier": "bothPipelines"
+        }
+      ],
       "speech": {
         "class": "derived",
         "note": "no utterance of its own; the panes speak in authored order"

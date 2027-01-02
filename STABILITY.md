@@ -15,6 +15,21 @@ corpus, not by this file.
 
 ## 0.16.0 (draft — the release act sets the version)
 
+### additive (schema, ui, ops, validator, renderer) — interactive resizable and collapsible `SplitPanel` (Phase 3342, D119)
+
+- `fuaran_ui.schema.types.SplitPanel` and `fuaran_ui.ui.fuaran.split_panel` gain optional `weight_state_key: str | None`,
+  `collapsed_state_key: str | None`, `min_weight: float | None`, and `max_weight: float | None` (WIRE_FORMAT §3.6.55,
+  D119). Every static `SplitPanel` omitting `weight_state_key` and `collapsed_state_key` encodes and renders
+  byte-identically to prior releases.
+- `fuaran_ui.schema.decode`, `fuaran_ui.schema.encode`, and `fuaran_ui.ops.apply` round-trip all four optional fields,
+  refusing blank or `host.`-prefixed state keys, non-finite or out-of-range (`< 0.05` or `> 0.95`) bounds, and
+  `minWeight > maxWeight`. `fuaran_ui.validator` gains `FUARAN228`.
+- `fuaran_ui.renderer` emits `.fuaran-split-interactive` (plus `.fuaran-split-collapsed` and `data-collapsed="true"`
+  when collapsed), WAI-ARIA `role="separator"` (`aria-orientation="vertical"`, deterministic half-up integer
+  `aria-valuemin`/`aria-valuemax`/`aria-valuenow`, `tabindex="0"`), and optional `.fuaran-split-collapse-toggle`
+  button, reading live weight and collapse state from `BindingSources`. The bundled corpus snapshot, reference CSS,
+  `schema/generated.py`, and `conformance/host-capability-manifest.json` are re-synced.
+
 ### additive (schema, ui, ops, validator, renderer) — compact secondary action menu and split-button on `Button.menu` (Phase 3341, D118)
 
 - `fuaran_ui.schema.types` adds `ButtonMenuItem` (`label`, `action`, optional `icon`, `disabled=False`, `tone="Default"`)

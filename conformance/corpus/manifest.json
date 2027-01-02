@@ -4596,6 +4596,15 @@
       "description": "Layout/SplitPanel"
     },
     {
+      "id": "splitpanel-resizable-1",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/splitpanel-resizable-1.json",
+      "expectedFile": "nodes/splitpanel-resizable-1.json",
+      "description": "Layout/SplitPanel (Phase 3342 - interactive resizable and collapsible SplitPanel via weightStateKey, collapsedStateKey, minWeight, and maxWeight)"
+    },
+    {
       "id": "stack-1",
       "kind": "node-round-trip",
       "since": "0.3.0",
@@ -8924,6 +8933,56 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.source",
       "description": "A Sparkline series element of \"lots\" — a typed float SEQUENCE slot types its ELEMENTS, not just the binding. spark-nonfinite-sentinel proves the §7 sentinels are accepted, which an entirely untyped slot also does by never reading an element, so this is the vector that separates the two (Phase 1099)"
+    },
+    {
+      "id": "reject-splitpanel-blank-weight-key",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-splitpanel-blank-weight-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.weightStateKey",
+      "description": "Phase 3342 — SplitPanel declaring whitespace-only weightStateKey is refused with WRONG_TYPE at $.kind.weightStateKey"
+    },
+    {
+      "id": "reject-splitpanel-bounds-out-of-range",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-splitpanel-bounds-out-of-range.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.minWeight",
+      "description": "Phase 3342 — SplitPanel declaring minWeight outside [0.05, 0.95] is refused with WRONG_TYPE at $.kind.minWeight"
+    },
+    {
+      "id": "reject-splitpanel-host-collapsed-key",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-splitpanel-host-collapsed-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.collapsedStateKey",
+      "description": "Phase 3342 — SplitPanel declaring host-reserved collapsedStateKey ('host.*') is refused with WRONG_TYPE at $.kind.collapsedStateKey"
+    },
+    {
+      "id": "reject-splitpanel-host-weight-key",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-splitpanel-host-weight-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.weightStateKey",
+      "description": "Phase 3342 — SplitPanel declaring host-reserved weightStateKey ('host.*') is refused with WRONG_TYPE at $.kind.weightStateKey"
+    },
+    {
+      "id": "reject-splitpanel-min-gt-max",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-splitpanel-min-gt-max.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.maxWeight",
+      "description": "Phase 3342 — SplitPanel declaring minWeight > maxWeight is refused with WRONG_TYPE at $.kind.maxWeight"
     },
     {
       "id": "reject-state-default-without-key",

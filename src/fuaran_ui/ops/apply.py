@@ -382,6 +382,10 @@ _FIELDS: dict[str, dict[str, str]] = {
     # is handled by `_update_box` in `_update_field`.
     "SplitPanel": {
         "Weight": "weight",
+        "WeightStateKey": "weightStateKey",
+        "CollapsedStateKey": "collapsedStateKey",
+        "MinWeight": "minWeight",
+        "MaxWeight": "maxWeight",
         "Children": _NOT_SUPPORTED,
     },
     "Tabs": {
@@ -536,6 +540,13 @@ def _update_field(field: str, value: Value, kind: Obj) -> _Outcome:
         fields.pop(camel, None)
     else:
         fields[camel] = cast(Value, decoded)
+    if kind.tag == "SplitPanel":
+        raw_min = fields.get("minWeight")
+        raw_max = fields.get("maxWeight")
+        eff_min = float(raw_min) if isinstance(raw_min, (int, float)) and not isinstance(raw_min, bool) else 0.05
+        eff_max = float(raw_max) if isinstance(raw_max, (int, float)) and not isinstance(raw_max, bool) else 0.95
+        if eff_min > eff_max:
+            return _Outcome("typeMismatch", detail="SplitPanel 'minWeight' must not exceed 'maxWeight'")
     return _Outcome("updated", Obj(kind.tag, fields))
 
 

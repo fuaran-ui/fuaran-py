@@ -118,6 +118,9 @@ def _walk(node: Node, path: str, findings: list[Finding], seen_ids: set[str]) ->
     if node.kind.tag == "Button":
         _check_button_menu(node, node.kind, f"{path}.kind", findings)
 
+    if node.kind.tag == "SplitPanel":
+        _check_split_panel(node, node.kind, f"{path}.kind", findings)
+
     _check_inert_control(node, node.kind, f"{path}.kind", findings)
 
     # Every position the node holds another node in (the keyed walk): the kind's own
@@ -1793,6 +1796,59 @@ def _check_button_menu(node: Node, kind: Obj, path: str, findings: list[Finding]
         item_icon = item.fields.get("icon")
         if isinstance(item_icon, str) and item_icon.strip() == "":
             emit(f"{path}.menu[{i}].icon", f"menu[{i}].icon must be a non-empty, non-whitespace icon identifier")
+
+
+def _check_split_panel(node: Node, kind: Obj, path: str, findings: list[Finding]) -> None:
+    """FUARAN228 (Phase 3342 / D119) — interactive SplitPanel field invariants."""
+
+    def emit(field: str, problem: str) -> None:
+        findings.append(
+            Finding(
+                "FUARAN228",
+                f"{path}.{field}",
+                f"splitPanel '{node.id}' declares invalid {field}: {problem} (Phase 3342, D119)",
+            )
+        )
+
+    for key_field in ("weightStateKey", "collapsedStateKey"):
+        raw = kind.fields.get(key_field)
+        if isinstance(raw, str):
+            if raw.strip() == "":
+                emit(key_field, f"{key_field} must be a non-empty state key")
+            elif raw.startswith("host."):
+                emit(key_field, f"{key_field} ('{raw}') must not start with the reserved 'host.' prefix")
+
+    min_ok = True
+    raw_min = kind.fields.get("minWeight")
+    if raw_min is not None:
+        if (
+            not isinstance(raw_min, (int, float))
+            or isinstance(raw_min, bool)
+            or not math.isfinite(float(raw_min))
+            or float(raw_min) < 0.05
+            or float(raw_min) > 0.95
+        ):
+            emit("minWeight", "minWeight must be a finite number in [0.05, 0.95]")
+            min_ok = False
+
+    max_ok = True
+    raw_max = kind.fields.get("maxWeight")
+    if raw_max is not None:
+        if (
+            not isinstance(raw_max, (int, float))
+            or isinstance(raw_max, bool)
+            or not math.isfinite(float(raw_max))
+            or float(raw_max) < 0.05
+            or float(raw_max) > 0.95
+        ):
+            emit("maxWeight", "maxWeight must be a finite number in [0.05, 0.95]")
+            max_ok = False
+
+    if min_ok and max_ok:
+        eff_min = float(raw_min) if isinstance(raw_min, (int, float)) and not isinstance(raw_min, bool) else 0.05
+        eff_max = float(raw_max) if isinstance(raw_max, (int, float)) and not isinstance(raw_max, bool) else 0.95
+        if eff_min > eff_max:
+            emit("maxWeight", f"minWeight ({eff_min}) must not exceed maxWeight ({eff_max})")
 
 
 def _check_filter_edges(node: Node, findings: list[Finding]) -> None:

@@ -706,18 +706,137 @@ class Renderer:
 
     def _split_panel_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
         weight = fields.get("weight")
-        left_w = max(0.0, min(1.0, float(weight))) if isinstance(weight, (int, float)) else 0.5
-        right_w = 1.0 - left_w
+        weight_key = fields.get("weightStateKey")
+        collapsed_key = fields.get("collapsedStateKey")
+        is_interactive = isinstance(weight_key, str) or isinstance(collapsed_key, str)
         children = _child_nodes(fields)
-        out.append('<div class="fuaran-layout-split-panel">')
-        push_open_tag(
-            out,
-            "div",
-            [("class", "fuaran-split-pane fuaran-split-pane-left"), ("style", f"flex:{left_w:f} 1 0")],
+        if not is_interactive:
+            left_w = (
+                max(0.0, min(1.0, float(weight)))
+                if isinstance(weight, (int, float)) and not isinstance(weight, bool)
+                else 0.5
+            )
+            right_w = 1.0 - left_w
+            out.append('<div class="fuaran-layout-split-panel">')
+            push_open_tag(
+                out,
+                "div",
+                [("class", "fuaran-split-pane fuaran-split-pane-left"), ("style", f"flex:{left_w:f} 1 0")],
+            )
+            for c in children[:1]:
+                self.render_node_into(c, out)
+            out.append("</div>")
+            push_open_tag(
+                out,
+                "div",
+                [("class", "fuaran-split-pane fuaran-split-pane-right"), ("style", f"flex:{right_w:f} 1 0")],
+            )
+            for c in children[1:]:
+                self.render_node_into(c, out)
+            out.append("</div></div>")
+            return
+
+        raw_min = fields.get("minWeight")
+        raw_max = fields.get("maxWeight")
+        cand_min = (
+            float(raw_min)
+            if isinstance(raw_min, (int, float))
+            and not isinstance(raw_min, bool)
+            and math.isfinite(float(raw_min))
+            and 0.05 <= float(raw_min) <= 0.95
+            else 0.05
         )
+        cand_max = (
+            float(raw_max)
+            if isinstance(raw_max, (int, float))
+            and not isinstance(raw_max, bool)
+            and math.isfinite(float(raw_max))
+            and 0.05 <= float(raw_max) <= 0.95
+            else 0.95
+        )
+        min_w, max_w = (cand_min, cand_max) if cand_min <= cand_max else (0.05, 0.95)
+
+        state_map = as_sources(self.sources).values
+        state_w = state_map.get(weight_key) if isinstance(weight_key, str) else None
+        fallback_w = (
+            float(weight)
+            if isinstance(weight, (int, float)) and not isinstance(weight, bool) and math.isfinite(float(weight))
+            else 0.5
+        )
+        raw_w = (
+            float(state_w)
+            if isinstance(state_w, (int, float)) and not isinstance(state_w, bool) and math.isfinite(float(state_w))
+            else fallback_w
+        )
+        eff_w = max(min_w, min(max_w, raw_w))
+
+        state_c = state_map.get(collapsed_key) if isinstance(collapsed_key, str) else None
+        collapsed = state_c if isinstance(state_c, bool) else False
+
+        left_w = 0.0 if collapsed else eff_w
+        right_w = 1.0 if collapsed else 1.0 - eff_w
+        pct_min = math.floor(min_w * 100.0 + 0.5)
+        pct_max = math.floor(max_w * 100.0 + 0.5)
+        pct_now = 0 if collapsed else math.floor(eff_w * 100.0 + 0.5)
+
+        outer_attrs: list[tuple[str, str]] = [
+            (
+                "class",
+                "fuaran-layout-split-panel fuaran-split-interactive fuaran-split-collapsed"
+                if collapsed
+                else "fuaran-layout-split-panel fuaran-split-interactive",
+            )
+        ]
+        if collapsed:
+            outer_attrs.append(("data-collapsed", "true"))
+        push_open_tag(out, "div", outer_attrs)
+
+        left_attrs: list[tuple[str, str]] = [
+            (
+                "class",
+                "fuaran-split-pane fuaran-split-pane-left fuaran-split-pane-collapsed"
+                if collapsed
+                else "fuaran-split-pane fuaran-split-pane-left",
+            ),
+            ("style", f"flex:{left_w:f} 1 0"),
+        ]
+        if collapsed:
+            left_attrs.append(("aria-hidden", "true"))
+        push_open_tag(out, "div", left_attrs)
         for c in children[:1]:
             self.render_node_into(c, out)
         out.append("</div>")
+
+        push_open_tag(
+            out,
+            "div",
+            [
+                ("class", "fuaran-split-divider"),
+                ("role", "separator"),
+                ("aria-orientation", "vertical"),
+                ("aria-valuemin", str(pct_min)),
+                ("aria-valuemax", str(pct_max)),
+                ("aria-valuenow", str(pct_now)),
+                ("aria-label", "Resize panes"),
+                ("tabindex", "0"),
+            ],
+        )
+        out.append("</div>")
+
+        if isinstance(collapsed_key, str):
+            push_open_tag(
+                out,
+                "button",
+                [
+                    ("class", "fuaran-split-collapse-toggle"),
+                    ("type", "button"),
+                    ("aria-expanded", "false" if collapsed else "true"),
+                    ("aria-label", "Expand pane" if collapsed else "Collapse pane"),
+                ],
+            )
+            out.append("\u25b8" if collapsed else "\u25c2")
+            out.append("</button>")
+
         push_open_tag(
             out,
             "div",

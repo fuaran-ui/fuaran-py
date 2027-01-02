@@ -261,6 +261,7 @@ AWAITING_REFERENCE: dict[str, str] = {
     "date-range-chart-grid-one-key": "a parameter's field, which the pinned reference predates (Phase 3255)",
     "datagrid-treegrid-1": "DataGrid.parentKeyField, which the pinned reference predates (Phase 3340)",
     "button-split-menu-1": "Button.menu, which the pinned reference predates (Phase 3341)",
+    "splitpanel-resizable-1": "SplitPanel.weightStateKey, which the pinned reference predates (Phase 3342)",
 }
 
 # Pre-D78 reference builds (0.98.0) gated Box.heading speech on role == 'Card' and

@@ -2590,6 +2590,45 @@
       }
     },
     {
+      "id": "update-prop-reach-split-panel-collapsed-state-key",
+      "case": "UpdateProp",
+      "description": "UpdateProp at SplitPanel.CollapsedStateKey, a declared member of the kind (str, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `collapsedStateKey`; nothing else changes.",
+      "input": {
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"CollapsedStateKey\",\"target\":\"split-1\",\"value\":\"pane.collapsed\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"collapsedStateKey\":\"pane.collapsed\",\"weight\":0.6}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-split-panel-max-weight",
+      "case": "UpdateProp",
+      "description": "UpdateProp at SplitPanel.MaxWeight, a declared member of the kind (float, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `maxWeight`; nothing else changes.",
+      "input": {
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"MaxWeight\",\"target\":\"split-1\",\"value\":0.8}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"maxWeight\":0.8,\"weight\":0.6}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-split-panel-min-weight",
+      "case": "UpdateProp",
+      "description": "UpdateProp at SplitPanel.MinWeight, a declared member of the kind (float, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `minWeight`; nothing else changes.",
+      "input": {
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"MinWeight\",\"target\":\"split-1\",\"value\":0.2}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"minWeight\":0.2,\"weight\":0.6}}"
+      }
+    },
+    {
       "id": "update-prop-reach-split-panel-weight",
       "case": "UpdateProp",
       "description": "UpdateProp at SplitPanel.Weight, a declared member of the kind (float, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `weight`; nothing else changes.",
@@ -2600,6 +2639,19 @@
       "expected": {
         "verdict": "accept",
         "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.5}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-split-panel-weight-state-key",
+      "case": "UpdateProp",
+      "description": "UpdateProp at SplitPanel.WeightStateKey, a declared member of the kind (str, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `weightStateKey`; nothing else changes.",
+      "input": {
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"WeightStateKey\",\"target\":\"split-1\",\"value\":\"pane.weight\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"split-1\",\"kind\":{\"$type\":\"SplitPanel\",\"children\":[{\"id\":\"metric-1\",\"kind\":{\"$type\":\"Metric\",\"format\":{\"$type\":\"Currency\",\"code\":\"GBP\"},\"icon\":\"trending-up\",\"label\":\"Revenue\",\"subtext\":\"vs last month\",\"trend\":{\"$type\":\"Static\",\"value\":0.07},\"trendFormat\":{\"$type\":\"Percent\",\"decimals\":1},\"value\":{\"$type\":\"Static\",\"value\":1234.5}},\"style\":{\"tone\":\"Brand\"}},{\"id\":\"markdown-1\",\"kind\":{\"$type\":\"Markdown\",\"text\":\"Updated hourly.\"}}],\"weight\":0.6,\"weightStateKey\":\"pane.weight\"}}"
       }
     },
     {

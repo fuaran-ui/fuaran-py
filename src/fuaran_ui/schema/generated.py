@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "e4d34ec6c57006d0a49b585a19d9e2db65ee3e02cfc22d44b29d0a9b6a2201f5"
+IDL_SHA256 = "ae90174ae8a343b2259719f2a8bd9a1ba42cae811973d26e70acee826f72a519"
 IDL_VERSION = 1
 
 
@@ -911,6 +911,10 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
     "SplitPanel": (
         F("children", "required", T_list_node),
         F("weight", "required", T_float),
+        F("weightStateKey", "optional", T_str),
+        F("collapsedStateKey", "optional", T_str),
+        F("minWeight", "optional", T_float),
+        F("maxWeight", "optional", T_float),
     ),
     "Stepper": (
         F("activeStep", "omitDefault", T_union_Binding_int, default={"$type": "Static", "value": 0}),

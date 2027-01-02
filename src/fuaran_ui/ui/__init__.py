@@ -737,8 +737,23 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         *,
         children: list[UiNode] | None = None,
         weight: float = 0.5,
+        weight_state_key: str | None = None,
+        collapsed_state_key: str | None = None,
+        min_weight: float | None = None,
+        max_weight: float | None = None,
     ) -> UiNode:
-        return _node(id, t.SplitPanel(tuple(children or ()), weight), accessibility.none)
+        return _node(
+            id,
+            t.SplitPanel(
+                tuple(children or ()),
+                weight,
+                weight_state_key=weight_state_key,
+                collapsed_state_key=collapsed_state_key,
+                min_weight=min_weight,
+                max_weight=max_weight,
+            ),
+            accessibility.none,
+        )
 
     @staticmethod
     def tabs(

@@ -4700,6 +4700,9 @@ class DataGrid:
     #: `Binding` of an integer, like `Tabs.active_index`). Both omitted when absent.
     window_state_key: str | None = None
     row_total: Binding | None = None
+    #: Phase 3340 (D117) — hierarchical expandable multi-column treegrid fields.
+    parent_key_field: str | None = None
+    expanded_state_key: str | None = None
     #: Phase 2334 — whether the emitting host holds a row-click handler (the closure
     #: sentinel when true, omitted when false).
     on_row_click: bool = False
@@ -4717,11 +4720,13 @@ class DataGrid:
                 "editOpKey": self.edit_op_key,
                 "editStateKey": self.edit_state_key,
                 "editable": True if self.editable else None,
+                "expandedStateKey": self.expanded_state_key,
                 "exportable": True if self.exportable else None,
                 "keepRowsTogether": True if self.keep_rows_together else None,
                 "onRowClick": CLOSURE if self.on_row_click else None,
                 "pageSize": self.page_size,
                 "pageStateKey": self.page_state_key,
+                "parentKeyField": self.parent_key_field,
                 "reorderable": True if self.reorderable else None,
                 "repeatHeader": True if self.repeat_header else None,
                 "rowKey": None if self.row_key_field is not None else CLOSURE,

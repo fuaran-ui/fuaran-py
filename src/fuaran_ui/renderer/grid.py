@@ -397,3 +397,131 @@ def eval_row_button(row: object, fallback_label: str, fields: Mapping[str, Value
             label = cell
 
     return RowButtonState(visible=visible, disabled=disabled, label=label)
+
+
+# ── Hierarchical treegrid flattening (Phase 3340, D117) ───────────────────────
+
+
+@dataclass(frozen=True)
+class TreeGridRow[R]:
+    """One visible flattened row of a hierarchical ``DataGrid`` (``parentKeyField`` set)."""
+
+    row: R
+    key: str
+    level: int
+    has_children: bool
+    is_expanded: bool
+
+
+def _usable_tree_key(key: str) -> bool:
+    return key != "" and key != "<closure>"
+
+
+def _project_tree_key(row: object, field: str) -> str:
+    if field == "":
+        return ""
+    members = _members(row)
+    cell = None if members is None else members.get(field)
+    if cell is None:
+        return ""
+    if isinstance(cell, bool):
+        return "true" if cell else "false"
+    if isinstance(cell, str):
+        return cell
+    if isinstance(cell, float) and math.isfinite(cell) and cell.is_integer():
+        return str(int(cell))
+    if isinstance(cell, (int, float)):
+        return str(cell)
+    return ""
+
+
+def read_tree_grid_expanded_override(sources: BindingSourcesLike | None, key: str | None) -> frozenset[str] | None:
+    """Explicit open-parent-keys override for ``expandedStateKey``, or ``None`` when
+    ``key`` is absent or unset in ``sources`` (the static-expanded SSR floor)."""
+    if key is None:
+        return None
+    present, held = _state_value(sources, key)
+    if not present:
+        return None
+    items: Sequence[object] | None = None
+    if isinstance(held, Arr):
+        items = held.items
+    elif isinstance(held, (list, tuple)):
+        items = held
+    if items is None:
+        return frozenset()
+    return frozenset(v for v in items if isinstance(v, str) and v != "")
+
+
+def flatten_tree_rows[R](
+    row_key_field: str,
+    parent_key_field: str,
+    expanded_override: frozenset[str] | None,
+    ordered_rows: Sequence[R],
+) -> list[TreeGridRow[R]]:
+    """Flatten ``ordered_rows`` into visible pre-order ``TreeGridRow`` entries with
+    cycle-safe 1-based ``level``, ``has_children``, and ``is_expanded``."""
+    n = len(ordered_rows)
+    if n == 0:
+        return []
+
+    keys: list[str] = []
+    parent_keys: list[str] = []
+    key_to_first_index: dict[str, int] = {}
+    for i, item in enumerate(ordered_rows):
+        k = _project_tree_key(item, row_key_field)
+        p = _project_tree_key(item, parent_key_field)
+        keys.append(k)
+        parent_keys.append(p)
+        if _usable_tree_key(k) and k not in key_to_first_index:
+            key_to_first_index[k] = i
+
+    raw_parent: list[int | None] = [key_to_first_index.get(p) if _usable_tree_key(p) else None for p in parent_keys]
+
+    effective_parent: list[int | None] = []
+    for i in range(n):
+        curr = raw_parent[i]
+        steps = 0
+        on_cycle = False
+        while curr is not None and not on_cycle and steps <= n:
+            if curr == i:
+                on_cycle = True
+            else:
+                curr = raw_parent[curr]
+                steps += 1
+        effective_parent.append(None if on_cycle else raw_parent[i])
+
+    children_buckets: list[list[int]] = [[] for _ in range(n)]
+    roots: list[int] = []
+    for i, p_idx in enumerate(effective_parent):
+        if p_idx is None:
+            roots.append(i)
+        else:
+            children_buckets[p_idx].append(i)
+
+    has_children: list[bool] = [len(b) > 0 for b in children_buckets]
+    is_expanded: list[bool] = [
+        hc if expanded_override is None else (hc and _usable_tree_key(keys[i]) and keys[i] in expanded_override)
+        for i, hc in enumerate(has_children)
+    ]
+
+    out: list[TreeGridRow[R]] = []
+
+    def visit(idx: int, level: int) -> None:
+        out.append(
+            TreeGridRow(
+                row=ordered_rows[idx],
+                key=keys[idx],
+                level=level,
+                has_children=has_children[idx],
+                is_expanded=is_expanded[idx],
+            )
+        )
+        if is_expanded[idx]:
+            for child_idx in children_buckets[idx]:
+                visit(child_idx, level + 1)
+
+    for root_idx in roots:
+        visit(root_idx, 1)
+
+    return out

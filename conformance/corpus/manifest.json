@@ -2634,6 +2634,15 @@
       "description": "Layout/Dashboard (empty)"
     },
     {
+      "id": "datagrid-treegrid-1",
+      "kind": "node-round-trip",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "nodes/datagrid-treegrid-1.json",
+      "expectedFile": "nodes/datagrid-treegrid-1.json",
+      "description": "Visualisation/DataGrid (Phase 3340 - hierarchical expandable multi-column treegrid via parentKeyField and expandedStateKey)"
+    },
+    {
       "id": "date-range-chart-grid-one-key",
       "kind": "node-round-trip",
       "since": "0.125.0",
@@ -7262,6 +7271,56 @@
       "expectedErrorCode": "WRONG_TYPE",
       "expectedPath": "$.kind.fields[0].kind.value",
       "description": "a Curve `value` whose knot 2 repeats knot 1's x — refused rather than sorted or de-duplicated. A curve value is the knot list an Interpolate expression reads, and that expression refuses an x that does not strictly increase (InvalidKnots), so a literal that breaks the rule is a value no pipeline reading it can use. Only the STATIC case is judged; a bound value is re-checked by the pre-emit validator and the submission floor (Phase 2755)"
+    },
+    {
+      "id": "reject-datagrid-treegrid-blank-expanded-key",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-datagrid-treegrid-blank-expanded-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.expandedStateKey",
+      "description": "Phase 3340 — DataGrid declaring empty expandedStateKey is refused with WRONG_TYPE at $.kind.expandedStateKey"
+    },
+    {
+      "id": "reject-datagrid-treegrid-blank-parent-key",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-datagrid-treegrid-blank-parent-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.parentKeyField",
+      "description": "Phase 3340 — DataGrid declaring whitespace-only parentKeyField is refused with WRONG_TYPE at $.kind.parentKeyField"
+    },
+    {
+      "id": "reject-datagrid-treegrid-host-expanded-key",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-datagrid-treegrid-host-expanded-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.expandedStateKey",
+      "description": "Phase 3340 — DataGrid declaring host-reserved expandedStateKey ('host.*') is refused with WRONG_TYPE at $.kind.expandedStateKey"
+    },
+    {
+      "id": "reject-datagrid-treegrid-no-row-key",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-datagrid-treegrid-no-row-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.parentKeyField",
+      "description": "Phase 3340 — DataGrid declaring parentKeyField without rowKeyField is refused with WRONG_TYPE at $.kind.parentKeyField"
+    },
+    {
+      "id": "reject-datagrid-treegrid-same-parent-row-key",
+      "kind": "reject",
+      "since": "0.127.0",
+      "decoder": "node",
+      "inputFile": "reject/reject-datagrid-treegrid-same-parent-row-key.json",
+      "expectedErrorCode": "WRONG_TYPE",
+      "expectedPath": "$.kind.parentKeyField",
+      "description": "Phase 3340 — DataGrid declaring parentKeyField equal to rowKeyField is refused with WRONG_TYPE at $.kind.parentKeyField"
     },
     {
       "id": "reject-daterange-unordered",

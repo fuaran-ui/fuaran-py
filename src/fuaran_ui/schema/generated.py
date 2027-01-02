@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: SHA-256 of the exact ``idl.json`` bytes this module was generated from.
-IDL_SHA256 = "30e0c05349b53915b23611fe8a40fe09ff3399a96f397aee220d522da9b717e4"
+IDL_SHA256 = "1253abb397b4e24fcdc6abc1207cc276cab99123d729b3042c7298ecfd0482cc"
 IDL_VERSION = 1
 
 
@@ -712,6 +712,8 @@ KIND_FIELDS: dict[str, tuple[F, ...]] = {
         F("source", "required", T_union_Binding_hosted_json),
         F("staticRows", "optional", T_record_StaticRows),
         F("onRowClick", "optional", T_fn),
+        F("parentKeyField", "optional", T_str),
+        F("expandedStateKey", "optional", T_str),
     ),
     "Disclosure": (
         F("children", "required", T_list_node),

@@ -15,6 +15,20 @@ corpus, not by this file.
 
 ## 0.16.0 (draft — the release act sets the version)
 
+### additive (schema, ui, ops, renderer) — hierarchical expandable multi-column `DataGrid` treegrid (Phase 3340, D117)
+
+- `fuaran_ui.schema.types.DataGrid` and `fuaran_ui.ui.fuaran.data_grid` gain optional `parent_key_field: str | None`
+  and `expanded_state_key: str | None` (WIRE_FORMAT §3.2 / §3.6, D117). Every flat `DataGrid` omitting `parent_key_field`
+  encodes and renders byte-identically to prior releases.
+- `fuaran_ui.schema.decode`, `fuaran_ui.schema.encode`, and `fuaran_ui.ops.apply` round-trip `parentKeyField` and
+  `expandedStateKey`, refusing blank strings, `parentKeyField` without or equal to `rowKeyField`, and `expandedStateKey`
+  under the reserved `host.` prefix.
+- `fuaran_ui.renderer` flattens hierarchical rows in cycle-safe pre-order, emits WAI-ARIA `role="treegrid"` (`aria-level`,
+  `aria-expanded` on parent rows only) and logical-property lead-cell classes (`.fuaran-grid-cell-tree-lead`,
+  `.fuaran-grid-tree-toggle`, `.fuaran-grid-tree-spacer`), honours `sources.state[expanded_state_key]` when set, and
+  defaults to the deterministic static-expanded SSR floor when `expanded_state_key` is absent or unset. The bundled
+  corpus snapshot, reference CSS, `schema/generated.py`, and `conformance/host-capability-manifest.json` are re-synced.
+
 ### additive (renderer) — render-time incomplete-Markdown streaming tail stabilisation (Phase 3349)
 
 - `fuaran_ui.renderer.markdown` (and `fuaran_ui.renderer`) adds `stabilise_streaming_tail(markdown, stream_open)`

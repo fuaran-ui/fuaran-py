@@ -1,0 +1,1 @@
+{"id":"r-3340-1","kind":{"$type":"DataGrid","columns":[{"field":"name","kind":{"$type":"Text"},"label":"Name"}],"parentKeyField":"   ","rowKeyField":"id","source":{"$type":"State","key":"rows"}}}

@@ -11135,6 +11135,17 @@
         "onRowClick": {
           "const": "<closure>"
         },
+        "parentKeyField": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "expandedStateKey": {
+          "type": "string",
+          "pattern": "\\S",
+          "not": {
+            "pattern": "^host\\."
+          }
+        },
         "staticRows": {
           "type": "object",
           "properties": {
@@ -11200,6 +11211,11 @@
         "columns",
         "source"
       ],
+      "dependentRequired": {
+        "parentKeyField": [
+          "rowKeyField"
+        ]
+      },
       "allOf": [
         {
           "not": {

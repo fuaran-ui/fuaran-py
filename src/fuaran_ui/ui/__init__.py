@@ -1752,6 +1752,8 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
         repeat_header: bool = False,
         window_state_key: str | None = None,
         row_total: Binding | None = None,
+        parent_key_field: str | None = None,
+        expanded_state_key: str | None = None,
         on_row_click: bool = False,
     ) -> UiNode:
         """``row_key_field`` names the row property that identifies a row — the
@@ -1786,6 +1788,8 @@ class fuaran:  # noqa: N801 — namespace object, mirrors the cross-tier `fuaran
                 reorderable=reorderable,
                 window_state_key=window_state_key,
                 row_total=row_total,
+                parent_key_field=parent_key_field,
+                expanded_state_key=expanded_state_key,
                 on_row_click=on_row_click,
             ),
             accessibility.grid,

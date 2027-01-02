@@ -80,11 +80,14 @@ from .egress import (
 from .form_controls import Slot, draw_control, field_value, held_text, held_texts, read_options
 from .grid import (
     PresentedWindow,
+    TreeGridRow,
     effective_sort,
     eval_row_button,
+    flatten_tree_rows,
     grid_host_windows,
     grid_page,
     grid_window,
+    read_tree_grid_expanded_override,
     slice_rows_to_page,
     sort_rows,
     window_row_count,
@@ -2428,9 +2431,21 @@ class Renderer:
         rows: list[Obj],
         has_row_action: bool = False,
         window: PresentedWindow[Obj] | None = None,
+        tree_rows: list[TreeGridRow[Obj]] | None = None,
+        row_offset: int = 0,
+        has_expanded_key: bool = False,
     ) -> str:
         chunks: list[str] = []
-        self._bound_grid_into(columns, rows, chunks, has_row_action, window)
+        self._bound_grid_into(
+            columns,
+            rows,
+            chunks,
+            has_row_action,
+            window,
+            tree_rows,
+            row_offset,
+            has_expanded_key,
+        )
         return "".join(chunks)
 
     def _bound_grid_into(
@@ -2440,32 +2455,70 @@ class Renderer:
         out: list[str],
         has_row_action: bool = False,
         window: PresentedWindow[Obj] | None = None,
+        tree_rows: list[TreeGridRow[Obj]] | None = None,
+        row_offset: int = 0,
+        has_expanded_key: bool = False,
     ) -> None:
         row_count = window_row_count(window)
+        role_attr = ' role="treegrid"' if tree_rows is not None else ""
         if row_count is not None:
-            out.append(f'<table class="fuaran-grid" aria-rowcount="{row_count}"><thead><tr>')
+            out.append(f'<table class="fuaran-grid" aria-rowcount="{row_count}"{role_attr}><thead><tr>')
         else:
-            out.append('<table class="fuaran-grid"><thead><tr>')
+            out.append(f'<table class="fuaran-grid"{role_attr}><thead><tr>')
         for c in columns:
             out.append('<th class="fuaran-grid-header">')
             out.append(escape_text(str(c.get("label", ""))))
             out.append("</th>")
         out.append("</tr></thead><tbody>")
         presented = window.rows if window is not None else rows
-        row_open_plain = f'<tr class="fuaran-grid-row{grid_row_interactive_class(has_row_action)}">'
-        row_class_prefix = f'<tr class="fuaran-grid-row{grid_row_interactive_class(has_row_action)}" aria-rowindex="'
+        row_class = f"fuaran-grid-row{grid_row_interactive_class(has_row_action)}"
+        row_open_plain = f'<tr class="{row_class}">'
+        row_class_prefix = f'<tr class="{row_class}" aria-rowindex="'
         is_windowed = window is not None and window.windowed
         base_offset = (window.offset + 2) if (window is not None and window.windowed) else 0
         for row_index, row in enumerate(presented):
-            if is_windowed:
-                out.append(f'{row_class_prefix}{base_offset + row_index}">')
+            tree_meta = (
+                tree_rows[row_offset + row_index]
+                if tree_rows is not None and (row_offset + row_index) < len(tree_rows)
+                else None
+            )
+            if tree_meta is None:
+                if is_windowed:
+                    out.append(f'{row_class_prefix}{base_offset + row_index}">')
+                else:
+                    out.append(row_open_plain)
             else:
-                out.append(row_open_plain)
-            for c in columns:
+                out.append(f'<tr class="{row_class}"')
+                if is_windowed:
+                    out.append(f' aria-rowindex="{base_offset + row_index}"')
+                out.append(f' role="row" aria-level="{tree_meta.level}"')
+                if tree_meta.has_children:
+                    out.append(' aria-expanded="true"' if tree_meta.is_expanded else ' aria-expanded="false"')
+                    if has_expanded_key:
+                        out.append(' tabindex="0"')
+                out.append(">")
+            for col_index, c in enumerate(columns):
+                is_lead = tree_meta is not None and col_index == 0
+                td_open = (
+                    '<td class="fuaran-grid-cell fuaran-grid-cell-tree-lead">'
+                    if is_lead
+                    else '<td class="fuaran-grid-cell">'
+                )
+                lead_prefix = ""
+                if is_lead and tree_meta is not None and has_expanded_key:
+                    if tree_meta.has_children:
+                        aria_lbl = "Collapse row" if tree_meta.is_expanded else "Expand row"
+                        glyph = "\u25be" if tree_meta.is_expanded else "\u25b8"
+                        lead_prefix = (
+                            f'<button class="fuaran-grid-tree-toggle" type="button" '
+                            f'aria-label="{aria_lbl}">{glyph}</button>'
+                        )
+                    else:
+                        lead_prefix = '<span class="fuaran-grid-tree-spacer" aria-hidden="true"></span>'
                 kind = c.get("kind")
                 ktag = kind.tag if isinstance(kind, Obj) else None
                 if ktag == "Button" and isinstance(kind, Obj):
-                    out.append('<td class="fuaran-grid-cell">')
+                    out.append(td_open + lead_prefix)
                     state = eval_row_button(row, self._text(kind.fields.get("label")), kind.fields)
                     if state.visible:
                         if state.disabled:
@@ -2476,7 +2529,7 @@ class Renderer:
                         out.append("</button>")
                     out.append("</td>")
                 elif ktag == "ButtonGroup" and isinstance(kind, Obj):
-                    out.append('<td class="fuaran-grid-cell"><span class="fuaran-grid-cell-button-group">')
+                    out.append(td_open + lead_prefix + '<span class="fuaran-grid-cell-button-group">')
                     buttons = kind.fields.get("buttons")
                     if isinstance(buttons, Arr):
                         for item in buttons.items:
@@ -2492,7 +2545,7 @@ class Renderer:
                                 out.append("</button>")
                     out.append("</span></td>")
                 else:
-                    out.append('<td class="fuaran-grid-cell"><span>')
+                    out.append(td_open + lead_prefix + "<span>")
                     out.append(escape_text(self._grid_cell_text(c, row)))
                     out.append("</span></td>")
             out.append("</tr>")
@@ -2507,24 +2560,58 @@ class Renderer:
         self, columns: list[dict[str, Value]], rows: Arr, fields: dict[str, Value], out: list[str]
     ) -> None:
         fields_of = [c.get("field") for c in columns]
-        ordered = sort_rows(
+        raw_ordered = sort_rows(
             [f if isinstance(f, str) else None for f in fields_of],
             effective_sort(fields.get("sortStateKey"), fields.get("defaultSort"), self.sources),
             [r for r in rows.items if isinstance(r, Obj)],
         )
+        parent_key_field = fields.get("parentKeyField")
+        row_key_field = fields.get("rowKeyField")
+        expanded_state_key = fields.get("expandedStateKey")
+        tree_rows: list[TreeGridRow[Obj]] | None = None
+        if isinstance(parent_key_field, str):
+            tree_rows = flatten_tree_rows(
+                row_key_field if isinstance(row_key_field, str) else "",
+                parent_key_field,
+                read_tree_grid_expanded_override(
+                    self.sources, expanded_state_key if isinstance(expanded_state_key, str) else None
+                ),
+                raw_ordered,
+            )
+            ordered = [tr.row for tr in tree_rows]
+        else:
+            ordered = raw_ordered
         page = grid_page(self.sources, fields, len(ordered))
         host_windows = grid_host_windows(fields)
-        page_rows = (
-            slice_rows_to_page(page.size, page.page, ordered)
-            if page is not None and not page.host_pages and not host_windows
-            else ordered
-        )
+        page_sliced = page is not None and not page.host_pages and not host_windows
+        page_rows = slice_rows_to_page(page.size, page.page, ordered) if page is not None and page_sliced else ordered
+        page_offset = (page.page - 1) * page.size if page is not None and page_sliced else 0
         window = grid_window(self.sources, fields, page_rows)
+        row_offset = page_offset + (window.offset if window is not None and not host_windows else 0)
+        has_expanded_key = isinstance(expanded_state_key, str)
         if page is None:
-            self._bound_grid_into(columns, page_rows, out, "onRowClick" in fields, window)
+            self._bound_grid_into(
+                columns,
+                page_rows,
+                out,
+                "onRowClick" in fields,
+                window,
+                tree_rows,
+                row_offset,
+                has_expanded_key,
+            )
             return
         out.append('<div class="fuaran-grid-paged">')
-        self._bound_grid_into(columns, page_rows, out, "onRowClick" in fields, window)
+        self._bound_grid_into(
+            columns,
+            page_rows,
+            out,
+            "onRowClick" in fields,
+            window,
+            tree_rows,
+            row_offset,
+            has_expanded_key,
+        )
         status = f"Page {_printed(page.page)}" + (f" of {page.last_page}" if page.last_page is not None else "")
         out.append(
             '<nav class="fuaran-grid-pager" aria-label="Pagination">'

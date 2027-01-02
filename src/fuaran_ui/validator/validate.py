@@ -111,6 +111,9 @@ def _walk(node: Node, path: str, findings: list[Finding], seen_ids: set[str]) ->
         _check_box_theme_scope(node, node.kind, f"{path}.kind", findings)
         _check_box_key_bindings(node, node.kind, f"{path}.kind", findings)
 
+    if node.kind.tag == "DataGrid":
+        _check_tree_grid(node, node.kind, f"{path}.kind", findings)
+
     _check_inert_control(node, node.kind, f"{path}.kind", findings)
 
     # Every position the node holds another node in (the keyed walk): the kind's own
@@ -1453,7 +1456,7 @@ def _grid_own_state_keys(value: Value, out: set[tuple[str, str]]) -> None:
         for _, held in before + after:
             _grid_own_state_keys(held, out)
         if value.kind.tag == "DataGrid":
-            for member in ("pageStateKey", "windowStateKey"):
+            for member in ("pageStateKey", "windowStateKey", "expandedStateKey"):
                 key = value.kind.fields.get(member)
                 if isinstance(key, str):
                     out.add((value.id, key))
@@ -1715,6 +1718,36 @@ def _check_sliders(node_id: str, kind: Obj, path: str, member: str, findings: li
                         "and will clamp at render (D81).",
                     )
                 )
+
+
+def _check_tree_grid(node: Node, kind: Obj, path: str, findings: list[Finding]) -> None:
+    """FUARAN226 (Phase 3340 / D117) — DataGrid hierarchical treegrid field invariants."""
+
+    def emit(field: str, problem: str) -> None:
+        findings.append(
+            Finding(
+                "FUARAN226",
+                f"{path}.{field}",
+                f"grid '{node.id}' declares invalid treegrid {field}: {problem} (Phase 3340, D117)",
+            )
+        )
+
+    if "parentKeyField" in kind.fields and kind.fields["parentKeyField"] is not None:
+        pk = kind.fields.get("parentKeyField")
+        rk = kind.fields.get("rowKeyField")
+        if not isinstance(pk, str) or pk.strip() == "":
+            emit("parentKeyField", "parentKeyField must be a non-empty, non-whitespace field name")
+        elif not isinstance(rk, str) or rk.strip() == "":
+            emit("parentKeyField", "parentKeyField requires a non-empty rowKeyField")
+        elif pk == rk:
+            emit("parentKeyField", f"parentKeyField ('{pk}') must differ from rowKeyField")
+
+    if "expandedStateKey" in kind.fields and kind.fields["expandedStateKey"] is not None:
+        ek = kind.fields.get("expandedStateKey")
+        if not isinstance(ek, str) or ek.strip() == "":
+            emit("expandedStateKey", "expandedStateKey must be a non-empty, non-whitespace State key")
+        elif ek.startswith("host."):
+            emit("expandedStateKey", f"expandedStateKey ('{ek}') must not start with the reserved 'host.' prefix")
 
 
 def _check_filter_edges(node: Node, findings: list[Finding]) -> None:

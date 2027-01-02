@@ -900,6 +900,32 @@
       }
     },
     {
+      "id": "update-prop-reach-data-grid-parent-key-field",
+      "case": "UpdateProp",
+      "description": "UpdateProp at DataGrid.ParentKeyField, a declared member of the kind (str, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule (requiring a distinct non-empty `rowKeyField`) and written at `parentKeyField`; nothing else changes.",
+      "input": {
+        "tree": "{\"id\":\"grid-repeat-header-1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"repeatHeader\":true,\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"ParentKeyField\",\"target\":\"grid-repeat-header-1\",\"value\":\"parentLine\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"grid-repeat-header-1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"parentKeyField\":\"parentLine\",\"repeatHeader\":true,\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}"
+      }
+    },
+    {
+      "id": "update-prop-reach-data-grid-expanded-state-key",
+      "case": "UpdateProp",
+      "description": "UpdateProp at DataGrid.ExpandedStateKey, a declared member of the kind (str, optional) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule (non-empty and outside `host.`) and written at `expandedStateKey`; nothing else changes.",
+      "input": {
+        "tree": "{\"id\":\"grid-repeat-header-1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"repeatHeader\":true,\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}",
+        "op": "{\"$type\":\"UpdateProp\",\"path\":\"ExpandedStateKey\",\"target\":\"grid-repeat-header-1\",\"value\":\"probe.expanded\"}"
+      },
+      "expected": {
+        "verdict": "accept",
+        "tree": "{\"id\":\"grid-repeat-header-1\",\"kind\":{\"$type\":\"DataGrid\",\"columns\":[{\"field\":\"line\",\"kind\":{\"$type\":\"Text\"},\"label\":\"Line\"}],\"expandedStateKey\":\"probe.expanded\",\"repeatHeader\":true,\"rowKeyField\":\"line\",\"source\":{\"$type\":\"Query\",\"name\":\"lines\"}}}"
+      }
+    },
+    {
       "id": "update-prop-reach-disclosure-default-open",
       "case": "UpdateProp",
       "description": "UpdateProp at Disclosure.DefaultOpen, a declared member of the kind (bool, required) that is neither closure-typed nor node-holding, so the section 3.4 rule reaches it. The value is read by the member's own decode rule and written at `defaultOpen`; nothing else changes.",

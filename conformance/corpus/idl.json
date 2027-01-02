@@ -2972,6 +2972,30 @@
             },
             "wire": "<closure>"
           }
+        },
+        {
+          "annotations": {
+            "doc": "The row column naming each row's parent's `rowKeyField`, turning the grid into a hierarchical WAI-ARIA `role=\"treegrid\"` with cycle-safe pre-order level derivation and lead-column indentation. Requires `rowKeyField` and must differ from it. Omitted means a flat grid."
+          },
+          "name": "parentKeyField",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
+        },
+        {
+          "annotations": {
+            "doc": "The State key holding the JSON array of currently expanded parent row keys on a hierarchical `DataGrid`; must not use the reserved `host.` prefix. When present, client renderers emit interactive expand/collapse chevrons and `ArrowRight`/`ArrowLeft` handlers; when absent or unset in state, all parent rows render statically expanded."
+          },
+          "name": "expandedStateKey",
+          "optionality": {
+            "$type": "optional"
+          },
+          "type": {
+            "$type": "str"
+          }
         }
       ],
       "tag": "DataGrid"

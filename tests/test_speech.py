@@ -259,6 +259,7 @@ AWAITING_REFERENCE: dict[str, str] = {
     "drawing-handles-scaled": "DrawingHandle.xScale, which the pinned reference predates (Phase 3129)",
     "drawing-dash-and-fact": "DrawStyle.strokeDash and factId, which the pinned reference predates (Phase 3126)",
     "date-range-chart-grid-one-key": "a parameter's field, which the pinned reference predates (Phase 3255)",
+    "datagrid-treegrid-1": "DataGrid.parentKeyField, which the pinned reference predates (Phase 3340)",
 }
 
 # Pre-D78 reference builds (0.98.0) gated Box.heading speech on role == 'Card' and

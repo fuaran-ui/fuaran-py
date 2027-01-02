@@ -3933,6 +3933,8 @@ def _decode_schema_kind(tag: str, obj: dict, path: str, schema: list[SchemaEntry
         _check_drawing_cross_slot_keys(fields, path)
     elif tag == "Embed":
         _check_embed_source_shape(fields, path)
+    elif tag == "DataGrid":
+        _check_tree_grid_fields(fields, path)
     legacy_validators = _LEGACY_STYLE_VALIDATORS.get(tag)
     if legacy_validators is not None:
         for lkey, ldec in legacy_validators.items():
@@ -4432,6 +4434,60 @@ def _decode_page_size(value: object, path: str) -> Value:
     return value  # type: ignore[return-value]
 
 
+def _decode_tree_grid_parent_key(value: object, path: str) -> Value:
+    """Phase 3340 (D117) — ``DataGrid.parentKeyField`` must be a non-empty, non-whitespace string."""
+    s = _expect_string(value, path)
+    if s.strip() == "":
+        _fail(
+            WRONG_TYPE,
+            path,
+            "parentKeyField must be a non-empty, non-whitespace field name (Phase 3340, D117)",
+            "non-empty parentKeyField string",
+        )
+    return s
+
+
+def _decode_tree_grid_expanded_key(value: object, path: str) -> Value:
+    """Phase 3340 (D117) — ``DataGrid.expandedStateKey`` must be a non-empty user-space State key."""
+    s = _expect_string(value, path)
+    if s.strip() == "":
+        _fail(
+            WRONG_TYPE,
+            path,
+            "expandedStateKey must be a non-empty, non-whitespace State key (Phase 3340, D117)",
+            "non-empty expandedStateKey string",
+        )
+    if s.startswith("host."):
+        _fail(
+            WRONG_TYPE,
+            path,
+            f"expandedStateKey ('{s}') must not start with the reserved 'host.' prefix (Phase 3340, D117)",
+            "user-space State key (the 'host.' prefix is reserved for host-owned state)",
+        )
+    return s
+
+
+def _check_tree_grid_fields(fields: dict[str, Value], path: str) -> None:
+    """Phase 3340 (D117) — cross-field ``parentKeyField`` / ``rowKeyField`` invariants."""
+    pk = fields.get("parentKeyField")
+    if isinstance(pk, str):
+        rk = fields.get("rowKeyField")
+        if not isinstance(rk, str) or rk.strip() == "":
+            _fail(
+                WRONG_TYPE,
+                f"{path}.parentKeyField",
+                "DataGrid.parentKeyField requires a non-empty rowKeyField (Phase 3340, D117)",
+                "rowKeyField to be a non-empty string when parentKeyField is declared",
+            )
+        if pk == rk:
+            _fail(
+                WRONG_TYPE,
+                f"{path}.parentKeyField",
+                f"DataGrid.parentKeyField ('{pk}') must differ from rowKeyField (Phase 3340, D117)",
+                "parentKeyField to differ from rowKeyField",
+            )
+
+
 def _check_grid(obj: dict, path: str) -> None:
     """The DataGrid near-miss refusals, which read the WHOLE spec rather than one member."""
     _check_near_misses(obj, path, _GRID_NEAR_MISSES)
@@ -4756,6 +4812,8 @@ KIND_SCHEMAS["DataGrid"] = _kind_schema(
         "staticRows": _decode_static_rows,
         "defaultSort": _decode_grid_default_sort,
         "pageSize": _decode_page_size,
+        "parentKeyField": _decode_tree_grid_parent_key,
+        "expandedStateKey": _decode_tree_grid_expanded_key,
     },
 )
 KIND_PRECHECKS["DataGrid"] = _check_grid

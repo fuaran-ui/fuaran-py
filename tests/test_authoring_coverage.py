@@ -407,6 +407,102 @@ AUTHORED: Mapping[str, Callable[[], t.UiNode]] = {
             row_key_field="name",
         ),
     ),
+    # Phase 3340 (D117) — hierarchical expandable multi-column DataGrid treegrid.
+    "datagrid-treegrid-1": lambda: t.UiNode(
+        "datagrid-treegrid-1",
+        t.DataGrid(
+            cp.TransformBinding(
+                cp.Embedded(
+                    cp.Table(
+                        [
+                            ("id", "string"),
+                            ("parentId", "string"),
+                            ("account", "string"),
+                            ("budget", "float"),
+                            ("status", "string"),
+                        ],
+                        [
+                            cp.Column(
+                                "id",
+                                "string",
+                                [
+                                    cp.cell_str("opex"),
+                                    cp.cell_str("eng"),
+                                    cp.cell_str("platform"),
+                                    cp.cell_str("ops"),
+                                    cp.cell_str("capex"),
+                                    cp.cell_str("orphan-adj"),
+                                ],
+                            ),
+                            cp.Column(
+                                "parentId",
+                                "string",
+                                [
+                                    cp.cell_str(""),
+                                    cp.cell_str("opex"),
+                                    cp.cell_str("eng"),
+                                    cp.cell_str("opex"),
+                                    cp.cell_str(""),
+                                    cp.cell_str("legacy-root"),
+                                ],
+                            ),
+                            cp.Column(
+                                "account",
+                                "string",
+                                [
+                                    cp.cell_str("Operating Expenses"),
+                                    cp.cell_str("Engineering"),
+                                    cp.cell_str("Platform Infrastructure"),
+                                    cp.cell_str("Operations"),
+                                    cp.cell_str("Capital Expenditure"),
+                                    cp.cell_str("Unmapped Adjustment"),
+                                ],
+                            ),
+                            cp.Column(
+                                "budget",
+                                "float",
+                                [
+                                    cp.cell_float(950000.0),
+                                    cp.cell_float(600000.0),
+                                    cp.cell_float(250000.0),
+                                    cp.cell_float(350000.0),
+                                    cp.cell_float(400000.0),
+                                    cp.cell_float(15000.0),
+                                ],
+                            ),
+                            cp.Column(
+                                "status",
+                                "string",
+                                [
+                                    cp.cell_str("on-track"),
+                                    cp.cell_str("on-track"),
+                                    cp.cell_str("review"),
+                                    cp.cell_str("on-track"),
+                                    cp.cell_str("on-track"),
+                                    cp.cell_str("review"),
+                                ],
+                            ),
+                        ],
+                    )
+                ),
+                (),
+            ),
+            (
+                t.Column("Account", field_name="account"),
+                t.Column(
+                    "Budget", kind=t.ColumnKind("Numeric"), format=t.Currency("USD", decimals=0), field_name="budget"
+                ),
+                t.Column(
+                    "Status",
+                    kind=t.TonedPillColumnKind("status", {"on-track": "Success", "review": "Warning"}),
+                    field_name="status",
+                ),
+            ),
+            row_key_field="id",
+            parent_key_field="parentId",
+            expanded_state_key="accounts-expanded",
+        ),
+    ),
     # Phase 2334 — `on_read` is the authored declaration of the read handler.
     "btn-read-workbook": lambda: t.UiNode(
         "btn-read-workbook",

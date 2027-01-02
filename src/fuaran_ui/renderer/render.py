@@ -107,9 +107,12 @@ from .theme import (
     button_variant_class,
     grid_row_interactive_class,
     heading_variant_class,
+    merge_theme_scope,
+    mount_boundary_reanchor_declarations,
     node_class_name,
     sanitise_class_fragment,
     text_direction_attrs,
+    theme_scope_declarations,
     trend_sentiment,
 )
 
@@ -358,6 +361,7 @@ class Renderer:
         self._expanding: set[str] = set()
         self._expanded_nodes: int = 0
         self._skeleton_rows: int = 0
+        self._theme_scope: dict[str, str] = {}
 
     # ── text / value helpers ────────────────────────────────────────────────
 
@@ -662,42 +666,48 @@ class Renderer:
         )
 
         heading = fields.get("heading")
-        if heading is not None:
-            heading_text = self._text(heading)
-            outer_headed_attrs: list[tuple[str, str]] = [("class", role_class + brk)]
-            outer_headed_attrs.extend(kb_attrs)
+        prev_scope = self._theme_scope
+        if theme_decls:
+            self._theme_scope = merge_theme_scope(prev_scope, theme_decls)
+        try:
+            if heading is not None:
+                heading_text = self._text(heading)
+                outer_headed_attrs: list[tuple[str, str]] = [("class", role_class + brk)]
+                outer_headed_attrs.extend(kb_attrs)
+                if theme_style:
+                    outer_headed_attrs.append(("style", theme_style))
+                outer_headed_attrs.extend(theme_refusals)
+                push_open_tag(out, role_tag, outer_headed_attrs)
+                push_text_element(out, "header", [("class", "fuaran-card-heading")], heading_text)
+                body_attrs: list[tuple[str, str]] = [("class", f"fuaran-card-body {layout_class}")]
+                if inline_style is not None:
+                    body_attrs.append(("style", inline_style))
+                body_attrs.extend(extra_attrs)
+                push_open_tag(out, "div", body_attrs)
+                self._children_into(fields, out)
+                out.append("</div></")
+                out.append(role_tag)
+                out.append(">")
+                return
+
+            combined_style_parts: list[str] = []
             if theme_style:
-                outer_headed_attrs.append(("style", theme_style))
-            outer_headed_attrs.extend(theme_refusals)
-            push_open_tag(out, role_tag, outer_headed_attrs)
-            push_text_element(out, "header", [("class", "fuaran-card-heading")], heading_text)
-            body_attrs: list[tuple[str, str]] = [("class", f"fuaran-card-body {layout_class}")]
+                combined_style_parts.append(theme_style)
             if inline_style is not None:
-                body_attrs.append(("style", inline_style))
-            body_attrs.extend(extra_attrs)
-            push_open_tag(out, "div", body_attrs)
+                combined_style_parts.append(inline_style)
+            outer_attrs: list[tuple[str, str]] = [("class", f"{role_class} {layout_class}{brk}")]
+            outer_attrs.extend(kb_attrs)
+            if combined_style_parts:
+                outer_attrs.append(("style", ";".join(combined_style_parts)))
+            outer_attrs.extend(extra_attrs)
+            outer_attrs.extend(theme_refusals)
+            push_open_tag(out, role_tag, outer_attrs)
             self._children_into(fields, out)
-            out.append("</div></")
+            out.append("</")
             out.append(role_tag)
             out.append(">")
-            return
-
-        combined_style_parts: list[str] = []
-        if theme_style:
-            combined_style_parts.append(theme_style)
-        if inline_style is not None:
-            combined_style_parts.append(inline_style)
-        outer_attrs: list[tuple[str, str]] = [("class", f"{role_class} {layout_class}{brk}")]
-        outer_attrs.extend(kb_attrs)
-        if combined_style_parts:
-            outer_attrs.append(("style", ";".join(combined_style_parts)))
-        outer_attrs.extend(extra_attrs)
-        outer_attrs.extend(theme_refusals)
-        push_open_tag(out, role_tag, outer_attrs)
-        self._children_into(fields, out)
-        out.append("</")
-        out.append(role_tag)
-        out.append(">")
+        finally:
+            self._theme_scope = prev_scope
 
     def _split_panel(self, node: Node, fields: dict[str, Value]) -> str:
         chunks: list[str] = []
@@ -976,6 +986,9 @@ class Renderer:
         anchor = fields.get("anchor")
         if popover and isinstance(anchor, str):
             outer_attrs.append(("data-fuaran-popover-anchor", anchor))
+        scoped_decls = theme_scope_declarations(self._theme_scope)
+        if scoped_decls:
+            outer_attrs.append(("style", ";".join(f"{k}:{v}" for k, v in scoped_decls)))
 
         surface_attrs: list[tuple[str, str]] = [
             ("class", "fuaran-popover-surface" if popover else "fuaran-modal-dialog"),
@@ -3153,6 +3166,27 @@ class Renderer:
             f"[fuaran:custom {module_id}.{component_id}]",
         )
 
+    def _mount(self, node: Node, fields: dict[str, Value]) -> str:
+        chunks: list[str] = []
+        self._mount_into(node, fields, chunks)
+        return "".join(chunks)
+
+    def _mount_into(self, node: Node, fields: dict[str, Value], out: list[str]) -> None:
+        scope_id = str(fields.get("scopeId", ""))
+        attrs: list[tuple[str, str]] = [
+            ("class", "fuaran-mount-placeholder"),
+            ("data-fuaran-mount-scope", scope_id),
+        ]
+        reanchor_decls = mount_boundary_reanchor_declarations(self._theme_scope)
+        if reanchor_decls:
+            attrs.append(("style", ";".join(f"{k}:{v}" for k, v in reanchor_decls)))
+        push_text_element(
+            out,
+            "div",
+            attrs,
+            f"[fuaran:mount '{scope_id}' — guest loader not attached]",
+        )
+
 
 def _float_seq_element(item: object) -> float:
     """One element of a float sequence, per WIRE_FORMAT.md §24.7 (fuaran#1704).
@@ -3401,6 +3435,7 @@ _STREAM_DISPATCH: dict[str, _StreamHandler] = {
     "Switch": Renderer._switch_into,
     "FragmentDecl": Renderer._fragment_decl_into,
     "FragmentRef": Renderer._fragment_ref_into,
+    "Mount": Renderer._mount_into,
 }
 
 _DISPATCH: dict[str, _KindHandler] = {
@@ -3450,6 +3485,7 @@ _DISPATCH: dict[str, _KindHandler] = {
     "FragmentDecl": Renderer._fragment_decl,
     "FragmentRef": Renderer._fragment_ref,
     "Custom": Renderer._custom,
+    "Mount": Renderer._mount,
 }
 
 

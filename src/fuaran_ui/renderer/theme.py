@@ -16,6 +16,8 @@ renderer does not give a typed body still gets the correct wrapper class.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
+from pathlib import Path
 
 from ..model import Node, Obj
 
@@ -319,3 +321,60 @@ def grid_row_interactive_class(has_row_action: bool) -> str:
     base class string.
     """
     return " fuaran-grid-row-interactive" if has_row_action else ""
+
+
+_ROOT_BLOCK_RE = re.compile(r":root\s*\{([\s\S]*?)\n\}")
+_CSS_COMMENT_RE = re.compile(r"/\*[\s\S]*?\*/")
+_ROOT_DECL_RE = re.compile(r"(--fuaran-[a-z0-9-]+)\s*:\s*([^;]+);")
+
+
+def root_anchor_var_name(name: str) -> str:
+    """Phase 3343 — derive ``--fuaran-root-*`` anchor name for a ``--fuaran-*`` token."""
+    return f"--fuaran-root-{name[9:]}" if name.startswith("--fuaran-") else name
+
+
+@lru_cache(maxsize=1)
+def default_root_theme_vars() -> dict[str, str]:
+    """Extract the canonical 191 ``:root`` custom properties from the bundled reference CSS."""
+    css_path = Path(__file__).resolve().parent / "content" / "fuaran-reference.css"
+    css = css_path.read_text(encoding="utf-8")
+    match = _ROOT_BLOCK_RE.search(css)
+    if match is None:
+        return {}
+    body = _CSS_COMMENT_RE.sub("", match.group(1))
+    return {m.group(1).strip(): m.group(2).strip() for m in _ROOT_DECL_RE.finditer(body)}
+
+
+def merge_theme_scope(
+    outer: dict[str, str],
+    inner_decls: list[tuple[str, str]],
+) -> dict[str, str]:
+    """Phase 3343 — merge validated inner ``Box.themeScope`` declarations over an outer scope."""
+    if not inner_decls:
+        return outer
+    merged = dict(outer)
+    for k, v in inner_decls:
+        merged[k] = v
+    return merged
+
+
+def theme_scope_declarations(scope: dict[str, str]) -> list[tuple[str, str]]:
+    """Phase 3343 — deterministic sorted declarations for an active lexical theme scope."""
+    if not scope:
+        return []
+    return sorted(scope.items(), key=lambda kv: kv[0])
+
+
+def mount_boundary_reanchor_declarations(active_scope: dict[str, str]) -> list[tuple[str, str]]:
+    """Phase 3343 — deterministic re-anchor declarations for an isolated ``Mount`` boundary."""
+    if not active_scope:
+        return []
+    defaults = default_root_theme_vars()
+    out: list[tuple[str, str]] = []
+    for k in sorted(active_scope.keys()):
+        default_val = defaults.get(k)
+        if default_val is not None:
+            out.append((k, f"var({root_anchor_var_name(k)}, {default_val})"))
+        else:
+            out.append((k, "initial"))
+    return out
